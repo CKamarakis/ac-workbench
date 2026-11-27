@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { planProject, selectTools, managedBlock, lineDiff, configAction, withTasksRule, TASKS_RULE, formatPlan, projectTypes, GI_START, GI_END } from '../../plugins/kit/scripts/start-plan.mjs';
+import { planProject, selectTools, managedBlock, lineDiff, configAction, withTasksRule, withSkillsScope, TASKS_RULE, formatPlan, projectTypes, GI_START, GI_END } from '../../plugins/kit/scripts/start-plan.mjs';
 import { BLOCK_START, BLOCK_END } from '../../plugins/kit/scripts/lanes.mjs';
 
 import { registry } from './fixtures/start-registry.mjs';
@@ -132,6 +132,11 @@ test('project-starter: Project set to global is a conflict naming the line, noth
   assert.equal(a.action, 'conflict');
   assert.match(a.reason, /skillsScope: project/);
   assert.equal(a.content, undefined);
+});
+
+test('skillsScope goes at the end when the config has no schema: line (verify, code review)', () => {
+  assert.equal(withSkillsScope('# my comment\ncontext: |\n  x\n'), '# my comment\ncontext: |\n  x\nskillsScope: project\n');
+  assert.equal(withSkillsScope("skillsScope: 'project'\n"), "skillsScope: 'project'\n");
 });
 
 // build-prereqs (spec: project-starter "OpenSpec tasks avoid manual checks")

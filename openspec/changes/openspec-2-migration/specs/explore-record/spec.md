@@ -18,7 +18,7 @@ At the end of `/openspec-explore`, the agent SHALL save or update the record thr
 - **THEN** nothing is saved
 
 ### Requirement: Reminder when the next stage starts
-When the user starts the next stage (a prompt beginning with `/kit:prd`, `/openspec-propose` or `/kit:next`) in a kit project, a kit hook SHALL add one line to the agent's context: if this session explored something whose record isn't saved, save it with `/kit:explore-record` first. The hook SHALL NOT block the prompt or write anything, and SHALL do nothing outside kit projects or for other prompts.
+When the user starts the next stage (a prompt beginning with `/kit:prd`, `/openspec-propose`, the 1.x `/opsx:propose`, or `/kit:next`) in a kit project, a kit hook SHALL add one line to the agent's context: if this session explored something whose record isn't saved, save it with `/kit:explore-record` first. The hook SHALL NOT block the prompt or write anything, and SHALL do nothing outside kit projects or for other prompts.
 
 #### Scenario: Next stage after an unsaved explore
 - **GIVEN** a kit project
@@ -28,3 +28,8 @@ When the user starts the next stage (a prompt beginning with `/kit:prd`, `/opens
 #### Scenario: Other prompts
 - **WHEN** the user submits "what does this function do?"
 - **THEN** the hook adds nothing
+
+#### Scenario: Project still on OpenSpec 1.x skills
+- **GIVEN** a kit project whose OpenSpec skills are still 1.x
+- **WHEN** the user submits `/opsx:propose add-x`
+- **THEN** the hook adds the reminder, the same as for `/openspec-propose`

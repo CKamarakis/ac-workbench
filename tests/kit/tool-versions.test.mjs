@@ -171,6 +171,41 @@ test('project-starter: OpenSpec 2.x older than tested', () => {
   assert.ok(!p.warnings.some(w => /needs OpenSpec/.test(w)));
 });
 
+// verify (spec review, code review)
+test('a config set to global gets no openspec update: the conflict is reported, the dry run is not run', () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, 'openspec', 'config.yaml'), 'schema: spec-driven\nskillsScope: global\n');
+  const deps = fakeDeps({ cli: '2.2.0', dry: { status: 0, stdout: dryJson(5), stderr: '' } });
+  const p = plan(dir, deps);
+  assert.ok(!deps.calls.includes(DRY));
+  assert.equal(tool(p, 'openspec-skills'), undefined);
+  const c = p.actions.find(a => a.id === 'openspec/config.yaml');
+  assert.equal(c.action, 'conflict');
+  assert.match(c.reason, /"skillsScope: global"[\s\S]*skillsScope: project/);
+});
+
+test('a 1.x CLI and an existing config: the kit does not add skillsScope (1.x does not know it)', () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+  const c = plan(dir, fakeDeps({ cli: '1.14.3' })).actions.find(a => a.id === 'openspec/config.yaml');
+  assert.ok(!String(c.content ?? '').includes('skillsScope'), c.content);
+});
+
+test('an OpenSpec version that prints but cannot be read: no init with --scope, and a warning', () => {
+  const deps = fakeDeps();
+  const run = deps.run;
+  deps.run = (cmd, o) => (cmd === 'openspec --version' ? { status: 0, stdout: 'openspec (custom build)\n', stderr: '' } : run(cmd, o));
+  const p = plan(tmpDir('kit-versions-unreadable-'), deps);
+  assert.equal(p.actions.find(a => a.id === 'openspec').action, 'skip');
+  assert.ok(p.warnings.some(w => /Couldn't read the OpenSpec version[\s\S]*custom build[\s\S]*needs OpenSpec 2\.1\.0 or newer/.test(w)), p.warnings.join('\n'));
+});
+
+test('the skills update has its own wording in the plan, not a version arrow', () => {
+  const p = plan(project(), fakeDeps({ cli: '2.2.0', dry: { status: 0, stdout: dryJson(3), stderr: '' } }));
+  assert.match(formatPlan(p), /openspec-skills\s+this project's OpenSpec skills  3 file\(s\) out of date, for this machine's OpenSpec 2\.2\.0/);
+  assert.doesNotMatch(formatPlan(p), /out of date -> /);
+});
+
 test('project-starter: Old OpenSpec CLI', () => {
   const deps = fakeDeps({ cli: '1.14.3' });
   const p = plan(project(), deps);
@@ -241,7 +276,7 @@ test('a real update names the new version and what openspec update removed', () 
   const r = applyProject({ dir, registry, type: 'web-ui', version: '9.9.9', today: '2026-10-20', deps: upgrading(dir), home: tmpDir('kit-home-'), accept: 'all' });
   const text = formatResult(r);
   assert.match(text, /updated\s+impeccable 4\.5\.0 -> 4\.7\.0/);
-  assert.match(text, /updated\s+openspec-skills 33 file\(s\) out of date -> 2\.2\.0[\s\S]*Removed: 8 command files/);
+  assert.match(text, /updated\s+openspec-skills \(33 file\(s\) out of date before\), now current for OpenSpec 2\.2\.0[\s\S]*Removed: 8 command files/);
 });
 
 test('a version file that exists but does not match the pattern is named in the plan', () => {

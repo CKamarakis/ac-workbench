@@ -149,16 +149,19 @@ export function openspecLayout(dir) {
   const skills = path.join(dir, '.claude', 'skills');
   let names = [];
   try { names = fs.readdirSync(skills); } catch { /* none */ }
+  let commands = [];
+  try { commands = fs.readdirSync(path.join(dir, '.claude', 'commands', 'opsx')).filter(n => n.endsWith('.md')); } catch { /* none */ }
+  const read = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
   return {
-    opsxCommands: fs.existsSync(path.join(dir, '.claude', 'commands', 'opsx')),
-    router: fs.existsSync(path.join(skills, 'openspec', 'SKILL.md')),
-    skills: names.some(n => n.startsWith('openspec-')),
+    opsxCommands: commands.length > 0,
+    // 1.x stamps `generatedBy` in its skills; 2.x doesn't (trial 2026-11-27), so this marks 1.x without guessing from the router.
+    stamped: names.filter(n => n.startsWith('openspec-')).some(n => /generatedBy:/.test(read(path.join(skills, n, 'SKILL.md')))),
   };
 }
 
 /** One reminder line when the project still has OpenSpec 1.x skills; never the step itself (D8, D10). */
 export function oldSkillsLine(layout) {
-  if (!layout || !(layout.opsxCommands || (layout.skills && !layout.router))) return null;
+  if (!layout || !(layout.opsxCommands || layout.stamped)) return null;
   return "this project still has OpenSpec 1.x skills (/opsx:*), and the kit now names the /openspec-* skills: finish open OpenSpec changes first, then re-sync with /kit:start";
 }
 

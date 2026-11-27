@@ -15,7 +15,7 @@ When the starter sets up OpenSpec, it SHALL install OpenSpec's skills for this p
 #### Scenario: Project set to global
 - **GIVEN** a project whose `openspec/config.yaml` has `skillsScope: global`
 - **WHEN** the starter plans
-- **THEN** it reports a conflict that names the line and the per-project rule, and changes nothing
+- **THEN** it reports a conflict that names the line found (`skillsScope: global`), the line to set instead and the per-project rule, changes nothing, and offers no OpenSpec skills update (its dry run isn't run)
 
 ### Requirement: Kit 2 needs OpenSpec 2.1 or newer
 With an OpenSpec CLI older than 2.1 on the machine, the starter SHALL NOT plan `openspec init`. Its plan SHALL say that this kit version needs OpenSpec 2.1 or newer (with the tested version), that open OpenSpec changes should be finished before updating, and give the install command. It SHALL run nothing for the CLI.
@@ -24,6 +24,16 @@ With an OpenSpec CLI older than 2.1 on the machine, the starter SHALL NOT plan `
 - **GIVEN** an empty folder and OpenSpec 1.14.3 on the machine
 - **WHEN** the starter plans
 - **THEN** `openspec init` is not planned, and the plan has the "needs OpenSpec 2.1 or newer" warning with the advice to finish open OpenSpec changes first and the install command
+
+#### Scenario: OpenSpec version can't be read
+- **GIVEN** an empty folder and an `openspec --version` that exits 0 but prints no version
+- **WHEN** the starter plans
+- **THEN** `openspec init` is not planned, and the plan warns that it couldn't read the version, with what was printed, that the kit needs OpenSpec 2.1 or newer, and the install command
+
+#### Scenario: Existing project on OpenSpec 1.x
+- **GIVEN** a project with `openspec/config.yaml` and OpenSpec 1.14.3 on the machine
+- **WHEN** the starter plans
+- **THEN** the "needs OpenSpec 2.1 or newer" warning is shown, and `skillsScope` is not added to the config (1.x doesn't know the key)
 
 #### Scenario: No OpenSpec at all
 - **GIVEN** an empty folder and no `openspec` on the machine
@@ -39,6 +49,11 @@ The starter's summary SHALL end with one next step. On a project with no notes, 
 - **GIVEN** a fresh setup in a project with no notes, PRDs or changes
 - **WHEN** the summary ends
 - **THEN** it names `/kit:capture` and `/openspec-explore`, each with what it's for, and not `/kit:next`
+
+#### Scenario: OpenSpec init was skipped
+- **GIVEN** a fresh setup where the plan had `SKIP openspec` (OpenSpec older than 2.1)
+- **WHEN** the summary ends
+- **THEN** the next step is to finish open OpenSpec changes, update OpenSpec with the command from the warning and run `/kit:start` again; the `/openspec-*` line is left out and the last line is "**Have fun!**"
 
 #### Scenario: Where the opsx commands come from
 - **WHEN** the summary ends, on a new project or not

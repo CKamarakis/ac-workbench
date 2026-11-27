@@ -214,6 +214,12 @@ cases:
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'answer by voice \(`/voice`\)' }
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'Round 2, two optional ones' }
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'Put them in `docs/`' }
+  # openspec-2-migration verify (spec review): a new folder on OpenSpec 1.x
+  - id: start-skip-openspec-next-step
+    description: The start skill explains SKIP and, when openspec init was skipped, ends with "update OpenSpec, run /kit:start again" without the /openspec-* line
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: '`SKIP`: a step the kit won''t run here' }
+      - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'The plan had `SKIP openspec`[^\n]*run `/kit:start` again\. Leave out the `/openspec-\*` closing line' }
   - id: start-closes-with-openspec-line
     description: 'the summary ends with where the /openspec-* skills come from (a short OpenSpec link), /kit:next as the guide, and Have fun! (start-closing-line)'
     checks:

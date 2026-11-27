@@ -137,8 +137,10 @@ test('explore reminder: next-stage prompts in a kit project get one line; others
   assert.equal(exploreReminder({ prompt: 'what does this function do?' }, kit), null);
   assert.equal(exploreReminder({ prompt: '/kit:prdx' }, kit), null);
   // openspec-2-migration: the 2.x skill name only, not a longer name or the removed 1.x command
-  for (const p of ['/openspec-proposex', '/openspec-propose-change', '/opsx:propose']) assert.equal(exploreReminder({ prompt: p }, kit), null, p);
+  for (const p of ['/openspec-proposex', '/openspec-propose-change', '/opsx:proposex']) assert.equal(exploreReminder({ prompt: p }, kit), null, p);
   assert.match(exploreReminder({ prompt: '/openspec-propose' }, kit), /\/openspec-explore/);
+  // verify (code review): a project still on 1.x skills keeps the reminder
+  assert.match(exploreReminder({ prompt: '/opsx:propose add-x' }, kit), /^Kit reminder/);
   assert.equal(exploreReminder({ prompt: '/kit:prd' }, tmpDir('kit-hooks-plain-')), null);
   const run = (input, dir) => spawnSync(process.execPath, [path.join(hooks, 'explore-reminder.mjs')], { input, env: { ...process.env, CLAUDE_PROJECT_DIR: dir }, encoding: 'utf8' });
   let r = run(JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: '/kit:prd' }), kit);

@@ -46,6 +46,7 @@ See proposal.md (Why). Current state, checked in the code on 2026-11-27:
 
 ## Risks / Trade-offs
 
+- [Two OpenSpec installs on one machine (a Node version manager such as fnm, and `%APPDATA%\npm`)] → `npm i -g` installs into whichever npm comes first on PATH, so the other copy stays old, and the kit uses the first `openspec` on PATH. Found in task 6.1; both copies were updated to 2.2.0. A `/kit:setup` check that names both is a loose end.
 - [The global CLI upgrade affects every project on the machine, including Acme on 1.x] → Acme keeps working on its 1.x skill files until its own re-sync; its `/opsx` command files stay until `openspec update` runs there. Rollback: `npm i -g @fission-ai/openspec@1.14.3`.
 - [Windows: skills are copies, not links, without Developer Mode; the copy fallback may skip the router's `references/`] → trial checks `.claude/skills/openspec/references/`; if missing, note it and report upstream, the router still loads.
 - [`openspec update` overwrites edited OpenSpec skill folders] → none of this repo's `openspec-*` skills are edited by hand (check with `git diff` before the update); custom rules stay in `config.yaml`.

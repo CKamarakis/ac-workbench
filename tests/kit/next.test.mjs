@@ -327,9 +327,13 @@ test('kit-docs: a stale docs page adds a reminder line; no page -> none; the ste
 import { openspecLayout, oldSkillsLine } from '../../plugins/kit/scripts/next.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-const layoutDir = files => {
+// A file's content: 1.x skills carry `generatedBy` (stamp: true); 2.x skills and command files don't.
+const layoutDir = (files, { stamp = false } = {}) => {
   const d = tmpDir('kit-next-layout-');
-  for (const f of files) { fs.mkdirSync(path.join(d, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(d, f), '---\n---\n'); }
+  for (const f of files) {
+    fs.mkdirSync(path.join(d, path.dirname(f)), { recursive: true });
+    fs.writeFileSync(path.join(d, f), stamp && /openspec-[^/]+\/SKILL\.md$/.test(f) ? '---\nmetadata:\n  generatedBy: "1.14.3"\n---\n' : '---\n---\n');
+  }
   return d;
 };
 
@@ -337,7 +341,11 @@ test('skill-routing: Project on 1.x skills gets one reminder line; the step is u
   const old = openspecLayout(layoutDir(['.claude/commands/opsx/propose.md', '.claude/skills/openspec-propose/SKILL.md']));
   const line = oldSkillsLine(old);
   assert.match(line, /OpenSpec 1\.x skills[\s\S]*finish open OpenSpec changes first, then re-sync with \/kit:start/);
-  assert.match(oldSkillsLine(openspecLayout(layoutDir(['.claude/skills/openspec-propose/SKILL.md']))), /re-sync/, '1.x skills without the router, no command files');
+  assert.match(oldSkillsLine(openspecLayout(layoutDir(['.claude/skills/openspec-propose/SKILL.md'], { stamp: true }))), /re-sync/, '1.x-stamped skills, no command files');
+  // verify (spec review): an empty opsx/ folder is not 1.x command files
+  const empty = layoutDir(['.claude/skills/openspec-propose/SKILL.md']);
+  fs.mkdirSync(path.join(empty, '.claude', 'commands', 'opsx'), { recursive: true });
+  assert.equal(oldSkillsLine(openspecLayout(empty)), null);
   const plain = suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map });
   const s = suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map, oldSkills: line });
   assert.equal(s.use, plain.use);
@@ -347,6 +355,8 @@ test('skill-routing: Project on 1.x skills gets one reminder line; the step is u
 
 test('skill-routing: Project on 2.x skills gets no reminder', () => {
   assert.equal(oldSkillsLine(openspecLayout(layoutDir(['.claude/skills/openspec/SKILL.md', '.claude/skills/openspec-propose/SKILL.md']))), null);
+  // verify (code review): a 2.x profile without the router skill is still 2.x (no generatedBy stamp)
+  assert.equal(oldSkillsLine(openspecLayout(layoutDir(['.claude/skills/openspec-propose/SKILL.md']))), null);
   assert.equal(oldSkillsLine(openspecLayout(layoutDir([]))), null, 'no OpenSpec skills at all');
   assert.equal(suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map }).oldSkills, undefined);
 });

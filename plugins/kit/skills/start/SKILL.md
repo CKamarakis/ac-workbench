@@ -35,6 +35,7 @@ Scripts live at `${CLAUDE_PLUGIN_ROOT}/scripts/`. Run them from the project fold
    - `CREATE` and `RUN`: what will be added.
    - `CHANGE`: an existing file with its diff.
    - `CONFLICT`: the kit can't safely edit the file; tell the user what to fix by hand.
+   - `SKIP`: a step the kit won't run here, with the reason inline (e.g. `openspec init` on an OpenSpec older than 2.1: show the warning that comes with it).
    - `INSTALL` and `YOU` (tool steps that need the user).
    - `UPDATE`: a tool in this project is older than the version the kit tested; it updates to the latest release. Say so in plain words, with its note when it has one (e.g. `openspec update` also removes skills outside the OpenSpec profile). A tool shown as "newer than the kit tested" is fine as it is; it's never downgraded.
    - `WARNING`: e.g. the OpenSpec CLI on this machine is older than tested. Show it with its update command; don't run it.
@@ -83,6 +84,7 @@ Scripts live at `${CLAUDE_PLUGIN_ROOT}/scripts/`. Run them from the project fold
    - **No**, or nothing written: commit nothing.
 
    End with one next step, from the same test `/kit:next` uses: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/next.mjs" --dir . --json`.
+   - **The plan had `SKIP openspec`** (OpenSpec older than 2.1, so there's no `openspec/` yet): the next step is to finish any open OpenSpec changes in other projects, update OpenSpec with the command from the warning, then run `/kit:start` again. Leave out the `/openspec-*` closing line below; end with "**Have fun!**" only.
    - **It suggests `/kit:capture`** (a new project: no notes, PRDs or changes yet): give the two first steps, each with what it's for: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea you already have. Not `/kit:next`: it has nothing to suggest yet.
    - **Otherwise:** `/kit:next`.
 

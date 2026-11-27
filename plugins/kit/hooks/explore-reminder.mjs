@@ -6,7 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isKitProject, projectDir as hookDir } from './kit-project.mjs';
 
-const NEXT_STAGE = /^\s*\/(kit:prd|openspec-propose|kit:next)(?![\w-])/;
+// /opsx:propose stays for projects still on OpenSpec 1.x skills (verify, code review).
+const NEXT_STAGE = /^\s*\/(kit:prd|openspec-propose|opsx:propose|kit:next)(?![\w-])/;
 
 /** The context line to add, or null (pure). */
 export function reminder(event, projectDir) {

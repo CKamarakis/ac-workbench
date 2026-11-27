@@ -49,8 +49,9 @@ export function defaultDeps() {
       return { status: r.status ?? -1, stdout: r.stdout ?? '', stderr: (r.stderr ?? '') + (r.error ? String(r.error) : '') };
     },
     // openspec-2-migration D16: every copy of a tool, in the order they run, with the version each prints.
-    copies: name => findAll(name).map(p => {
-      const r = spawnSync(`"${p}" --version`, { shell: true, encoding: 'utf8', timeout: 30000 });
+    // Same PATH as `run` (node found, same order), so each npm .cmd can start and "runs first" is what `run` runs.
+    copies: name => findAll(name, { env }).map(p => {
+      const r = spawnSync(`"${p}" --version`, { shell: true, encoding: 'utf8', timeout: 30000, env });
       return { path: p, version: r.status === 0 ? (/\d+\.\d+(?:\.\d+)*/.exec(r.stdout ?? '')?.[0] ?? null) : null };
     }),
   };
@@ -60,7 +61,8 @@ export function defaultDeps() {
 export function copiesWarning(name, copies = []) {
   const known = copies.filter(c => c.version);
   if (new Set(known.map(c => c.version)).size < 2) return null;
-  const list = known.map((c, i) => `${c.path} (${c.version}${i === 0 ? ', runs first' : ''})`).join('; ');
+  // "runs first" is the first copy found, readable or not (verify, code review).
+  const list = copies.map((c, i) => `${c.path} (${c.version ?? 'version not readable'}${i === 0 ? ', runs first' : ''})`).join('; ');
   return `${name} is installed more than once with different versions: ${list}. Update the other copy too, or remove the one you don't use (often one comes from a Node version manager such as fnm, the other from the npm global folder).`;
 }
 

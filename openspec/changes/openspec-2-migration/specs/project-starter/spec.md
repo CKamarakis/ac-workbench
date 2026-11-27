@@ -24,6 +24,11 @@ When the starter sets up OpenSpec, it SHALL install OpenSpec's skills for this p
 - **WHEN** the starter plans and the user says yes
 - **THEN** `openspec/config.yaml` is created with `schema: spec-driven`, `skillsScope: project`, the context pointer and the tasks rule, and a re-run shows it as `same`
 
+#### Scenario: Config named config.yml
+- **GIVEN** a project with `openspec/config.yml` and no `config.yaml`
+- **WHEN** the starter plans
+- **THEN** `config.yml` is the file shown as a `CHANGE` (or a conflict for `skillsScope: global`), and no `config.yaml` is created
+
 #### Scenario: Project set to global
 - **GIVEN** a project whose `openspec/config.yaml` has `skillsScope: global`
 - **WHEN** the starter plans

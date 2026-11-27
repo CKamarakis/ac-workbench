@@ -154,7 +154,8 @@ function openspecVersions(registry, dir, deps) {
   // D9: below the tested CLI (or before 2.x) the dry run isn't run; the warning above already says what to do.
   if (!fs.existsSync(path.join(dir, 'openspec')) || older || compareVersions(cli, DRY_RUN_SINCE) < 0) return { warnings, tools };
   // A config set to another scope is a conflict (configAction): no update that could write skills outside the project.
-  const scope = configScope(read(path.join(dir, 'openspec', 'config.yaml')));
+  const cf = configFile(dir);
+  const scope = cf ? configScope(read(path.join(dir, cf))) : null;
   if (scope && scope !== 'project') return { warnings, tools };
   const c = openspecSkillsCheck(dir, deps);
   if (c.error) warnings.push(skillsCheckWarning(c.error));
@@ -293,13 +294,14 @@ export function planProject({ dir, type = null, optIn = [], registry = loadRegis
   actions.push(hasOpenspec ? { id: 'openspec', kind: 'run', action: 'same' }
     : os_.tooOld ? { id: 'openspec', kind: 'run', action: 'skip', reason: `needs OpenSpec ${OPENSPEC_NEEDS} or newer; see the warning` }
     : { id: 'openspec', kind: 'run', action: 'run', command: OPENSPEC_INIT });
-  const cfg = norm(read(path.join(abs, 'openspec', 'config.yaml')));
+  const cfgId = configFile(abs);
+  const cfg = cfgId ? norm(read(path.join(abs, cfgId))) : null;
   if (!hasOpenspec && os_.tooOld) { /* no init, so no config to point yet */ }
   else if (!hasOpenspec) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'after-init', reason: 'point context at docs/project-context.md after openspec init' });
   // openspec-2-migration D12: openspec/ without a config gets one now (an AFTER step would find no file to edit).
-  // OpenSpec also reads config.yml: one there is left alone.
-  else if (cfg == null) { if (!fs.existsSync(path.join(abs, 'openspec', 'config.yml'))) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'create', content: configAction('schema: spec-driven\n', { scope: !os_.tooOld }).content }); }
-  else actions.push(configAction(cfg, { scope: !os_.tooOld }));
+  else if (cfg == null) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'create', content: configAction('schema: spec-driven\n', { scope: !os_.tooOld }).content });
+  // OpenSpec reads config.yml when there's no config.yaml: that file is the one to change (verify, code review).
+  else actions.push(configAction(cfg, { scope: !os_.tooOld, id: cfgId }));
 
   // tools by tier
   const { chosen, offered } = selectTools(registry, { type, optIn });
@@ -333,8 +335,13 @@ export const TASKS_RULE = "Don't add tasks that need a running app, a browser or
 const TASKS_ITEM = `- "${TASKS_RULE}"`;
 
 /** The context pointer and the tasks rule (build-prereqs D5): any part that can't be placed makes the file a conflict. */
-export function configAction(cfg, { scope = true } = {}) {
-  const id = 'openspec/config.yaml';
+/** The project's OpenSpec config file: openspec/config.yaml, else openspec/config.yml (as OpenSpec reads it), else null. */
+export function configFile(dir) {
+  for (const f of ['openspec/config.yaml', 'openspec/config.yml']) if (fs.existsSync(path.join(dir, f))) return f;
+  return null;
+}
+
+export function configAction(cfg, { scope = true, id = 'openspec/config.yaml' } = {}) {
   cfg = cfg.replace(/\r\n/g, '\n');
   const missing = [];
   let result = cfg;

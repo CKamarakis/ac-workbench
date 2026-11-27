@@ -201,6 +201,11 @@ test('tool-setup: Two OpenSpec installs with different versions get one warning 
   assert.match(formatPlan(plan(registry([tool('openspec')]), m.deps)), /WARNING\s+OpenSpec is installed more than once/);
 });
 
+test('two-installs warning: "runs first" is the first copy found, even when its version is not readable', () => {
+  const w = copiesWarning('OpenSpec', [{ path: 'A', version: null }, { path: 'B', version: '2.2.0' }, { path: 'C', version: '1.14.3' }]);
+  assert.match(w, /A \(version not readable, runs first\); B \(2\.2\.0\); C \(1\.14\.3\)/);
+});
+
 test('tool-setup: One install, or the same version twice: no warning', () => {
   assert.equal(copiesWarning('OpenSpec', [{ path: 'a', version: '2.2.0' }]), null);
   assert.equal(copiesWarning('OpenSpec', [{ path: 'a', version: '2.2.0' }, { path: 'b', version: '2.2.0' }]), null);

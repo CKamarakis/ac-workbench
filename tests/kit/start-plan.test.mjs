@@ -146,7 +146,13 @@ test('project-starter: openspec/ without a config gets one created, with the poi
   const yml = tmp();
   fs.mkdirSync(path.join(yml, 'openspec'));
   fs.writeFileSync(path.join(yml, 'openspec', 'config.yml'), 'schema: spec-driven\n');
-  assert.equal(act(plan(yml), 'openspec/config.yaml'), undefined, 'a config.yml is left alone');
+  // verify (code review on group 7): OpenSpec reads config.yml, so that file gets the kit's lines (no second config.yaml)
+  const p = plan(yml);
+  assert.equal(act(p, 'openspec/config.yaml'), undefined);
+  assert.equal(act(p, 'openspec/config.yml').action, 'differs');
+  assert.match(act(p, 'openspec/config.yml').content, /^schema: spec-driven\nskillsScope: project\n/);
+  fs.writeFileSync(path.join(yml, 'openspec', 'config.yml'), 'schema: spec-driven\nskillsScope: global\n');
+  assert.equal(act(plan(yml), 'openspec/config.yml').action, 'conflict');
 });
 
 test('skillsScope goes at the end when the config has no schema: line (verify, code review)', () => {

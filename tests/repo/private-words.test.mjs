@@ -55,13 +55,16 @@ test('repo-privacy: Listed word in a worktree commit', () => {
   g(d, 'config', 'core.hooksPath', path.join(d, 'hooks')); // absolute, so the worktree runs the same hooks
   const wt = path.join(path.dirname(d), `${path.basename(d)}-wt`);
   assert.equal(g(d, 'worktree', 'add', '-q', '-b', 'side', wt).status, 0);
-  assert.equal(fs.existsSync(path.join(wt, '.private-words')), false);
-  w(wt, 'a.md', 'base\nzebrafish in a worktree\n');
-  const r = commit(wt);
-  assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /a listed word is in a\.md/);
-  assert.doesNotMatch(r.stderr, /no \.private-words list/);
-  g(d, 'worktree', 'remove', '--force', wt);
+  try {
+    assert.equal(fs.existsSync(path.join(wt, '.private-words')), false);
+    w(wt, 'a.md', 'base\nzebrafish in a worktree\n');
+    const r = commit(wt);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /a listed word is in a\.md/);
+    assert.doesNotMatch(r.stderr, /no \.private-words list/);
+  } finally {
+    g(d, 'worktree', 'remove', '--force', wt); // also when an assert fails (verify, code review)
+  }
 });
 
 test('repo-privacy: Removing a listed word is allowed', () => {

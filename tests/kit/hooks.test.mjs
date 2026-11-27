@@ -51,6 +51,34 @@ test('quality-gates: Archive by moving the folder', () => {
   assert.equal(gate(bash('mv openspec/changes/add-x openspec/changes/archive/2026-11-28-add-x'), d), null);
 });
 
+// verify (code review on group 7): the skill's first step, and more ways to write the move
+test('quality-gates: the archive skill is stopped at its first step, before any main spec is synced', () => {
+  const d = kitProject();
+  assert.match(gate(bash('openspec instructions archive --change "add-x" --json'), d), /has no verify report/);
+  assert.match(gate(bash('openspec instructions archive add-x'), d), /has no verify report/);
+  assert.equal(gate(bash('openspec instructions specs --change add-x --json'), d), null, 'propose and sync use other instructions');
+  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  assert.equal(gate(bash('openspec instructions archive --change add-x --json'), d), null);
+});
+
+test('quality-gates: moves written with cd, -t, or over several lines are still archives', () => {
+  const d = kitProject();
+  for (const c of [
+    'cd openspec/changes && mv add-x archive/2026-11-28-add-x',
+    'cd openspec/changes; mv add-x archive/2026-11-28-add-x',
+    'mv -t openspec/changes/archive openspec/changes/add-x',
+    'mv openspec/changes/add-x \\\n  openspec/changes/archive/2026-11-28-add-x',
+    'Move-Item openspec\\changes\\add-x `\n  openspec\\changes\\archive\\2026-11-28-add-x',
+    'Set-Location openspec\\changes; Move-Item -Path add-x -Destination archive\\2026-11-28-add-x',
+  ]) assert.match(gate(bash(c), d) ?? '', /has no verify report/, c);
+});
+
+test('separate commands never combine into an archive', () => {
+  const d = kitProject();
+  assert.equal(gate(bash('mv a.txt b.txt && ls openspec/changes/add-x openspec/changes/archive'), d), null);
+  assert.equal(gate(bash('mv a.txt b.txt; echo openspec/changes/add-x openspec/changes/archive/x'), d), null);
+});
+
 test('a move of something else is not an archive', () => {
   const d = kitProject();
   assert.equal(gate(bash('mv openspec/changes/add-x/notes.md /tmp/notes.md'), d), null);

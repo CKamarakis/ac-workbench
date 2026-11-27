@@ -108,6 +108,8 @@ claude plugin marketplace update ac-workbench
 claude plugin update kit@ac-workbench --scope project
 ```
 
+**Kit 2 needs OpenSpec 2.1 or newer** (tested 2.2.0; OpenSpec 2 renamed `/opsx:*` to `/openspec-*`). Finish any open OpenSpec changes before you update, then update OpenSpec (`npm install -g @fission-ai/openspec`), the kit, and re-sync each project with `/kit:start`. See [CHANGELOG](CHANGELOG.md).
+
 Use `update`: `install` on a project that already has the kit keeps the old version. Restart Claude Code, check the version with `/kit:ping`, then run `/kit:start` to re-sync. It offers to commit the setup on its own, so it doesn't mix with your work.
 
 ### Remove the kit from a project

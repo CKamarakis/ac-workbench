@@ -125,11 +125,11 @@
         "context_cost": "Low; skills load on demand",
         "run_cost": "Free CLI; only Claude usage while working",
         "trust": "Active open-source project (Fission-AI)",
-        "reversibility": "Delete openspec/ and .claude/ generated files",
+        "reversibility": "Delete openspec/, .agents/skills/ and the .claude/ generated files",
         "license": "MIT"
       },
-      "reviewed_version": "1.14.3",
-      "reviewed_on": "2026-10-19",
+      "reviewed_version": "2.2.0",
+      "reviewed_on": "2026-11-27",
       "phases": [
         "brainstorm",
         "artifacts",
@@ -240,8 +240,8 @@
         "reversibility": "Remove from the project's enabledPlugins",
         "license": "MIT"
       },
-      "reviewed_version": "7.0.0",
-      "reviewed_on": "2026-10-18",
+      "reviewed_version": "7.0.2",
+      "reviewed_on": "2026-11-27",
       "overlaps": [
         "openspec"
       ],

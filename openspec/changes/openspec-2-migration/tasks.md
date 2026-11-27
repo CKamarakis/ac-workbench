@@ -36,11 +36,11 @@
 
 ## 6. Integration and release
 
-- [ ] 6.1 Install 2.2.0 machine-wide now (`npm i -g @fission-ai/openspec@2.2.0`; rollback `@1.14.3`; from here every project on the machine uses it), then run `npm run smoke` and verify it passes (it records the OpenSpec version in `.smoke-pass.json`)
-- [ ] 6.2 Run `openspec update` in this repo (check `git diff` first that no `openspec-*` skill was edited by hand); verify `.agents/skills/`, `.claude/skills/` and `openspec/config.yaml` changes, and `npm run smoke:check`
-- [ ] 6.3 `node plugins/kit/scripts/tool-review.mjs record --dir . --name openspec --action update --version 2.2.0`, then `npm run registry`; verify it passes
-- [ ] 6.4 Bump `plugins/kit/.claude-plugin/plugin.json` to **2.0.0** (D10) and add a CHANGELOG entry (breaking: `/opsx:*` names, needs OpenSpec 2.1+, tested 2.2.0; finish open OpenSpec changes before updating); verify the versions match
-- [ ] 6.5 README: say kit 2 needs OpenSpec 2.1+ and to finish open OpenSpec changes before updating, in the install section (the full README refresh for 2.0 is a later change); verify with a grep for the line
+- [x] 6.1 Install 2.2.0 machine-wide now (`npm i -g @fission-ai/openspec@2.2.0`; rollback `@1.14.3`; from here every project on the machine uses it), then run `npm run smoke` and verify it passes (it records the OpenSpec version in `.smoke-pass.json`)
+- [x] 6.2 Run `openspec update` in this repo (check `git diff` first that no `openspec-*` skill was edited by hand); verify `.agents/skills/`, `.claude/skills/` and `openspec/config.yaml` changes, and `npm run smoke:check`
+- [x] 6.3 `node plugins/kit/scripts/tool-review.mjs record --dir . --name openspec --action update --version 2.2.0`, then `npm run registry`; verify it passes
+- [x] 6.4 Bump `plugins/kit/.claude-plugin/plugin.json` to **2.0.0** (D10) and add a CHANGELOG entry (breaking: `/opsx:*` names, needs OpenSpec 2.1+, tested 2.2.0; finish open OpenSpec changes before updating); verify the versions match
+- [x] 6.5 README: say kit 2 needs OpenSpec 2.1+ and to finish open OpenSpec changes before updating, in the install section (the full README refresh for 2.0 is a later change); verify with a grep for the line
 
 ## Workflow follow-up
 

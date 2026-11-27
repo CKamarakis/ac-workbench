@@ -48,7 +48,7 @@ Commit `toolkit.yaml` and `toolkit.json` together. A stale JSON fails `registry:
 | `interactive` | no | `true` when the install needs the user (OAuth, multi-step). `/kit:start` never runs it; it shows the steps and marks the tool pending |
 | `plugin` | no | Claude Code plugin id (`name@marketplace`). `/kit:start` installs it with `claude plugin install <id> --scope project` |
 | `phases` | no | Phases this tool owns |
-| `skills` | no | Phase → the skill or command to use for it, e.g. `build: /opsx:apply`. Shown in the lane map and the CLAUDE.md routing block |
+| `skills` | no | Phase → the skill or command to use for it, e.g. `build: /openspec-apply-change`. Shown in the lane map and the CLAUDE.md routing block |
 | `overlaps` | no | Tools it overlaps with. Two active tools owning one phase need this on at least one of them |
 | `skip_skills` | no | That tool's skills which the kit does not use |
 | `install_why` | no | One line for the user when the install reaches beyond the project (e.g. a machine-wide CLI): why it's installed that way. `/kit:start` shows it with the install and in its summary |

@@ -16,4 +16,6 @@ Use one owner per phase. Only switch to an alternative when the change is big or
 
 **Skip:**
 - Don't use `superpowers:writing-specs` (superpowers)
+
+**Next and status:** "what's next?", "where are we?" and "where does this change stand?" go to `/kit:next` (inside one item) or `/kit:status` (the whole project), not to OpenSpec's `/openspec` router: the kit's answer includes `/kit:ready`, `/kit:verify`, docs and the roadmap. Plain OpenSpec requests (write the next artifact, profiles, how OpenSpec works) can go to `/openspec` or the named OpenSpec skill.
 <!-- kit:routing:end -->

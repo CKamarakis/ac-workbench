@@ -10,6 +10,13 @@ See proposal.md (Why). Current state, checked in the code on 2026-11-27:
 - OpenSpec CLI commands the kit calls (`list --json`, `status --json`, `instructions`, `validate`, `archive`) are not listed as changed in the 2.0-2.2 notes ("the workflows themselves haven't changed"). **Unverified** until the trial and smoke run.
 - OpenSpec's own `docs/` folder at v2.2.0 still describes `/opsx` (issue #2245), so release notes, the upgrade guides and v2.2.0 source are the reference, not `docs/`.
 
+**Trial findings (2026-11-27, OpenSpec 2.2.0 via npx, Windows, `../temp/openspec2-trial-2026-11-27`):**
+- `openspec init --scope project --tools claude` wrote 9 skills (the machine's profile, including the `openspec` router) to `.agents/skills/` and real copies (not links) to `.claude/skills/`, plus `.agents/skills/.openspec-target` (`claude own-files`). Nothing changed under `~/.claude/skills` or `~/.agents` (listings before and after were identical).
+- The router's `references/` folder **was** copied into `.claude/skills/openspec/references/` on Windows (the copy-fallback risk didn't happen).
+- No installed `SKILL.md` has `generatedBy` (0 of 18), so the old version check would return null, as expected.
+- `init` did **not** write `skillsScope` to `openspec/config.yaml`. In 2.2.0 the key is written only when the user answers "Keep in this project" in an interactive `openspec update` (`src/core/update.ts:220-235`, `project-skills-scope.ts`). It only stops that question being asked again; skills stay in the project without it. The kit writes the key itself (task 2.2), which is the documented way to record the choice (upgrade-2-1).
+- On a copy of this repo (`../temp/ac-workbench-copy-2026-11-27`), a non-interactive `openspec update` (exit 0) added the 13 `.agents/skills/` files, updated the 8 `.claude/skills/openspec-*` skills, added the router with its references, and removed the 8 `.claude/commands/opsx/*.md` files (the folder is gone). No other skill (e.g. Impeccable) changed, nothing changed in the home folders, and `skillsScope` wasn't written (non-interactive, as above). Afterwards `list --json`, `status --json`, `instructions apply --json` and `validate --all` (21 passed) worked; `archive` keeps its flags (`-y`, `--skip-specs`, `--json`).
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -35,6 +42,8 @@ See proposal.md (Why). Current state, checked in the code on 2026-11-27:
 
 - **D9 Dry-run check is guarded and never stops the re-sync** (user, 2026-11-27, ready D3). Skip it when the CLI is older than tested (1.14.3 has no `--dry-run`; the CLI-older warning covers it). Run it with no stdin and a time limit (about 30 s) so a prompt can't hang it. Any error, timeout or unreadable output becomes one "Couldn't check OpenSpec skills" line with the first error line and the manual command; it writes nothing. A future output-shape change shows up in the tool review's smoke run.
 
+- **D10 Kit 2.0.0, OpenSpec 2.1+ required, no 1.x fallback** (user, 2026-11-27, during apply). The rename makes the kit incompatible with OpenSpec 1.x, so this ships as kit **2.0.0**. Found in the evals: 1.14.3 rejects `--scope` ("unknown option"). Instead of falling back to a plain init, the starter doesn't plan `openspec init` below 2.1 (the first version with `--scope`). It says this kit version needs OpenSpec 2.1 or newer (tested 2.2.0), to finish open OpenSpec changes before updating, and gives the install command. The `/kit:next` reminder (D8) says the same about open changes. The same message goes in the CHANGELOG and README. Between 2.1 and the tested version, the normal "older than tested" warning applies. The reports feature and the full README refresh for 2.0 come as later changes (user).
+
 ## Risks / Trade-offs
 
 - [The global CLI upgrade affects every project on the machine, including Acme on 1.x] → Acme keeps working on its 1.x skill files until its own re-sync; its `/opsx` command files stay until `openspec update` runs there. Rollback: `npm i -g @fission-ai/openspec@1.14.3`.
@@ -57,7 +66,7 @@ Rollback at any step before 6: reinstall 1.14.3 and drop the branch.
 
 ## Open Questions
 
-- Exact JSON shape of `openspec update --dry-run --json` (answered by the trial; only the parser depends on it).
+- ~~Exact JSON shape of `openspec update --dry-run --json`~~ Answered by the trial (2.2.0): `{"changes": [{"path", "action", "tool"}], "notes": [], "failures": []}`, exit 0, about 3 s. Current skills give `"changes": []`; one edited skill gives one entry (`action: "update"`, `tool: "claude"`). The check treats a non-empty `changes` as "skills out of date", and a non-empty `failures`, a non-zero exit or unparseable output as "couldn't check" (D9).
 
 ## Safeguards
 

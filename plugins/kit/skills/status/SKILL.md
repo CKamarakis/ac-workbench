@@ -38,7 +38,7 @@ The strategic view: **which item** to work on. `/kit:next` is the tactical one: 
      - One item in `handoff.underWay`: "Working on: <item>. Run `/kit:next` for the next step."
      - Several: list them; "Run `/kit:next`; it asks which one."
      - None: name the first of `handoff.candidates` and ask the user to pick the next item, then run `/kit:next`.
-     - None and no candidates, with `handoff.fresh` (a new project): offer the two first steps, each with what it's for: `/kit:capture` to save ideas and notes, or `/opsx:explore` to explore an idea you already have.
+     - None and no candidates, with `handoff.fresh` (a new project): offer the two first steps, each with what it's for: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea you already have.
 
 ## Rules
 

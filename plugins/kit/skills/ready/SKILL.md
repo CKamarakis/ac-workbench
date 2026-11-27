@@ -1,6 +1,6 @@
 ---
 name: ready
-description: Check that a planned OpenSpec change is ready to build, before /opsx:apply - find gaps (missing error, empty, loading, permission or limit cases; vague wording), differences between the PRD, specs and design, points the user should confirm, and new tools the change would add - then ask the decisions in one batch and write the answers into the change; then rate reach, undo and safety and record the build safeguards (worktree, review against the spec, subagents only when justified) in design.md. Warns, never blocks. Use when planning is complete and the user asks whether a change is ready to build, wants to check the plan before apply, or when /kit:next suggests it.
+description: Check that a planned OpenSpec change is ready to build, before /openspec-apply-change - find gaps (missing error, empty, loading, permission or limit cases; vague wording), differences between the PRD, specs and design, points the user should confirm, and new tools the change would add - then ask the decisions in one batch and write the answers into the change; then rate reach, undo and safety and record the build safeguards (worktree, review against the spec, subagents only when justified) in design.md. Warns, never blocks. Use when planning is complete and the user asks whether a change is ready to build, wants to check the plan before apply, or when /kit:next suggests it.
 ---
 
 # Kit ready
@@ -59,7 +59,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/decisions.mjs" <command> --dir . --change <n
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/decisions.mjs" ready-done --dir . --change <name>
    ```
-   Then say, in one line: "You can build now (`/opsx:apply`); K decisions still open." If none are open, say it's ready.
+   Then say, in one line: "You can build now (`/openspec-apply-change`); K decisions still open." If none are open, say it's ready.
 
    **Worktree and an uncommitted plan** (spec: build-readiness "Worktree needs a committed plan"). Only when the chosen safeguards include `worktree`: run `git status --porcelain -- openspec/changes/<name>`. If it lists files, say "The worktree starts from your last commit, so it won't see this plan until it's committed." Then ask with **AskUserQuestion**: "Commit the plan now?", with "Yes (Recommended)" and "No".
    - **Yes:** `git add openspec/changes/<name>` and commit with `plan <name>`. Nothing else goes in that commit.

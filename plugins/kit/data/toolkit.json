@@ -59,12 +59,12 @@
     {
       "when": "I have a new idea or feature",
       "phase": "brainstorm",
-      "use": "/opsx:explore"
+      "use": "/openspec-explore"
     },
     {
       "when": "I'm ready to write it down as a change",
       "phase": "artifacts",
-      "use": "/opsx:propose"
+      "use": "/openspec-propose"
     },
     {
       "when": "the plan is done; check it is ready to build",
@@ -74,7 +74,7 @@
     {
       "when": "the plan is done and I want to build",
       "phase": "build",
-      "use": "/opsx:apply"
+      "use": "/openspec-apply-change"
     },
     {
       "when": "I'm about to commit",
@@ -139,12 +139,12 @@
         "close"
       ],
       "skills": {
-        "brainstorm": "/opsx:explore",
-        "artifacts": "/opsx:propose",
-        "plan": "/opsx:continue",
-        "build": "/opsx:apply",
+        "brainstorm": "/openspec-explore",
+        "artifacts": "/openspec-propose",
+        "plan": "/openspec-continue-change",
+        "build": "/openspec-apply-change",
         "verify": "openspec validate --strict + the change's tests",
-        "close": "/opsx:archive"
+        "close": "/openspec-archive-change"
       },
       "overlaps": [
         "kit"

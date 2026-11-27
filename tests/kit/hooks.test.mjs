@@ -133,9 +133,12 @@ test('explore reminder: next-stage prompts in a kit project get one line; others
   const kit = tmpDir('kit-hooks-explore-');
   fs.mkdirSync(path.join(kit, '.claude'), { recursive: true });
   fs.writeFileSync(path.join(kit, '.claude', 'kit.json'), '{}');
-  for (const p of ['/kit:prd', '/opsx:propose loose-ends', '  /kit:next --change x']) assert.match(exploreReminder({ prompt: p }, kit), /^Kit reminder: if this session explored something/);
+  for (const p of ['/kit:prd', '/openspec-propose loose-ends', '  /kit:next --change x']) assert.match(exploreReminder({ prompt: p }, kit), /^Kit reminder: if this session explored something/);
   assert.equal(exploreReminder({ prompt: 'what does this function do?' }, kit), null);
   assert.equal(exploreReminder({ prompt: '/kit:prdx' }, kit), null);
+  // openspec-2-migration: the 2.x skill name only, not a longer name or the removed 1.x command
+  for (const p of ['/openspec-proposex', '/openspec-propose-change', '/opsx:propose']) assert.equal(exploreReminder({ prompt: p }, kit), null, p);
+  assert.match(exploreReminder({ prompt: '/openspec-propose' }, kit), /\/openspec-explore/);
   assert.equal(exploreReminder({ prompt: '/kit:prd' }, tmpDir('kit-hooks-plain-')), null);
   const run = (input, dir) => spawnSync(process.execPath, [path.join(hooks, 'explore-reminder.mjs')], { input, env: { ...process.env, CLAUDE_PROJECT_DIR: dir }, encoding: 'utf8' });
   let r = run(JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: '/kit:prd' }), kit);

@@ -20,14 +20,14 @@ It checks the project's PRDs (in the knowledge folder) before the OpenSpec state
    - **Why:** the reason line.
    - `prd`: name the PRD file when the script prints it.
    - `then`, `next artifact`, the alternative for big or risky changes, other active changes, other Ready PRDs: mention them only when the script prints them.
-   - `open` (decisions still open in the change), `later` (PRD open questions put off for later), `waiting` (a Ready PRD that waits until the active change is done) and `archived` (decisions still open in archived changes): add each as a one-line reminder after the next step. They never replace the next step.
+   - `open` (decisions still open in the change), `later` (PRD open questions put off for later), `waiting` (a Ready PRD that waits until the active change is done), `archived` (decisions still open in archived changes) and `openspec` (the project still has OpenSpec 1.x skills: finish open changes, then re-sync with `/kit:start`): add each as a one-line reminder after the next step. They never replace the next step.
    - `WARNING` lines (an invalid PRD, a check git couldn't make): show them as is.
    - `choose` (several changes are active): ask which one with **AskUserQuestion** (one option per change), then run the script again with `--change <name>` and reply with that change's step.
    - `choose` with "explores are open": ask which explore (one option per record), then run again with `--explore <slug>`.
-   - An explore step (`record:` line): `/opsx:explore` names the open questions to settle; `/kit:prd` means the record is ready to become a PRD.
+   - An explore step (`record:` line): `/openspec-explore` names the open questions to settle; `/kit:prd` means the record is ready to become a PRD.
    - A roadmap step ("Next on the roadmap: ..." or "... is done. Next: ..."): name it as given. When a milestone is done, offer `/kit:roadmap` to mark it done; never tick, finish or start a milestone yourself.
    - Notes never come up as a step: a note is input an explore reads.
-   - Next is `/kit:capture` ("Nothing here yet", a new project): give both first steps the reason names, each with what it's for: `/kit:capture` to save ideas and notes, or `/opsx:explore` to explore an idea you already have, plus the count of items left for later if the reason has one.
+   - Next is `/kit:capture` ("Nothing here yet", a new project): give both first steps the reason names, each with what it's for: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea you already have, plus the count of items left for later if the reason has one.
    - Next is `/kit:status` ("Nothing open"): say nothing is in progress, give the count of items left for later if the reason has one, and say to run `/kit:status` to see what's next, or `/kit:roadmap` to change the order. Next works inside one item; picking the item is status's job.
 3. Don't run the suggested step yourself. Offer to run it; the user decides. This includes `/kit:status`: never run it automatically.
    - **Never change a PRD's status here**, not even to Shipped. Offer `/kit:prd` for that; the user says yes there.

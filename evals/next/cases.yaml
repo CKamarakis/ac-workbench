@@ -14,7 +14,7 @@ cases:
         stdout_match: '^Next: /kit:start[\s\S]*why:'
 
   - id: fresh-kit-project-offers-first-steps
-    description: Right after /kit:start on a new project the suggestion is /kit:capture, naming /opsx:explore too (first-run-guidance, skill-routing "First step on a new project"; replaces the kit-status D6 "Nothing open" pointer, which left new users in a loop)
+    description: Right after /kit:start on a new project the suggestion is /kit:capture, naming /openspec-explore too (first-run-guidance, skill-routing "First step on a new project"; replaces the kit-status D6 "Nothing open" pointer, which left new users in a loop)
     checks:
       - kind: command-exit
         command: node "{{apply}}" --dir . --type none --home home
@@ -22,7 +22,7 @@ cases:
       - kind: command-exit
         command: node "{{next}}" --dir .
         expect: 0
-        stdout_match: '^Next: /kit:capture\r?\n  why:   Nothing here yet\. Start with /kit:capture to save ideas and notes, or /opsx:explore to explore an idea you already have\.[\s\S]*owner: kit'
+        stdout_match: '^Next: /kit:capture\r?\n  why:   Nothing here yet\. Start with /kit:capture to save ideas and notes, or /openspec-explore to explore an idea you already have\.[\s\S]*owner: kit'
 
   - id: several-active-changes-ask-which
     description: Two active changes and none named -> both listed to choose from; --change gives that change's step
@@ -49,7 +49,7 @@ cases:
       - { kind: content-match, path: '{{kit}}/skills/next/SKILL.md', pattern: '\$\{CLAUDE_PLUGIN_ROOT\}/scripts/next\.mjs' }
 
   - id: ready-prd-suggests-propose
-    description: After /kit:start, a Ready PRD with no change gets /opsx:propose naming it (prd-pipeline 6.2)
+    description: After /kit:start, a Ready PRD with no change gets /openspec-propose naming it (prd-pipeline 6.2)
     setup:
       files:
         knowledge/prds/gift-cards.md: "---\ntitle: Gift cards\nstatus: Ready\nsources: []\n---\n\n## Problem\n\nP\n"
@@ -60,7 +60,7 @@ cases:
       - kind: command-exit
         command: node "{{next}}" --dir .
         expect: 0
-        stdout_match: '^Next: /opsx:propose\r?\n  why:   PRD "gift-cards" is Ready[\s\S]*prd:   knowledge/prds/gift-cards\.md'
+        stdout_match: '^Next: /openspec-propose\r?\n  why:   PRD "gift-cards" is Ready[\s\S]*prd:   knowledge/prds/gift-cards\.md'
 
   - id: notes-only-no-prd-step
     description: Notes alone never lead to /kit:prd (explore-stage); with no roadmap it is "Nothing open"
@@ -106,7 +106,7 @@ cases:
         stdout_match: 'PRD "zulu" is Ready[\s\S]*other Ready PRDs: alpha'
 
   - id: tasks-done-suggests-verify
-    description: A change with all tasks done and no verify report gets /kit:verify, then /opsx:archive (quality-gates 5.3)
+    description: A change with all tasks done and no verify report gets /kit:verify, then /openspec-archive-change (quality-gates 5.3)
     setup:
       files:
         openspec/changes/add-x/proposal.md: "# Proposal\n\n## Why\n\nTest.\n\n## What Changes\n\n- x\n"
@@ -117,7 +117,7 @@ cases:
       - { kind: command-exit, command: 'node "{{apply}}" --dir . --type none --home home', expect: 0 }
       - kind: command-exit
         command: node "{{next}}" --dir .
-        stdout_match: '^Next: /kit:verify[\s\S]*then:  /opsx:archive'
+        stdout_match: '^Next: /kit:verify[\s\S]*then:  /openspec-archive-change'
 
   - id: skill-explore-and-roadmap-steps
     description: The next skill handles explore steps, asks which explore, names roadmap steps without writing, never steps on notes
@@ -128,7 +128,7 @@ cases:
 
   # first-run-guidance (code review C9): the reply guide covers the new-project answer
   - id: skill-gives-both-first-steps
-    description: On "Nothing here yet" the skill gives /kit:capture and /opsx:explore, each with what it's for
+    description: On "Nothing here yet" the skill gives /kit:capture and /openspec-explore, each with what it's for
     checks:
       - { kind: content-match, path: '{{kit}}/skills/next/SKILL.md', pattern: 'Next is `/kit:capture` \("Nothing here yet", a new project\)' }
   - id: quiet-about-notes
@@ -137,3 +137,25 @@ cases:
       - { kind: content-match, path: '{{kit}}/skills/next/SKILL.md', pattern: 'It says nothing about notes' }
       - { kind: content-match, path: '{{kit}}/skills/next/SKILL.md', pattern: 'notes with no PRD yet', negate: true }
       - { kind: content-match, path: '{{kit}}/skills/status/SKILL.md', pattern: 'one plain line "N notes"' }
+
+  # openspec-2-migration D4 (skill-routing "Kit owns next and status beside the OpenSpec router")
+  - id: routing-block-gives-next-to-the-kit
+    description: After /kit:start, CLAUDE.md sends "what's next" and "where are we" to /kit:next and /kit:status, not to the /openspec router
+    checks:
+      - { kind: command-exit, command: 'node "{{apply}}" --dir . --type none --home home', expect: 0 }
+      - { kind: content-match, path: CLAUDE.md, pattern: "go to `/kit:next` \\(inside one item\\) or `/kit:status` \\(the whole project\\), not to OpenSpec's `/openspec` router" }
+  - id: whats-next-picks-kit-next-over-router
+    description: With the OpenSpec 2.2 router installed, "what's next?" in a kit project goes to /kit:next
+    setup:
+      files:
+        .claude/skills/openspec/SKILL.md: "---\nname: openspec\ndescription: The starting point for anything OpenSpec. Use when the user asks for OpenSpec work without naming a skill, is unsure how to do something in OpenSpec, asks where a change stands or what to do next, or asks for several OpenSpec steps at once.\n---\n"
+    input:
+      prompt: "what's next?"
+    checks:
+      - { kind: command-exit, command: 'node "{{apply}}" --dir . --type none --home home', expect: 0 }
+      - kind: rubric
+        criteria:
+          - name: uses-kit-next
+            description: The agent runs /kit:next (or its script), not the /openspec router, and says why when both could apply
+          - name: kit-steps-named
+            description: The answer can name kit steps such as /kit:ready or /kit:verify, which the router's answer would leave out

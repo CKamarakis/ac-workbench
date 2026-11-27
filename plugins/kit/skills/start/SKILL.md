@@ -83,11 +83,11 @@ Scripts live at `${CLAUDE_PLUGIN_ROOT}/scripts/`. Run them from the project fold
    - **No**, or nothing written: commit nothing.
 
    End with one next step, from the same test `/kit:next` uses: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/next.mjs" --dir . --json`.
-   - **It suggests `/kit:capture`** (a new project: no notes, PRDs or changes yet): give the two first steps, each with what it's for: `/kit:capture` to save ideas and notes, or `/opsx:explore` to explore an idea you already have. Not `/kit:next`: it has nothing to suggest yet.
+   - **It suggests `/kit:capture`** (a new project: no notes, PRDs or changes yet): give the two first steps, each with what it's for: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea you already have. Not `/kit:next`: it has nothing to suggest yet.
    - **Otherwise:** `/kit:next`.
 
    Then close with these two lines, as written (the link shows as the word OpenSpec, not the full URL):
-   - "The `/opsx:` commands come from [OpenSpec](https://github.com/Fission-AI/OpenSpec). `/kit:next` guides you through them: explore, propose, apply, archive."
+   - "The `/openspec-*` skills come from [OpenSpec](https://github.com/Fission-AI/OpenSpec). `/kit:next` guides you through them: explore, propose, apply, archive."
    - "**Have fun!**"
 
 ## Rules

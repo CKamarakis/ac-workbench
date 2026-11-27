@@ -72,10 +72,17 @@ test('validator prints the lane map and needs-review flags for an updated tool',
   assert.match(r.stdout, /review\s+unowned/);
 });
 
+test('skill-routing: Kit owns next and status beside the OpenSpec router', () => {
+  const block = routingBlock(laneMap(fixture('resolved-overlap')), { kitVersion: '0.0.0-test', knowledgeDir: 'knowledge', qualityGates: true });
+  assert.match(block, /"what's next\?", "where are we\?" and "where does this change stand\?" go to `\/kit:next`[^\n]*`\/kit:status`[^\n]*not to OpenSpec's `\/openspec` router/);
+  assert.match(block, /Plain OpenSpec requests[^\n]*can go to `\/openspec`/);
+  assert.equal(block.match(/\*\*Next and status:\*\*/g).length, 1);
+});
+
 test('prd-pipeline 5.2: routing block names the knowledge folder and the PRD handoff', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { kitVersion: '0.0.0-test', knowledgeDir: 'knowledge' });
   assert.match(block, /### Knowledge and PRDs/);
-  assert.match(block, /`\/opsx:propose`: take one PRD from `knowledge\/prds\/` as the main input/);
+  assert.match(block, /`\/openspec-propose`: take one PRD from `knowledge\/prds\/` as the main input/);
   assert.match(block, /`PRD: knowledge\/prds\/<slug>\.md @ <commit>`/);
   assert.ok(block.endsWith(BLOCK_END));
 });
@@ -107,18 +114,18 @@ test('quality-gates 5.2: routing block carries the verify-before-archive rules, 
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
   assert.match(block, /### Quality gates/);
   assert.doesNotMatch(block, /kit:judge|SuperSpec/i);
-  assert.match(block, /Before `\/opsx:archive`, run `\/kit:verify`/);
+  assert.match(block, /Before `\/openspec-archive-change`, run `\/kit:verify`/);
   assert.match(block, /only when the user explicitly asks, with their reason/);
 });
 
 test('build-readiness 5.2: routing block carries the /kit:ready and Given/When/Then rules; earlier lines unchanged', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
-  assert.match(block, /before `\/opsx:apply`, offer `\/kit:ready`/);
+  assert.match(block, /before `\/openspec-apply-change`, offer `\/kit:ready`/);
   assert.match(block, /It warns and never blocks\./);
   assert.match(block, /Given\/When\/Then stories, write the scenarios from them; add a `- \*\*GIVEN\*\*` line/);
   const lines = block.split('\n');
   const ready = lines.findIndex(l => l.includes('offer `/kit:ready`'));
-  const verify = lines.findIndex(l => l.includes('Before `/opsx:archive`, run `/kit:verify`'));
+  const verify = lines.findIndex(l => l.includes('Before `/openspec-archive-change`, run `/kit:verify`'));
   assert.ok(ready >= 0 && verify > ready, 'ready comes before verify');
   assert.equal(routingBlock(laneMap(fixture('resolved-overlap')), {}).includes('/kit:ready`: it lists'), false, 'only with qualityGates');
 });
@@ -178,12 +185,12 @@ test('the routing block carries the end-of-step loose ends rule', () => {
 // explore-stage 3.1 (spec skill-routing "Explore rule in the routing block")
 test('the routing block carries the explore rule naming /kit:explore-record', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { knowledgeDir: 'knowledge' });
-  assert.match(block, /- Explore: a flow starts at `\/opsx:explore` .*Notes are input an explore reads, never a step of their own\. .*with `\/kit:explore-record` by default, without asking/);
+  assert.match(block, /- Explore: a flow starts at `\/openspec-explore` .*Notes are input an explore reads, never a step of their own\. .*with `\/kit:explore-record` by default, without asking/);
 });
 
 test('build-safeguards 2.3: routing block tells apply to follow design.md Safeguards (worktree from the branch, subagents only when chosen)', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
-  assert.match(block, /At `\/opsx:apply`, follow the `## Safeguards` section/);
+  assert.match(block, /At `\/openspec-apply-change`, follow the `## Safeguards` section/);
   assert.match(block, /git worktree add \.claude\/worktrees\/<change> -b wt\/<change>/);
   assert.match(block, /EnterWorktree/);
   assert.match(block, /No Safeguards section: build in the current branch, with no worktree and no subagents\./);

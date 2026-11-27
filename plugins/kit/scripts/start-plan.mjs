@@ -107,18 +107,29 @@ export function projectVersion(entry, dir) {
 /** The file holds no version the pattern can read (e.g. a changed format): said in the plan, not hidden. */
 const versionUnreadable = (entry, dir) => !!entry.project_version?.file && fs.existsSync(path.join(dir, entry.project_version.file)) && !projectVersion(entry, dir);
 
-// OpenSpec writes its project skills for the CLI on this machine (design D3), so they're compared with that CLI.
+// OpenSpec writes its project skills for the CLI on this machine. 2.x no longer stamps a version in them, so
+// OpenSpec's own dry run says whether they would change (openspec-2-migration D3, D9).
 export const OPENSPEC_SKILLS = 'openspec-skills';
-export const OPENSPEC_UPDATE_NOTE = 'also removes skills outside your OpenSpec profile (openspec config profile)';
+export const OPENSPEC_UPDATE_NOTE = 'also removes skills outside your OpenSpec profile (openspec config profile) and the old /opsx: command files';
+export const OPENSPEC_DRY_RUN = 'openspec update --dry-run --json';
+const DRY_RUN_SINCE = '2.0.0'; // the JSON shape is known from 2.x (trial 2026-11-27); 1.14 has no --dry-run
+export const OPENSPEC_NEEDS = '2.1.0'; // kit 2: the 2.x skill names, and `init --scope` (D10)
+const DRY_RUN_TIMEOUT = 30000; // spawnSync gives it no stdin, so a prompt reads EOF; the limit covers a hang
 
-/** Oldest `generatedBy` among the project's .claude/skills/openspec-* skills, or null. */
-export function openspecSkillsVersion(dir) {
-  const root = path.join(dir, '.claude', 'skills');
-  let names = [];
-  try { names = fs.readdirSync(root).filter(n => n.startsWith('openspec-')); } catch { return null; }
-  const vs = names.map(n => versionOf(/generatedBy:\s*"?([0-9.]+)/.exec(read(path.join(root, n, 'SKILL.md')) ?? '')?.[1])).filter(Boolean);
-  return vs.length ? vs.sort(compareVersions)[0] : null;
+const firstLine = s => String(s ?? '').split(/\r?\n/).map(l => l.trim()).find(Boolean) ?? '';
+
+/** Would `openspec update` change this project's skills? { stale, files } or { error }. Writes nothing. */
+export function openspecSkillsCheck(dir, deps) {
+  const r = deps.run(OPENSPEC_DRY_RUN, { cwd: dir, timeout: DRY_RUN_TIMEOUT });
+  if (r.status !== 0) return { error: firstLine(r.stderr) || firstLine(r.stdout) || `exit ${r.status}` };
+  let j;
+  try { const out = String(r.stdout ?? ''); j = JSON.parse(out.slice(out.indexOf('{'))); } catch { j = null; }
+  if (!j || !Array.isArray(j.changes)) return { error: 'its output could not be read' };
+  if (Array.isArray(j.failures) && j.failures.length) return { error: firstLine(j.failures[0]?.message ?? j.failures[0]?.error ?? JSON.stringify(j.failures[0])) };
+  return { stale: j.changes.length > 0, files: j.changes.length };
 }
+
+export const skillsCheckWarning = error => `Couldn't check OpenSpec skills: ${error}; run \`openspec update --dry-run\` yourself`;
 
 function openspecVersions(registry, dir, deps) {
   const entry = (registry.tools ?? []).find(t => t.name === 'openspec');
@@ -127,9 +138,17 @@ function openspecVersions(registry, dir, deps) {
   const tested = versionOf(entry?.reviewed_version);
   const warnings = [], tools = [];
   if (!cli) return { warnings, tools };
-  if (tested && compareVersions(cli, tested) < 0) warnings.push(`OpenSpec ${cli} is older than the kit tested (${tested}); update it: ${installFor(entry, deps.platform) ?? 'see /kit:setup'}`);
-  const skills = fs.existsSync(path.join(dir, 'openspec')) ? openspecSkillsVersion(dir) : null;
-  if (skills && compareVersions(skills, cli) < 0) tools.push({ name: OPENSPEC_SKILLS, tier: 'global', status: entry?.status ?? 'adopted', action: 'update', from: skills, tested: cli, to: cli, command: 'openspec update', note: OPENSPEC_UPDATE_NOTE, why: "this project's OpenSpec skills" });
+  const older = tested && compareVersions(cli, tested) < 0;
+  const install = installFor(entry, deps.platform) ?? 'see /kit:setup';
+  const tooOld = compareVersions(cli, OPENSPEC_NEEDS) < 0;
+  if (tooOld) warnings.push(`This kit version needs OpenSpec ${OPENSPEC_NEEDS} or newer (tested ${tested ?? OPENSPEC_NEEDS}); this machine has ${cli}. Finish any open OpenSpec changes first, then update: ${install}`);
+  else if (older) warnings.push(`OpenSpec ${cli} is older than the kit tested (${tested}); update it: ${install}`);
+  if (tooOld) return { warnings, tools, tooOld };
+  // D9: below the tested CLI (or before 2.x) the dry run isn't run; the warning above already says what to do.
+  if (!fs.existsSync(path.join(dir, 'openspec')) || older || compareVersions(cli, DRY_RUN_SINCE) < 0) return { warnings, tools };
+  const c = openspecSkillsCheck(dir, deps);
+  if (c.error) warnings.push(skillsCheckWarning(c.error));
+  else if (c.stale) tools.push({ name: OPENSPEC_SKILLS, tier: 'global', status: entry?.status ?? 'adopted', action: 'update', from: `${c.files} file(s) out of date`, tested: cli, to: cli, command: 'openspec update', note: OPENSPEC_UPDATE_NOTE, why: "this project's OpenSpec skills" });
   return { warnings, tools };
 }
 
@@ -258,17 +277,20 @@ export function planProject({ dir, type = null, optIn = [], registry = loadRegis
     actions.push(fs.existsSync(path.join(abs, rel)) ? { id: `${rel}/`, kind: 'file', action: 'same' } : { id: `${rel}/.gitkeep`, kind: 'file', action: 'create', content: '' });
   }
 
-  // OpenSpec + config pointing to the context doc
+  // OpenSpec + config pointing to the context doc; kit 2 doesn't init with a 1.x CLI (openspec-2-migration D10)
+  const os_ = openspecVersions(registry, abs, deps);
   const hasOpenspec = fs.existsSync(path.join(abs, 'openspec'));
-  actions.push(hasOpenspec ? { id: 'openspec', kind: 'run', action: 'same' } : { id: 'openspec', kind: 'run', action: 'run', command: 'openspec init --tools claude' });
+  actions.push(hasOpenspec ? { id: 'openspec', kind: 'run', action: 'same' }
+    : os_.tooOld ? { id: 'openspec', kind: 'run', action: 'skip', reason: `needs OpenSpec ${OPENSPEC_NEEDS} or newer; see the warning` }
+    : { id: 'openspec', kind: 'run', action: 'run', command: OPENSPEC_INIT });
   const cfg = norm(read(path.join(abs, 'openspec', 'config.yaml')));
-  if (!hasOpenspec || cfg == null) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'after-init', reason: 'point context at docs/project-context.md after openspec init' });
+  if (!hasOpenspec && os_.tooOld) { /* no init, so no config to point yet */ }
+  else if (!hasOpenspec || cfg == null) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'after-init', reason: 'point context at docs/project-context.md after openspec init' });
   else actions.push(configAction(cfg));
 
   // tools by tier
   const { chosen, offered } = selectTools(registry, { type, optIn });
   const tools = chosen.map(({ entry, why }) => ({ ...toolAction(entry, abs, deps), why, ...(entry.first_use ? { firstUse: entry.first_use } : {}), ...(entry.install_why ? { installWhy: entry.install_why } : {}) }));
-  const os_ = openspecVersions(registry, abs, deps);
   tools.push(...os_.tools);
   const warnings = os_.warnings;
 
@@ -286,7 +308,7 @@ export function planProject({ dir, type = null, optIn = [], registry = loadRegis
   actions.push({ id: '.claude/kit.json', kind: 'file', action: stampAction, content: stampJson, ...(stampAction === 'differs' ? { diff: lineDiff(JSON.stringify(stampCur, null, 2), stampJson.trimEnd()) } : {}) });
 
   for (const a of actions) if (a.kind === 'file') Object.assign(a, aboutAction(a.id, knowledgeDir));
-  const changes = actions.filter(a => !['same', 'keep'].includes(a.action)).length + tools.filter(t => ['install', 'update'].includes(t.action)).length;
+  const changes = actions.filter(a => !['same', 'keep', 'skip'].includes(a.action)).length + tools.filter(t => ['install', 'update'].includes(t.action)).length;
   const conflicts = actions.filter(a => a.action === 'conflict').length;
   return { project, dir: abs, knowledgeDir, type, optIn: [...optIn].sort(), kitVersion: version, actions, tools, offered, offeredTools: offeredTools(registry, offered), types: projectTypes(registry), typeOptions: typeOptions(registry, abs), savedType: savedType(stampCur), warnings, docsLater: !fs.existsSync(path.join(abs, knowledgeDir, 'docs')), roadmapLater: !fs.existsSync(path.join(abs, knowledgeDir, 'roadmaps', 'roadmap.md')), changes, conflicts };
 }
@@ -314,9 +336,25 @@ export function configAction(cfg) {
   const t = withTasksRule(result);
   if (t == null) missing.push(`rules: isn't a block; add this under rules.tasks yourself: ${TASKS_ITEM}`);
   else result = t;
+  const sc = withSkillsScope(result);
+  if (sc == null) missing.push(`skillsScope isn't project; the kit keeps OpenSpec skills per project: set ${SKILLS_SCOPE_LINE} yourself`);
+  else result = sc;
   if (missing.length) return { id, kind: 'file', action: 'conflict', reason: missing.join('; ') };
   if (result === cfg) return { id, kind: 'file', action: 'same' };
   return { id, kind: 'file', action: 'differs', content: result, diff: lineDiff(cfg, result) };
+}
+
+// openspec-2-migration D2: OpenSpec 2.1+ installs skills globally unless told otherwise.
+export const OPENSPEC_INIT = 'openspec init --scope project --tools claude';
+export const SKILLS_SCOPE_LINE = 'skillsScope: project';
+
+/** Records that OpenSpec's skills stay in the project (after `schema:`); null when the config sets another scope. */
+export function withSkillsScope(cfg) {
+  const m = /^skillsScope:[ \t]*([^\s#]*)/m.exec(cfg);
+  if (m) return /^["']?project["']?$/.test(m[1]) ? cfg : null;
+  const lines = cfg.split('\n');
+  lines.splice(lines.findIndex(l => /^schema:/.test(l)) + 1, 0, SKILLS_SCOPE_LINE);
+  return lines.join('\n');
 }
 
 /** Adds the kit's line to rules.tasks (build-prereqs D4); null when `rules:` or `tasks:` isn't a block it can safely add to. */
@@ -374,7 +412,7 @@ export const DOCS_LATER = "optional: when you want a browsable page of what's bu
 export function formatPlan(p) {
   const lines = [`Project: ${p.project}  (${p.dir})`, `Type: ${p.type ?? '(none)'}   kit ${p.kitVersion}`, ''];
   for (const a of p.actions) {
-    const tag = { create: 'CREATE', same: 'same', differs: 'CHANGE', conflict: 'CONFLICT', keep: 'keep', run: 'RUN', 'after-init': 'AFTER' }[a.action] ?? a.action;
+    const tag = { create: 'CREATE', same: 'same', differs: 'CHANGE', conflict: 'CONFLICT', keep: 'keep', run: 'RUN', 'after-init': 'AFTER', skip: 'SKIP' }[a.action] ?? a.action;
     lines.push(`  ${tag.padEnd(8)} ${a.id}${a.command ? `  -> ${a.command}` : ''}${a.reason ? `  (${a.reason})` : ''}`);
     if (a.diff) lines.push(a.diff.split('\n').map(l => '           ' + l).join('\n'));
   }

@@ -7,9 +7,9 @@ const registry = {
   phases: ['brainstorm', 'artifacts', 'plan', 'build', 'verify', 'close', 'status'],
   tools: [
     { name: 'openspec', status: 'adopted', phases: ['brainstorm', 'artifacts', 'plan', 'build', 'verify', 'close'],
-      skills: { brainstorm: '/opsx:explore', artifacts: '/opsx:propose', plan: '/opsx:continue', build: '/opsx:apply', verify: 'openspec validate --strict', close: '/opsx:archive' } },
+      skills: { brainstorm: '/openspec-explore', artifacts: '/openspec-propose', plan: '/openspec-continue-change', build: '/openspec-apply-change', verify: 'openspec validate --strict', close: '/openspec-archive-change' } },
     { name: 'kit-status', status: 'adopted', phases: ['status'], skills: { status: '/kit:status' } },
-    { name: 'alt-flow', status: 'trial', overlaps: ['openspec'], skip_skills: ['x'], phases: ['build'], skills: { build: '/opsx:apply (worktree)' } },
+    { name: 'alt-flow', status: 'trial', overlaps: ['openspec'], skip_skills: ['x'], phases: ['build'], skills: { build: '/openspec-apply-change (worktree)' } },
   ],
 };
 const map = laneMap(registry);
@@ -40,13 +40,13 @@ test('nothing open, items left for later -> the count in the message', () => {
 
 test('Ready PRD before status: no change and a Ready PRD -> propose it, not /kit:status', () => {
   const s = suggest({ openspec: os0, statusOf: () => null, map: kmap, knowledge: K({ prds: [P('gift-cards', 'Ready')] }) });
-  assert.equal(s.use, '/opsx:propose');
+  assert.equal(s.use, '/openspec-propose');
 });
 
 test('planning incomplete: proposal done, specs next -> continue, naming the next artifact', () => {
   const s = suggest({ openspec: { root: {}, changes: [change('add-x', 0, 0)] }, statusOf: status([['proposal', 'done'], ['specs', 'ready'], ['design', 'ready'], ['tasks', 'blocked']]), map });
   assert.equal(s.phase, 'plan');
-  assert.equal(s.use, '/opsx:continue');
+  assert.equal(s.use, '/openspec-continue-change');
   assert.equal(s.nextArtifact, 'specs');
   assert.match(format(s), /next artifact: specs/);
 });
@@ -54,23 +54,23 @@ test('planning incomplete: proposal done, specs next -> continue, naming the nex
 test('nothing written yet -> artifacts owner starts it', () => {
   const s = suggest({ openspec: { root: {}, changes: [change('add-x', 0, 0)] }, statusOf: status([['proposal', 'ready'], ['specs', 'blocked']]), map });
   assert.equal(s.phase, 'artifacts');
-  assert.equal(s.use, '/opsx:propose');
+  assert.equal(s.use, '/openspec-propose');
 });
 
 test('tasks ready -> build owner, with the alternative for big changes', () => {
   const s = suggest({ openspec: { root: {}, changes: [change('add-x', 3, 10)] }, statusOf: () => ({ isPlanningComplete: true }), map });
   assert.equal(s.phase, 'build');
-  assert.equal(s.use, '/opsx:apply');
+  assert.equal(s.use, '/openspec-apply-change');
   assert.match(s.reason, /7 of 10 tasks are open/);
-  assert.deepEqual(s.alternatives, [{ tool: 'alt-flow', use: '/opsx:apply (worktree)' }]);
-  assert.match(format(s), /alternative: \/opsx:apply \(worktree\) \(alt-flow\)/);
+  assert.deepEqual(s.alternatives, [{ tool: 'alt-flow', use: '/openspec-apply-change (worktree)' }]);
+  assert.match(format(s), /alternative: \/openspec-apply-change \(worktree\) \(alt-flow\)/);
 });
 
 test('all tasks done -> verify, then close', () => {
   const s = suggest({ openspec: { root: {}, changes: [change('add-x', 10, 10)] }, statusOf: () => ({ isPlanningComplete: true }), map });
   assert.equal(s.phase, 'verify');
   assert.equal(s.use, 'openspec validate --strict');
-  assert.equal(s.then, '/opsx:archive');
+  assert.equal(s.then, '/openspec-archive-change');
 });
 
 test('several active changes and none named -> list them to choose from (kit-status D6)', () => {
@@ -81,7 +81,7 @@ test('several active changes and none named -> list them to choose from (kit-sta
   assert.match(format(s), /choose: new, old/);
   const picked = suggest({ openspec, statusOf: () => ({ isPlanningComplete: true }), map, change: 'old' });
   assert.equal(picked.change, 'old');
-  assert.equal(picked.use, '/opsx:apply');
+  assert.equal(picked.use, '/openspec-apply-change');
   assert.equal(picked.otherActive, undefined);
   assert.equal(suggest({ openspec, statusOf: () => null, map, change: 'nope' }).phase, 'choose');
 });
@@ -114,9 +114,9 @@ test('prdLink reads the proposal line, with or without backticks', () => {
   assert.equal(prdLink('no link here'), null);
 });
 
-test('Ready PRD without a change -> /opsx:propose naming it', () => {
+test('Ready PRD without a change -> /openspec-propose naming it', () => {
   const s = suggest({ openspec: os0, statusOf: () => null, map: kmap, knowledge: K({ prds: [P('gift-cards', 'Ready'), P('later', 'Ready')] }) });
-  assert.equal(s.use, '/opsx:propose');
+  assert.equal(s.use, '/openspec-propose');
   assert.equal(s.prd, 'knowledge/prds/gift-cards.md');
   assert.match(s.reason, /"gift-cards" is Ready/);
   assert.deepEqual(s.otherReady, ['later']);
@@ -222,16 +222,16 @@ test('followups 4.3: two Ready PRDs on a real repo -> the newer one is named, th
 
 test('quality-gates 5.3: tasks done -> verify owner; pass -> close; fail -> verify again', () => {
   const reg = { phases: ['verify', 'close'], tools: [
-    { name: 'openspec', status: 'adopted', phases: ['verify', 'close'], overlaps: ['kit'], skills: { verify: 'openspec validate', close: '/opsx:archive' } },
+    { name: 'openspec', status: 'adopted', phases: ['verify', 'close'], overlaps: ['kit'], skills: { verify: 'openspec validate', close: '/openspec-archive-change' } },
     { name: 'kit', status: 'adopted', phases: ['verify'], skills: { verify: '/kit:verify' } },
   ] };
   const m = laneMap(reg);
   const base = { openspec: { root: {}, changes: [change('add-x', 5, 5)] }, statusOf: () => ({ isPlanningComplete: true }), map: m };
   const none = suggest({ ...base, verifyOf: () => 'missing' });
   assert.equal(none.use, '/kit:verify');
-  assert.equal(none.then, '/opsx:archive');
+  assert.equal(none.then, '/openspec-archive-change');
   const ok = suggest({ ...base, verifyOf: () => 'pass' });
-  assert.equal(ok.use, '/opsx:archive');
+  assert.equal(ok.use, '/openspec-archive-change');
   assert.match(ok.reason, /verify passed: close the change/);
   const bad = suggest({ ...base, verifyOf: () => 'fail' });
   assert.equal(bad.use, '/kit:verify');
@@ -255,7 +255,7 @@ test('build-readiness 5.3: planning complete, no task checked, no readiness chec
   const s = suggest({ openspec: { root: {}, changes: [change('add-x', 0, 8)] }, statusOf: planned, map: mapReady, decisionsOf: () => ({ exists: false, open: 0, oldest: null, readyAt: null }) });
   assert.equal(s.phase, 'ready');
   assert.equal(s.use, '/kit:ready');
-  assert.equal(s.then, '/opsx:apply');
+  assert.equal(s.then, '/openspec-apply-change');
   assert.match(s.reason, /warns, never blocks/);
 });
 
@@ -323,11 +323,39 @@ test('kit-docs: a stale docs page adds a reminder line; no page -> none; the ste
   assert.equal(suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map }).docs, undefined);
 });
 
+// openspec-2-migration D8, D10 (spec: skill-routing "Reminder for old OpenSpec skills")
+import { openspecLayout, oldSkillsLine } from '../../plugins/kit/scripts/next.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+const layoutDir = files => {
+  const d = tmpDir('kit-next-layout-');
+  for (const f of files) { fs.mkdirSync(path.join(d, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(d, f), '---\n---\n'); }
+  return d;
+};
+
+test('skill-routing: Project on 1.x skills gets one reminder line; the step is unchanged', () => {
+  const old = openspecLayout(layoutDir(['.claude/commands/opsx/propose.md', '.claude/skills/openspec-propose/SKILL.md']));
+  const line = oldSkillsLine(old);
+  assert.match(line, /OpenSpec 1\.x skills[\s\S]*finish open OpenSpec changes first, then re-sync with \/kit:start/);
+  assert.match(oldSkillsLine(openspecLayout(layoutDir(['.claude/skills/openspec-propose/SKILL.md']))), /re-sync/, '1.x skills without the router, no command files');
+  const plain = suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map });
+  const s = suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map, oldSkills: line });
+  assert.equal(s.use, plain.use);
+  assert.equal(s.reason, plain.reason);
+  assert.match(format(s), /\n  openspec: this project still has OpenSpec 1\.x skills/);
+});
+
+test('skill-routing: Project on 2.x skills gets no reminder', () => {
+  assert.equal(oldSkillsLine(openspecLayout(layoutDir(['.claude/skills/openspec/SKILL.md', '.claude/skills/openspec-propose/SKILL.md']))), null);
+  assert.equal(oldSkillsLine(openspecLayout(layoutDir([]))), null, 'no OpenSpec skills at all');
+  assert.equal(suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map }).oldSkills, undefined);
+});
+
 // kit-followups 2.3: a Ready PRD waits while a change is active
 test('Ready PRD waits for the active change: suggestion stays on the change, with a waiting line', () => {
   const allDone = status([['proposal', 'done'], ['specs', 'done'], ['design', 'done'], ['tasks', 'done']]);
   const s = suggest({ openspec: { root: {}, changes: [change('acme-canvas', 2, 5)] }, statusOf: allDone, map: kmap, knowledge: K({ prds: [P('gift-cards', 'Ready')] }) });
-  assert.equal(s.use, '/opsx:apply');
+  assert.equal(s.use, '/openspec-apply-change');
   assert.equal(s.change, 'acme-canvas');
   assert.match(s.waiting, /PRD gift-cards is Ready; it waits until acme-canvas is done/);
   assert.match(format(s), /PRD gift-cards is Ready; it waits until acme-canvas is done/);
@@ -352,7 +380,7 @@ test('verify C1: with --change B, a PRD step about change A does not win', () =>
   assert.equal(unnamed.change, 'a', 'PRD changed since planning: review a');
   const s = suggest({ openspec, statusOf: () => ({ isPlanningComplete: true }), map: kmap, knowledge, changedSince, change: 'b' });
   assert.equal(s.change, 'b');
-  assert.equal(s.use, '/opsx:apply');
+  assert.equal(s.use, '/openspec-apply-change');
 });
 
 test('verify C2: the waiting reminder names the picked change', () => {
@@ -379,7 +407,7 @@ test('loose ends count in "Nothing open" (accepted excluded)', () => {
 test('a loose end blocking the change rides along as a reminder; the step is unchanged', () => {
   const loose = [L('L3', 'check', { text: 'Check paste from Word', blocks: 'tables-in-notes' }), L('L4', 'check', { blocks: 'other' })];
   const s = suggest({ openspec: { root: {}, changes: [change('tables-in-notes', 2, 5)] }, statusOf: () => ({ isPlanningComplete: true }), map, loose });
-  assert.equal(s.use, '/opsx:apply');
+  assert.equal(s.use, '/openspec-apply-change');
   assert.deepEqual(s.blocked, ['L3 Check paste from Word']);
   assert.match(format(s), /\n  blocked by: L3 Check paste from Word \(\/kit:loose-ends\)/);
 });
@@ -400,9 +428,9 @@ const rec = (slug, questions = [], prd = null) => ({ slug, title: slug.replace(/
 const RM = (rows, current, next = null) => ({ exists: true, current, next, rows });
 const row = (id, title, status, left, total = left.length + 1) => ({ id, title, status, total, done: total - left.length, left: left.map((text, i) => ({ n: i + 2, text })) });
 
-test('explore with open questions -> /opsx:explore naming them', () => {
+test('explore with open questions -> /openspec-explore naming them', () => {
   const s = suggest({ openspec: os0, statusOf: () => null, map: xmap, explores: [rec('kit-status', [{ id: 'Q1', text: 'one command or two' }, { id: 'Q2', text: 'status vs roadmap report' }])] });
-  assert.equal(s.use, '/opsx:explore');
+  assert.equal(s.use, '/openspec-explore');
   assert.match(s.reason, /Explore "kit status" still has open questions: Q1 one command or two; Q2 status vs roadmap report/);
   assert.match(format(s), /record: explore\/kit-status\.md/);
 });
@@ -423,21 +451,21 @@ test('several open explores -> choose; --explore picks one', () => {
 
 test('an active change wins over open explores', () => {
   const s = suggest({ openspec: { root: {}, changes: [change('add-x', 1, 4)] }, statusOf: () => ({ isPlanningComplete: true }), map: xmap, explores: [rec('kit-status')] });
-  assert.equal(s.use, '/opsx:apply');
+  assert.equal(s.use, '/openspec-apply-change');
 });
 
-test('nothing in a flow, roadmap -> the next open task; start with /opsx:explore', () => {
+test('nothing in a flow, roadmap -> the next open task; start with /openspec-explore', () => {
   const roadmap = RM([row('M12a', 'Kit workflow', 'active', ['/kit:next offers explore or PRD'], 4)], 'M12a');
   const s = suggest({ openspec: os0, statusOf: () => null, map: xmap, roadmap });
-  assert.equal(s.use, '/opsx:explore');
-  assert.match(s.reason, /^Next on the roadmap: M12a T2 \/kit:next offers explore or PRD \(Kit workflow\)\. Start with \/opsx:explore\./);
+  assert.equal(s.use, '/openspec-explore');
+  assert.match(s.reason, /^Next on the roadmap: M12a T2 \/kit:next offers explore or PRD \(Kit workflow\)\. Start with \/openspec-explore\./);
 });
 
 test('current milestone all done -> says so, names the next one, points to /kit:roadmap; writes nothing', () => {
   const roadmap = RM([row('M12a', 'Kit workflow', 'active', [], 4), row('M12', 'Acme proof', 'planned', ['x'])], 'M12a', 'M12');
   const s = outsideChange({ map: xmap, roadmap, leftover: { total: 0 } });
   assert.equal(s.use, '/kit:roadmap');
-  assert.equal(s.reason, 'M12a Kit workflow is done. Next: M12 Acme proof. Mark M12a done with /kit:roadmap, then start with /opsx:explore.');
+  assert.equal(s.reason, 'M12a Kit workflow is done. Next: M12 Acme proof. Mark M12a done with /kit:roadmap, then start with /openspec-explore.');
 });
 
 test('L17: reasons name the lane owner from the lane map, not hard-coded commands', () => {
@@ -451,18 +479,18 @@ test('L17: reasons name the lane owner from the lane map, not hard-coded command
   });
   const next = outsideChange({ map: ymap, roadmap: RM([row('M1', 'One', 'active', ['x'], 2)], 'M1') });
   assert.match(next.reason, /Start with \/thinker:explore\./);
-  assert.doesNotMatch(next.reason, /\/opsx:explore/);
+  assert.doesNotMatch(next.reason, /\/openspec-explore/);
   const done = outsideChange({ map: ymap, roadmap: RM([row('M1', 'One', 'active', [], 2), row('M2', 'Two', 'planned', ['y'])], 'M1', 'M2') });
   assert.match(done.reason, /Mark M1 done with \/kit:plan-order, then start with \/thinker:explore\./);
 });
 
-test('new project: /kit:capture, and the reason names /opsx:explore (spec "Empty project after setup")', () => {
+test('new project: /kit:capture, and the reason names /openspec-explore (spec "Empty project after setup")', () => {
   const s = suggest({ openspec: os0, statusOf: () => null, map: xmap, knowledge: K({}) });
   assert.equal(s.use, '/kit:capture');
-  assert.equal(s.reason, 'Nothing here yet. Start with /kit:capture to save ideas and notes, or /opsx:explore to explore an idea you already have.');
+  assert.equal(s.reason, 'Nothing here yet. Start with /kit:capture to save ideas and notes, or /openspec-explore to explore an idea you already have.');
   // Open loose ends are counted on a new project too (S4).
   const withLoose = suggest({ openspec: os0, statusOf: () => null, map: xmap, knowledge: K({}), loose: [L('L1', 'idea')] });
-  assert.equal(withLoose.reason, 'Nothing here yet. 1 item left for later (1 loose end). Start with /kit:capture to save ideas and notes, or /opsx:explore to explore an idea you already have.');
+  assert.equal(withLoose.reason, 'Nothing here yet. 1 item left for later (1 loose end). Start with /kit:capture to save ideas and notes, or /openspec-explore to explore an idea you already have.');
   // Without a knowledge folder the project isn't one the kit set up: the suggestion stays as before.
   assert.equal(suggest({ openspec: os0, statusOf: () => null, map: xmap, knowledge: null }).use, '/kit:status');
 });
@@ -521,7 +549,7 @@ const partLink = (part, commit = '1a2b3c4', parentCommit = '5d6e7f8') => ({ path
 test('prd-parts: a Ready part is proposed by name; its Ready parent never is', () => {
   const k = K({ prds: [PARENT('Ready', ['acme-v1/part-b']), PART('part-b', 'Ready')] });
   const s = suggest({ openspec: os0, statusOf: () => null, map: kmap, knowledge: k });
-  assert.equal(s.use, '/opsx:propose');
+  assert.equal(s.use, '/openspec-propose');
   assert.equal(s.prd, 'knowledge/prds/acme-v1/part-b.md');
   assert.match(s.reason, /"acme-v1\/part-b" is Ready/);
   assert.equal(s.otherReady, undefined);
@@ -538,7 +566,7 @@ test('prd-parts: a Ready part waits for the active change', () => {
 test('prd-parts: Dropped PRDs and parts never lead to a suggestion', () => {
   const k = K({ prds: [P('old', 'Dropped'), PARENT('Ready', ['acme-v1/part-c']), PART('part-c', 'Dropped')] });
   const s = suggest({ openspec: os0, statusOf: () => null, map: kmap, knowledge: k });
-  assert.notEqual(s.use, '/opsx:propose');
+  assert.notEqual(s.use, '/openspec-propose');
   assert.doesNotMatch(JSON.stringify(s), /part-c|"old"/);
 });
 

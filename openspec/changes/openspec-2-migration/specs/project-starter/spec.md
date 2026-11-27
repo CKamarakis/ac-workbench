@@ -17,6 +17,19 @@ When the starter sets up OpenSpec, it SHALL install OpenSpec's skills for this p
 - **WHEN** the starter plans
 - **THEN** it reports a conflict that names the line and the per-project rule, and changes nothing
 
+### Requirement: Kit 2 needs OpenSpec 2.1 or newer
+With an OpenSpec CLI older than 2.1 on the machine, the starter SHALL NOT plan `openspec init`. Its plan SHALL say that this kit version needs OpenSpec 2.1 or newer (with the tested version), that open OpenSpec changes should be finished before updating, and give the install command. It SHALL run nothing for the CLI.
+
+#### Scenario: New project on OpenSpec 1.x
+- **GIVEN** an empty folder and OpenSpec 1.14.3 on the machine
+- **WHEN** the starter plans
+- **THEN** `openspec init` is not planned, and the plan has the "needs OpenSpec 2.1 or newer" warning with the advice to finish open OpenSpec changes first and the install command
+
+#### Scenario: No OpenSpec at all
+- **GIVEN** an empty folder and no `openspec` on the machine
+- **WHEN** the starter runs
+- **THEN** it reports OpenSpec as a missing prerequisite, as before
+
 ## MODIFIED Requirements
 
 ### Requirement: First step after setup
@@ -71,4 +84,9 @@ On a re-sync, a project tool whose recorded version is older than the version th
 #### Scenario: Old OpenSpec CLI
 - **GIVEN** OpenSpec 1.14.3 on the machine and a tested 2.2.0
 - **WHEN** the starter plans
-- **THEN** the plan warns that the CLI is older than tested, with its install command, and runs nothing for it
+- **THEN** the plan warns that this kit version needs OpenSpec 2.1 or newer (tested 2.2.0), that open OpenSpec changes should be finished before updating, and gives the install command; it runs nothing for it
+
+#### Scenario: OpenSpec 2.x older than tested
+- **GIVEN** OpenSpec 2.1.0 on the machine and a tested 2.2.0
+- **WHEN** the starter plans
+- **THEN** the plan warns that the CLI is older than the kit tested, with its install command, and runs nothing for it

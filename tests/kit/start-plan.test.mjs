@@ -17,9 +17,9 @@ test('empty folder: creates every Tier 2 basic and plans git + openspec init', (
   const p = plan(tmp());
   for (const id of ['.gitignore', 'CLAUDE.md', 'docs/project-context.md', '.claude/kit.json']) assert.equal(act(p, id).action, 'create', id);
   assert.equal(act(p, 'git').command, 'git init');
-  assert.equal(act(p, 'openspec').command, 'openspec init --tools claude');
+  assert.equal(act(p, 'openspec').command, 'openspec init --scope project --tools claude');
   assert.equal(act(p, 'openspec/config.yaml').action, 'after-init');
-  assert.match(act(p, 'CLAUDE.md').content, /<!-- kit:routing:start -->[\s\S]*\/opsx:propose[\s\S]*<!-- kit:routing:end -->/);
+  assert.match(act(p, 'CLAUDE.md').content, /<!-- kit:routing:start -->[\s\S]*\/openspec-propose[\s\S]*<!-- kit:routing:end -->/);
   assert.match(act(p, '.gitignore').content, /^\.claude\/settings\.local\.json$/m);
   assert.match(act(p, '.gitignore').content, /^\.claude\/worktrees\/$/m); // build-safeguards 2.3
   assert.ok(p.changes > 0);
@@ -111,7 +111,27 @@ test('openspec config: pointer added, existing block gets the pointer, one-line 
   assert.match(configAction('schema: spec-driven\n').content, /context: \|\n  Project context.*docs\/project-context\.md/);
   assert.equal(configAction('schema: spec-driven\ncontext: |\n  other\n').action, 'differs');
   assert.equal(configAction('schema: spec-driven\ncontext: one line\n').action, 'conflict');
-  assert.equal(configAction(`schema: x\ncontext: |\n  see docs/project-context.md\nrules:\n  tasks:\n    - "${TASKS_RULE}"\n`).action, 'same');
+  assert.equal(configAction(`schema: x\nskillsScope: project\ncontext: |\n  see docs/project-context.md\nrules:\n  tasks:\n    - "${TASKS_RULE}"\n`).action, 'same');
+});
+
+// openspec-2-migration (spec: project-starter "OpenSpec skills stay in the project")
+test('project-starter: New project plans openspec init with --scope project', () => {
+  assert.equal(act(plan(tmp()), 'openspec').command, 'openspec init --scope project --tools claude');
+});
+
+test('project-starter: Existing project without the key gets skillsScope: project as a CHANGE', () => {
+  const a = configAction(`schema: spec-driven\ncontext: |\n  see docs/project-context.md\nrules:\n  tasks:\n    - "${TASKS_RULE}"\n`);
+  assert.equal(a.action, 'differs');
+  assert.match(a.content, /^schema: spec-driven\nskillsScope: project\ncontext:/);
+  assert.match(a.diff, /\+ ?skillsScope: project/);
+  assert.equal(configAction(`skillsScope: "project"\ncontext: |\n  see docs/project-context.md\nrules:\n  tasks:\n    - "${TASKS_RULE}"\n`).action, 'same');
+});
+
+test('project-starter: Project set to global is a conflict naming the line, nothing changed', () => {
+  const a = configAction(`schema: spec-driven\nskillsScope: global\ncontext: |\n  see docs/project-context.md\nrules:\n  tasks:\n    - "${TASKS_RULE}"\n`);
+  assert.equal(a.action, 'conflict');
+  assert.match(a.reason, /skillsScope: project/);
+  assert.equal(a.content, undefined);
 });
 
 // build-prereqs (spec: project-starter "OpenSpec tasks avoid manual checks")
@@ -121,16 +141,16 @@ const ITEM = `- "${TASKS_RULE}"`;
 test('project-starter: Config without rules', () => {
   const a = configAction(`schema: spec-driven\n${PTR}`);
   assert.equal(a.action, 'differs');
-  assert.equal(a.content, `schema: spec-driven\n${PTR}\nrules:\n  tasks:\n    ${ITEM}\n`);
+  assert.equal(a.content, `schema: spec-driven\nskillsScope: project\n${PTR}\nrules:\n  tasks:\n    ${ITEM}\n`);
 });
 
 test('project-starter: Config with rules for other artifacts', () => {
   const a = configAction(`schema: spec-driven\n${PTR}rules:\n  proposal:\n    - Include a diagram\n`);
-  assert.equal(a.content, `schema: spec-driven\n${PTR}rules:\n  tasks:\n    ${ITEM}\n  proposal:\n    - Include a diagram\n`);
+  assert.equal(a.content, `schema: spec-driven\nskillsScope: project\n${PTR}rules:\n  tasks:\n    ${ITEM}\n  proposal:\n    - Include a diagram\n`);
 });
 
 test('project-starter: Rule already there', () => {
-  assert.equal(configAction(`${PTR}rules:\n  tasks:\n    - mine\n    ${ITEM}\n`).action, 'same');
+  assert.equal(configAction(`skillsScope: project\n${PTR}rules:\n  tasks:\n    - mine\n    ${ITEM}\n`).action, 'same');
 });
 
 test('project-starter: Rules not placeable', () => {
@@ -147,7 +167,7 @@ test('tasks rule joins an existing tasks list at its indent, keeps 4-space block
   assert.equal(withTasksRule('rules:\n    # note\n    specs:\n      - x\n'), `rules:\n    tasks:\n        ${ITEM}\n    # note\n    specs:\n      - x\n`);
   assert.equal(withTasksRule('rules:\n  tasks:\n  specs: [a]\n'), `rules:\n  tasks:\n    ${ITEM}\n  specs: [a]\n`);
   assert.equal(withTasksRule('rules:\nother: 1\n'), `rules:\n  tasks:\n    ${ITEM}\nother: 1\n`);
-  assert.equal(configAction(`schema: x\r\n${PTR.replace(/\n/g, '\r\n')}rules:\r\n  tasks:\r\n    ${ITEM}\r\n`).action, 'same');
+  assert.equal(configAction(`schema: x\r\nskillsScope: project\r\n${PTR.replace(/\n/g, '\r\n')}rules:\r\n  tasks:\r\n    ${ITEM}\r\n`).action, 'same');
 });
 
 test('existing project-context doc is kept, never edited', () => {
@@ -261,7 +281,7 @@ test('followups 5.6: an existing context block gets the pointer appended as a CH
   const cfg = 'schema: spec-driven\n# comment\ncontext: |\n  Product: X\n\n  - detail\nrules:\n  proposal: []\n';
   const a = configAction(cfg);
   assert.equal(a.action, 'differs');
-  assert.equal(a.content, `schema: spec-driven\n# comment\ncontext: |\n  Product: X\n\n  - detail\n  Project context, decisions and open ideas: docs/project-context.md. Read it before any proposal.\nrules:\n  tasks:\n    - "${TASKS_RULE}"\n  proposal: []\n`);
+  assert.equal(a.content, `schema: spec-driven\nskillsScope: project\n# comment\ncontext: |\n  Product: X\n\n  - detail\n  Project context, decisions and open ideas: docs/project-context.md. Read it before any proposal.\nrules:\n  tasks:\n    - "${TASKS_RULE}"\n  proposal: []\n`);
   assert.match(a.diff, /\+   Project context, decisions and open ideas/);
   assert.equal(configAction('schema: spec-driven\ncontext: one line\n').action, 'conflict');
 });

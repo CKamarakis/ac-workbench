@@ -3,7 +3,7 @@ const t = (name, tier, extra = {}) => ({ name, tier, status: 'trial', scope: 'pr
 export const registry = {
   phases: ['artifacts', 'build'],
   tools: [
-    { name: 'openspec', status: 'adopted', scope: 'machine', tier: 'global', phases: ['artifacts', 'build'], skills: { artifacts: '/opsx:propose', build: '/opsx:apply' } },
+    { name: 'openspec', status: 'adopted', scope: 'machine', tier: 'global', phases: ['artifacts', 'build'], skills: { artifacts: '/openspec-propose', build: '/openspec-apply-change' } },
     t('ctx', 'global', { interactive: true, install_note: 'sign in with OAuth' }),
     t('sp', 'project', { plugin: 'sp@market' }),
     t('notion', 'project', { interactive: true, install_note: 'run /mcp' }),

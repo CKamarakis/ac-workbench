@@ -1,6 +1,6 @@
 ---
 name: prd
-description: Draft or update a PRD (product requirements) in this project's knowledge folder from the user's notes, move it through Draft/Review/Ready, and hand a Ready PRD to /opsx:propose. Use when the user wants to write, shape, update or review a PRD or requirements, turn notes or an idea into a PRD, or mark a PRD ready.
+description: Draft or update a PRD (product requirements) in this project's knowledge folder from the user's notes, move it through Draft/Review/Ready, and hand a Ready PRD to /openspec-propose. Use when the user wants to write, shape, update or review a PRD or requirements, turn notes or an idea into a PRD, or mark a PRD ready.
 ---
 
 # Kit PRD
@@ -18,7 +18,7 @@ If it prints `error:`, show it and stop. Don't do the step by hand.
 ## Draft a PRD from chosen notes
 
 1. **List the notes:** `list --json`. It never includes `archive/`.
-2. **Explore records first** (explore-stage): run `node "${CLAUDE_PLUGIN_ROOT}/scripts/explore.mjs" list --json`. If a record is `ready-for-prd`, offer it first: drafting from it uses its **decisions** as the main input and its `sources` (notes) as the PRD's sources. A record still `exploring` has open questions: say so, and offer to continue `/opsx:explore` instead. With no record (or the user declines), shortlist notes as below.
+2. **Explore records first** (explore-stage): run `node "${CLAUDE_PLUGIN_ROOT}/scripts/explore.mjs" list --json`. If a record is `ready-for-prd`, offer it first: drafting from it uses its **decisions** as the main input and its `sources` (notes) as the PRD's sources. A record still `exploring` has open questions: say so, and offer to continue `/openspec-explore` instead. With no record (or the user declines), shortlist notes as below.
    **Shortlist.** Pick the notes relevant to the user's idea, and show each with a **one-line reason** ("mentions the checkout steps"). Skip the clearly unrelated ones.
    - If no note is relevant, say so, and offer to draft from the prompt alone with empty sources.
 3. **The user picks one or more notes.** Ask with a **multi-select**: several notes can feed one PRD. Draft only from the notes they pick plus what they said. Ask about real gaps first, in one short batch: skip anything the notes already answer.
@@ -70,9 +70,9 @@ Run this when the PRD exists and the user wants changes, or new notes should fee
 
 - **The status changes only on the user's yes.** Use `set-field --file prds/<slug>.md --key status --value <Status>`.
 - **Before Ready:** run `prd-check --file prds/<slug>.md`, and fix what it reports with the user. If open questions remain, offer step 7 first.
-- **Ready → planning:** tell the user the next step is `/opsx:propose`. The project's routing rules make the proposal read the Ready PRD and record a line `PRD: <knowledge>/prds/<slug>.md @ <commit>`. The commit is `git log -1 --format=%h -- <file>`, or `uncommitted` if the file has uncommitted changes. From a part, the proposal also records `PRD parent: <knowledge>/prds/<parent>.md @ <commit>`, so `/kit:next` warns when the part or the parent changes, not when another part does.
+- **Ready → planning:** tell the user the next step is `/openspec-propose`. The project's routing rules make the proposal read the Ready PRD and record a line `PRD: <knowledge>/prds/<slug>.md @ <commit>`. The commit is `git log -1 --format=%h -- <file>`, or `uncommitted` if the file has uncommitted changes. From a part, the proposal also records `PRD parent: <knowledge>/prds/<parent>.md @ <commit>`, so `/kit:next` warns when the part or the parent changes, not when another part does.
 - **After the proposal exists:** offer to set `change` to the change name and the status to `Building`, both on a yes.
-- **After `/opsx:archive`:** ask whether the PRD is done or continues in another change. A PRD can be built across several changes. Done: offer `Shipped`. Continues: keep `Building`, and once the next change is proposed, offer to set `change` to it. Either way, only on a yes.
+- **After `/openspec-archive-change`:** ask whether the PRD is done or continues in another change. A PRD can be built across several changes. Done: offer `Shipped`. Continues: keep `Building`, and once the next change is proposed, offer to set `change` to it. Either way, only on a yes.
 
 ## Rules
 

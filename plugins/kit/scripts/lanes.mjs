@@ -67,14 +67,14 @@ export function knowledgeSection(dir) {
     '',
     `- Notes, PRDs and assets live in \`${k}/\` (\`notes/\`, \`prds/\`, \`assets/\`). Never read \`${k}/archive/\`. Capture with \`/kit:capture\`, write PRDs with \`/kit:prd\`.`,
     // flexible-handoffs D2: one PRD as input, a default plus a question, never a blocker.
-    `- \`/opsx:propose\`: take one PRD from \`${k}/prds/\` as the main input: the one the user names, else the most recently updated one with no \`change\` (say which, and name the others so the user can switch). If none fits what the user asked, ask. A PRD that isn't \`Ready\` gets a one-line note, never a stop. Add this line to the proposal: \`PRD: ${k}/prds/<slug>.md @ <commit>\`, where the commit is \`git log -1 --format=%h -- <file>\`, or \`uncommitted\` if the file has uncommitted changes.`,
+    `- \`/openspec-propose\`: take one PRD from \`${k}/prds/\` as the main input: the one the user names, else the most recently updated one with no \`change\` (say which, and name the others so the user can switch). If none fits what the user asked, ask. A PRD that isn't \`Ready\` gets a one-line note, never a stop. Add this line to the proposal: \`PRD: ${k}/prds/<slug>.md @ <commit>\`, where the commit is \`git log -1 --format=%h -- <file>\`, or \`uncommitted\` if the file has uncommitted changes.`,
     // prd-parts D7 (spec: prd-authoring "Proposal from a part").
     `- A PRD can be split into parts: \`${k}/prds/<slug>/<part>.md\` with \`part-of: <slug>\`. Propose from a part, never from a parent that has parts. From a part, add a second line: \`PRD parent: ${k}/prds/<slug>.md @ <commit>\` (its commit read the same way), and the \`change\` and \`Building\` offer below goes to the part.`,
     "- After the proposal exists, offer to set the PRD's `change` to the change name and its status to `Building`. Change nothing in the PRD without a yes.",
     // explore-stage D5 (spec skill-routing "Explore rule in the routing block").
-    `- Explore: a flow starts at \`/opsx:explore\` (capture only saves ideas). Notes are input an explore reads, never a step of their own. At the end of an explore that decided something or raised a question, save or update its explore record (\`${k}/explore/<slug>.md\`) with \`/kit:explore-record\` by default, without asking, and show what was written; the user can drop it. \`/kit:next\` and \`/kit:prd\` read these records.`,
+    `- Explore: a flow starts at \`/openspec-explore\` (capture only saves ideas). Notes are input an explore reads, never a step of their own. At the end of an explore that decided something or raised a question, save or update its explore record (\`${k}/explore/<slug>.md\`) with \`/kit:explore-record\` by default, without asking, and show what was written; the user can drop it. \`/kit:next\` and \`/kit:prd\` read these records.`,
     // loose-ends D4 (spec skill-routing "Loose ends rule in the routing block").
-    `- Loose ends: during a step (\`/opsx:apply\`, \`/kit:verify\`, \`/opsx:archive\`, or a long chat), collect what you put aside (a check that belongs elsewhere, friction you worked around, debt, a review finding the user kept, cleanup, an idea out of scope). At the end of the step, offer them once as one numbered list through \`/kit:loose-ends\` (\`${k}/loose-ends.md\`); offer "seen again" for one that is already open. Point anything that belongs to a change's decisions, a PRD or the roadmap to that owner instead. Ask nothing when nothing was put aside.`,
+    `- Loose ends: during a step (\`/openspec-apply-change\`, \`/kit:verify\`, \`/openspec-archive-change\`, or a long chat), collect what you put aside (a check that belongs elsewhere, friction you worked around, debt, a review finding the user kept, cleanup, an idea out of scope). At the end of the step, offer them once as one numbered list through \`/kit:loose-ends\` (\`${k}/loose-ends.md\`); offer "seen again" for one that is already open. Point anything that belongs to a change's decisions, a PRD or the roadmap to that owner instead. Ask nothing when nothing was put aside.`,
   ];
 }
 
@@ -85,9 +85,9 @@ export function qualityGatesSection() {
     '### Quality gates',
     '',
     '- Spec scenarios: when the PRD has Given/When/Then stories, write the scenarios from them; add a `- **GIVEN**` line whenever a behavior depends on a starting state.',
-    '- After planning is complete and before `/opsx:apply`, offer `/kit:ready`: it lists gaps, differences, points to confirm and new tools, and asks the decisions in one batch. It warns and never blocks.',
-    '- At `/opsx:apply`, follow the `## Safeguards` section of the change\'s `design.md`. Worktree chosen: create it from the current branch (`git worktree add .claude/worktrees/<change> -b wt/<change>`), enter it with `EnterWorktree`, give the user its full path, run scripts and CLIs there with literal paths (the isolation refuses commands built from variables), and after `/kit:verify` offer a fast-forward merge back into the branch, on a yes. Once the merge back succeeds, offer once to remove the worktree and its branch, on a yes: `ExitWorktree`, then `git worktree remove .claude/worktrees/<change>` and `git branch -d wt/<change>`, never `--force` or `-D`; if git refuses (uncommitted or untracked files, a branch not merged), name what is left and remove nothing. On a no, keep both. Subagents chosen: build with Superpowers `subagent-driven-development`, `tasks.md` as the plan. No Safeguards section: build in the current branch, with no worktree and no subagents.',
-    '- Before `/opsx:archive`, run `/kit:verify`. A kit hook blocks the archive until the change has a passing verify report. Failing tests and high-severity security findings block; everything else is advice for the user.',
+    '- After planning is complete and before `/openspec-apply-change`, offer `/kit:ready`: it lists gaps, differences, points to confirm and new tools, and asks the decisions in one batch. It warns and never blocks.',
+    '- At `/openspec-apply-change`, follow the `## Safeguards` section of the change\'s `design.md`. Worktree chosen: create it from the current branch (`git worktree add .claude/worktrees/<change> -b wt/<change>`), enter it with `EnterWorktree`, give the user its full path, run scripts and CLIs there with literal paths (the isolation refuses commands built from variables), and after `/kit:verify` offer a fast-forward merge back into the branch, on a yes. Once the merge back succeeds, offer once to remove the worktree and its branch, on a yes: `ExitWorktree`, then `git worktree remove .claude/worktrees/<change>` and `git branch -d wt/<change>`, never `--force` or `-D`; if git refuses (uncommitted or untracked files, a branch not merged), name what is left and remove nothing. On a no, keep both. Subagents chosen: build with Superpowers `subagent-driven-development`, `tasks.md` as the plan. No Safeguards section: build in the current branch, with no worktree and no subagents.',
+    '- Before `/openspec-archive-change`, run `/kit:verify`. A kit hook blocks the archive until the change has a passing verify report. Failing tests and high-severity security findings block; everything else is advice for the user.',
     '- Override a blocking item only when the user explicitly asks, with their reason (`/kit:verify` records it).',
   ];
 }
@@ -103,6 +103,11 @@ export function libraryDocsSection() {
 }
 
 /** The managed CLAUDE.md block (spec: skill-routing "Projects receive routing rules"). */
+// openspec-2-migration D4: OpenSpec 2.2's /openspec router also answers these, without the kit's own steps.
+export const ROUTER_RULE = [
+  "**Next and status:** \"what's next?\", \"where are we?\" and \"where does this change stand?\" go to `/kit:next` (inside one item) or `/kit:status` (the whole project), not to OpenSpec's `/openspec` router: the kit's answer includes `/kit:ready`, `/kit:verify`, docs and the roadmap. Plain OpenSpec requests (write the next artifact, profiles, how OpenSpec works) can go to `/openspec` or the named OpenSpec skill.",
+];
+
 export function routingBlock(map, { kitVersion, knowledgeDir = null, libraryDocs = false, qualityGates = false } = {}) {
   const rows = map.lanes.map(l => {
     const use = l.owner ? (l.owner.skill ? `\`${l.owner.skill}\`` : `${l.owner.name} (no skill recorded)`)
@@ -124,6 +129,8 @@ export function routingBlock(map, { kitVersion, knowledgeDir = null, libraryDocs
     '',
     '**Skip:**',
     skip,
+    '',
+    ...ROUTER_RULE,
     ...(knowledgeDir ? ['', ...knowledgeSection(knowledgeDir)] : []),
     ...(libraryDocs ? ['', ...libraryDocsSection()] : []),
     ...(qualityGates ? ['', ...qualityGatesSection()] : []),

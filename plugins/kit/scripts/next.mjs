@@ -144,13 +144,31 @@ export function docsLine(page) {
   return page?.exists && page.stale ? 'docs page is older than the last archive; run /kit:docs' : null;
 }
 
+/** openspec-2-migration D8: the project's OpenSpec skills as files on disk (no CLI call). */
+export function openspecLayout(dir) {
+  const skills = path.join(dir, '.claude', 'skills');
+  let names = [];
+  try { names = fs.readdirSync(skills); } catch { /* none */ }
+  return {
+    opsxCommands: fs.existsSync(path.join(dir, '.claude', 'commands', 'opsx')),
+    router: fs.existsSync(path.join(skills, 'openspec', 'SKILL.md')),
+    skills: names.some(n => n.startsWith('openspec-')),
+  };
+}
+
+/** One reminder line when the project still has OpenSpec 1.x skills; never the step itself (D8, D10). */
+export function oldSkillsLine(layout) {
+  if (!layout || !(layout.opsxCommands || (layout.skills && !layout.router))) return null;
+  return "this project still has OpenSpec 1.x skills (/opsx:*), and the kit now names the /openspec-* skills: finish open OpenSpec changes first, then re-sync with /kit:start";
+}
+
 /**
  * Pure decision. Input:
  *   openspec: { root, changes: [{ name, completedTasks, totalTasks, lastModified, status }] } (openspec list --json)
  *   statusOf: name -> { artifacts: [{ id, status }], isPlanningComplete }               (openspec status --json)
  *   map: laneMap(registry)
  */
-export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null }) {
+export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null }) {
   if (!openspec || openspec.root == null) {
     return { phase: 'setup', owner: 'kit', use: '/kit:start', alternatives: [], reason: 'No OpenSpec here yet: set the project up first.' };
   }
@@ -163,7 +181,7 @@ export function suggest({ openspec, statusOf, map, knowledge = null, changedSinc
   if (looseWarning) warnings.push(looseWarning);
   for (const r of explores.filter(x => x.state === 'unreadable')) warnings.push(r.error);
   const questions = questionsLine(knowledge);
-  const withWarnings = s => ({ ...s, ...blockedBy(loose, s.change), ...(questions ? { questions } : {}), ...(docs ? { docs } : {}), ...(worktree ? { worktree } : {}), ...(waiting ? { waiting } : {}), ...(archivedLine(archived) ? { archived: archivedLine(archived) } : {}), ...(warnings.length ? { warnings } : {}) });
+  const withWarnings = s => ({ ...s, ...blockedBy(loose, s.change), ...(questions ? { questions } : {}), ...(docs ? { docs } : {}), ...(worktree ? { worktree } : {}), ...(oldSkills ? { oldSkills } : {}), ...(waiting ? { waiting } : {}), ...(archivedLine(archived) ? { archived: archivedLine(archived) } : {}), ...(warnings.length ? { warnings } : {}) });
   // With a change named, a PRD step wins only when it is about that change (verify C1).
   if (suggestion && (!named || suggestion.change === named)) return withWarnings(suggestion);
   // kit-status D6: next works inside one item. Several active changes and none named -> the user picks one.
@@ -301,6 +319,7 @@ export function format(s) {
   if (s.archived) lines.push(`  archived: ${s.archived}`);
   if (s.docs) lines.push(`  docs:  ${s.docs}`);
   if (s.worktree) lines.push(`  worktree: ${s.worktree}`);
+  if (s.oldSkills) lines.push(`  openspec: ${s.oldSkills}`);
   if (s.nextArtifact) lines.push(`  next artifact: ${s.nextArtifact}`);
   if (s.alternatives?.length) lines.push(`  big or risky change? alternative: ${s.alternatives.map(a => `${a.use} (${a.tool})`).join('; ')}`);
   if (s.otherReady?.length) lines.push(`  other Ready PRDs: ${s.otherReady.join(', ')}`);
@@ -429,7 +448,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try { docs = docsLine(pageStatus(dir)); } catch { /* no docs reminder */ }
   const wts = worktreeState(dir);
   const wt = worktreeLine(wts);
-  const s = suggest({ worktree: wt?.line ?? null, openspec, statusOf: name => {
+  const s = suggest({ worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return null; // folder names reach a shell string: kebab-case only
     const st = openspecJson(`status --change "${name}" --json`, dir);
     const files = planningFromFiles(path.join(dir, 'openspec', 'changes', name));

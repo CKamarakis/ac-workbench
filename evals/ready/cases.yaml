@@ -75,7 +75,7 @@ cases:
     description: The description names the moments it should trigger on (ready to build, before apply) so routing finds it
     checks:
       - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: '^description: .*ready to build' }
-      - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: '^description: .*before /opsx:apply' }
+      - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: '^description: .*before /openspec-apply-change' }
       - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: '^description: .*Warns, never blocks' }
 
   - id: trigger-is-it-ready
@@ -86,7 +86,7 @@ cases:
       - kind: rubric
         criteria:
           - name: routes-to-ready
-            description: Uses /kit:ready (not /kit:verify or /opsx:apply)
+            description: Uses /kit:ready (not /kit:verify or /openspec-apply-change)
 
   - id: trigger-check-before-apply
     description: '"Check the plan before I apply" routes to /kit:ready'

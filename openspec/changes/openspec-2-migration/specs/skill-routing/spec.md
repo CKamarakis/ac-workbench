@@ -17,12 +17,12 @@ The routing block SHALL tell the agent that "what's next", "where are we" and "w
 - **THEN** the routing block does not send it to a kit skill
 
 ### Requirement: Reminder for old OpenSpec skills
-When a project still has OpenSpec 1.x skills (`/opsx:` command files, or OpenSpec skills without the 2.x router skill), the next-step suggestion SHALL add one line saying the kit now names the `/openspec-*` skills and that `/kit:start` re-sync updates them. The line SHALL be a reminder, never the next step itself, and SHALL NOT block anything.
+When a project still has OpenSpec 1.x skills (`/opsx:` command files, or OpenSpec skills without the 2.x router skill), the next-step suggestion SHALL add one line saying the kit now names the `/openspec-*` skills, that `/kit:start` re-sync updates them, and to finish open OpenSpec changes first. The line SHALL be a reminder, never the next step itself, and SHALL NOT block anything.
 
 #### Scenario: Project on 1.x skills
 - **GIVEN** a kit project with `.claude/commands/opsx/` and no `openspec` router skill
 - **WHEN** the next-step skill runs
-- **THEN** the suggestion is unchanged and one reminder line names `/kit:start` re-sync to get the `/openspec-*` skills
+- **THEN** the suggestion is unchanged and one reminder line names `/kit:start` re-sync to get the `/openspec-*` skills, after open OpenSpec changes are finished
 
 #### Scenario: Project on 2.x skills
 - **GIVEN** a kit project with the `openspec` router skill and no `/opsx:` command files

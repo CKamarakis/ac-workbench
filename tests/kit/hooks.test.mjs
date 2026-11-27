@@ -39,6 +39,26 @@ test('archive after pass or override is allowed; fail is blocked with the items'
   assert.equal(gate(bash('openspec archive add-x'), d), null);
 });
 
+// openspec-2-migration D11 (spec: quality-gates "Archive gate"): the archive skill moves the folder itself
+test('quality-gates: Archive by moving the folder', () => {
+  const d = kitProject();
+  const ps = command => ({ tool_name: 'PowerShell', tool_input: { command } });
+  const mvAbs = `mv "${path.join(d, 'openspec', 'changes', 'add-x')}" "${path.join(d, 'openspec', 'changes', 'archive', '2026-11-28-add-x')}"`;
+  assert.match(gate(bash('mv openspec/changes/add-x openspec/changes/archive/2026-11-28-add-x'), d), /has no verify report/);
+  assert.match(gate(bash(mvAbs), d), /has no verify report/);
+  assert.match(gate(ps('Move-Item -Path "openspec\\changes\\add-x" -Destination "openspec\\changes\\archive\\2026-11-28-add-x"'), d), /has no verify report/);
+  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  assert.equal(gate(bash('mv openspec/changes/add-x openspec/changes/archive/2026-11-28-add-x'), d), null);
+});
+
+test('a move of something else is not an archive', () => {
+  const d = kitProject();
+  assert.equal(gate(bash('mv openspec/changes/add-x/notes.md /tmp/notes.md'), d), null);
+  assert.equal(gate(bash('mv openspec/changes/add-x openspec/changes/add-y'), d), null);
+  assert.equal(gate(bash('mv openspec/changes/archive/old openspec/changes/archive/old2'), d), null);
+  assert.equal(gate(bash('git mv docs/a.md docs/b.md'), d), null);
+});
+
 test('gate does nothing outside kit projects or for other commands', () => {
   assert.equal(gate(bash('openspec archive add-x'), kitProject(false)), null);
   const d = kitProject();

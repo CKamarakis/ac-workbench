@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { locate, pathWith } from './locate.mjs';
+import { locate, pathWith, findAll } from './locate.mjs';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ACTIVE = ['adopted', 'trial'];
@@ -48,7 +48,20 @@ export function defaultDeps() {
       const r = spawnSync(command, { shell: true, encoding: 'utf8', env, timeout, cwd });
       return { status: r.status ?? -1, stdout: r.stdout ?? '', stderr: (r.stderr ?? '') + (r.error ? String(r.error) : '') };
     },
+    // openspec-2-migration D16: every copy of a tool, in the order they run, with the version each prints.
+    copies: name => findAll(name).map(p => {
+      const r = spawnSync(`"${p}" --version`, { shell: true, encoding: 'utf8', timeout: 30000 });
+      return { path: p, version: r.status === 0 ? (/\d+\.\d+(?:\.\d+)*/.exec(r.stdout ?? '')?.[0] ?? null) : null };
+    }),
   };
+}
+
+/** Two copies of a CLI that print different versions: one warning naming both (D16), or null. Changes nothing. */
+export function copiesWarning(name, copies = []) {
+  const known = copies.filter(c => c.version);
+  if (new Set(known.map(c => c.version)).size < 2) return null;
+  const list = known.map((c, i) => `${c.path} (${c.version}${i === 0 ? ', runs first' : ''})`).join('; ');
+  return `${name} is installed more than once with different versions: ${list}. Update the other copy too, or remove the one you don't use (often one comes from a Node version manager such as fnm, the other from the npm global folder).`;
 }
 
 function isPresent(entry, deps) {
@@ -77,6 +90,11 @@ export function plan(registry, deps = defaultDeps()) {
     const p = isPresent(e, deps);
     const item = { name: e.name, detail: p.detail, install: installFor(e, deps.platform) };
     (p.present ? out.present : out.missing).push(item);
+  }
+  // D16: only for OpenSpec, the npm CLI whose version the kit depends on.
+  if (out.present.some(x => x.name === 'openspec') && deps.copies) {
+    const w = copiesWarning('OpenSpec', deps.copies('openspec'));
+    if (w) out.warnings.push(w);
   }
   const enabled = deps.userSettings()?.enabledPlugins ?? {};
   for (const e of registry.tools ?? []) {

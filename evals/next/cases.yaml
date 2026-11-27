@@ -144,6 +144,14 @@ cases:
     checks:
       - { kind: command-exit, command: 'node "{{apply}}" --dir . --type none --home home', expect: 0 }
       - { kind: content-match, path: CLAUDE.md, pattern: "go to `/kit:next` \\(inside one item\\) or `/kit:status` \\(the whole project\\), not to OpenSpec's `/openspec` router" }
+  # openspec-2-migration D17 (skill-routing "Several steps run in order")
+  - id: skill-runs-named-steps-in-order
+    description: The next skill runs several named steps one at a time, stops where a step asks, blocks or reports a HARD item, and the routing block sends such requests to /kit:next
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/next/SKILL.md', pattern: 'Several steps asked at once' }
+      - { kind: content-match, path: '{{kit}}/skills/next/SKILL.md', pattern: 'stop there, say which step comes next, and wait\. Never add a step the user didn''t name, and never skip one' }
+      - { kind: command-exit, command: 'node "{{apply}}" --dir . --type none --home home', expect: 0 }
+      - { kind: content-match, path: CLAUDE.md, pattern: 'A request for several workflow steps at once \("verify then archive"\) goes to `/kit:next` too' }
   - id: whats-next-picks-kit-next-over-router
     description: With the OpenSpec 2.2 router installed, "what's next?" in a kit project goes to /kit:next
     setup:

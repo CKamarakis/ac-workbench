@@ -123,7 +123,8 @@ export function openspecSkillsCheck(dir, deps) {
   const r = deps.run(OPENSPEC_DRY_RUN, { cwd: dir, timeout: DRY_RUN_TIMEOUT });
   if (r.status !== 0) return { error: firstLine(r.stderr) || firstLine(r.stdout) || `exit ${r.status}` };
   let j;
-  try { const out = String(r.stdout ?? ''); j = JSON.parse(out.slice(out.indexOf('{'))); } catch { j = null; }
+  // The JSON starts on its own line; a banner line before it may contain `{` too (probe X5).
+  try { const out = String(r.stdout ?? ''); const at = out.search(/^\{/m); j = at < 0 ? null : JSON.parse(out.slice(at)); } catch { j = null; }
   if (!j || !Array.isArray(j.changes)) return { error: 'its output could not be read' };
   if (Array.isArray(j.failures) && j.failures.length) return { error: firstLine(j.failures[0]?.message ?? j.failures[0]?.error ?? JSON.stringify(j.failures[0])) };
   return { stale: j.changes.length > 0, files: j.changes.length };
@@ -294,7 +295,10 @@ export function planProject({ dir, type = null, optIn = [], registry = loadRegis
     : { id: 'openspec', kind: 'run', action: 'run', command: OPENSPEC_INIT });
   const cfg = norm(read(path.join(abs, 'openspec', 'config.yaml')));
   if (!hasOpenspec && os_.tooOld) { /* no init, so no config to point yet */ }
-  else if (!hasOpenspec || cfg == null) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'after-init', reason: 'point context at docs/project-context.md after openspec init' });
+  else if (!hasOpenspec) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'after-init', reason: 'point context at docs/project-context.md after openspec init' });
+  // openspec-2-migration D12: openspec/ without a config gets one now (an AFTER step would find no file to edit).
+  // OpenSpec also reads config.yml: one there is left alone.
+  else if (cfg == null) { if (!fs.existsSync(path.join(abs, 'openspec', 'config.yml'))) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'create', content: configAction('schema: spec-driven\n', { scope: !os_.tooOld }).content }); }
   else actions.push(configAction(cfg, { scope: !os_.tooOld }));
 
   // tools by tier

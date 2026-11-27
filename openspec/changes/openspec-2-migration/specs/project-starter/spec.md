@@ -1,5 +1,12 @@
 ## ADDED Requirements
 
+### Requirement: Setup summary closing lines
+After the next step, the starter's summary SHALL add one line saying that the `/openspec-*` skills come from OpenSpec, as a short link rather than the full URL, and that `/kit:next` guides the user through explore, propose, apply and archive, and then close with "**Have fun!**".
+
+#### Scenario: Closing lines after any next step
+- **WHEN** the setup summary has named its next step
+- **THEN** the next line names OpenSpec as a short link and `/kit:next` as the guide, and the last line is "**Have fun!**"
+
 ### Requirement: OpenSpec skills stay in the project
 When the starter sets up OpenSpec, it SHALL install OpenSpec's skills for this project only, and SHALL make sure `openspec/config.yaml` records that the skills live in the project (`skillsScope: project`). It SHALL NOT run an OpenSpec command that installs skills for every project on the machine. A config that already records project scope SHALL be left as it is; one that records global scope SHALL be reported as a conflict, not changed.
 
@@ -11,6 +18,11 @@ When the starter sets up OpenSpec, it SHALL install OpenSpec's skills for this p
 - **GIVEN** a project with `openspec/config.yaml` and no `skillsScope`
 - **WHEN** the starter plans a re-sync
 - **THEN** the plan shows adding `skillsScope: project` as a `CHANGE`, applied on the same yes as other changes
+
+#### Scenario: OpenSpec folder without a config
+- **GIVEN** a project with `openspec/` and no `openspec/config.yaml` (or `config.yml`)
+- **WHEN** the starter plans and the user says yes
+- **THEN** `openspec/config.yaml` is created with `schema: spec-driven`, `skillsScope: project`, the context pointer and the tasks rule, and a re-run shows it as `same`
 
 #### Scenario: Project set to global
 - **GIVEN** a project whose `openspec/config.yaml` has `skillsScope: global`
@@ -43,7 +55,7 @@ With an OpenSpec CLI older than 2.1 on the machine, the starter SHALL NOT plan `
 ## MODIFIED Requirements
 
 ### Requirement: First step after setup
-The starter's summary SHALL end with one next step. On a project with no notes, PRDs or changes yet, it SHALL name two first steps: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea the user already has. Otherwise it SHALL name `/kit:next`. After the next step it SHALL add one line saying that the `/openspec-*` skills come from OpenSpec, as a short link rather than the full URL, and that `/kit:next` guides the user through explore, propose, apply and archive, and then close with "**Have fun!**".
+The starter's summary SHALL end with one next step. On a project with no notes, PRDs or changes yet, it SHALL name two first steps: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea the user already has. Otherwise it SHALL name `/kit:next`.
 
 #### Scenario: New project
 - **GIVEN** a fresh setup in a project with no notes, PRDs or changes

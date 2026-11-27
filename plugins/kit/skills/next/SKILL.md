@@ -1,6 +1,6 @@
 ---
 name: next
-description: Suggest the next workflow step for this project (which skill or command to run, and why) from its OpenSpec state and the kit's lane map. Use when the user asks what's next, what to do now, where they are, or which skill to use.
+description: Suggest the next workflow step for this project (which skill or command to run, and why) from its OpenSpec state and the kit's lane map, or run several named steps in order ("verify then archive"). Use when the user asks what's next, what to do now, where they are, which skill to use, or for several workflow steps at once.
 ---
 
 # Kit next
@@ -31,6 +31,7 @@ It checks the project's PRDs (in the knowledge folder) before the OpenSpec state
    - Next is `/kit:status` ("Nothing open"): say nothing is in progress, give the count of items left for later if the reason has one, and say to run `/kit:status` to see what's next, or `/kit:roadmap` to change the order. Next works inside one item; picking the item is status's job.
 3. Don't run the suggested step yourself. Offer to run it; the user decides. This includes `/kit:status`: never run it automatically.
    - **Never change a PRD's status here**, not even to Shipped. Offer `/kit:prd` for that; the user says yes there.
+4. **Several steps asked at once** ("verify then archive", "propose it and check it's ready"): the user's request is the yes for those steps, in that order. Run them one skill at a time (e.g. `/kit:verify`, then `/openspec-archive-change`), finishing each before the next. Each skill keeps its own rules: when one asks the user, blocks (a failing verify, a denied archive) or reports a HARD item, stop there, say which step comes next, and wait. Never add a step the user didn't name, and never skip one.
 
 ## Notes
 

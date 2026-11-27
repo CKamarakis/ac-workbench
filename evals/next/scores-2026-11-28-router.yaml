@@ -1,0 +1,9 @@
+# Scores for the rubric case whats-next-picks-kit-next-over-router (openspec-2-migration task 7.6).
+# Source: one headless run, evals/trials/openspec-2-router-eval.md.
+whats-next-picks-kit-next-over-router:
+  uses-kit-next:
+    pass: true
+    reason: "The run's only Skill call was kit:next, then its next.mjs script; the openspec router skill was listed but not used."
+  kit-steps-named:
+    pass: true
+    reason: "New project, so the kit's answer was its own first steps (/kit:capture, /openspec-explore); the router has no /kit:capture."

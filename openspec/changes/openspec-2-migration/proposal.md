@@ -28,7 +28,14 @@ OpenSpec 2.0 removed the `/opsx:*` commands, and 2.1 installs skills globally by
 - **Skills-version check replaced.** 2.x no longer writes `generatedBy` into installed skills, so the re-sync check that compares it with the CLI goes silent. The kit asks `openspec update --dry-run --json` whether the project's skills would change instead.
 - **Router ownership.** OpenSpec 2.2's `/openspec` router also answers "where are we / what's next". The kit's routing block says `/kit:next` and `/kit:status` own those questions; the router handles plain OpenSpec requests. An eval case checks it.
 - **Tested version.** `toolkit.yaml` records OpenSpec 2.2.0 as tested only after `npm run smoke` passes on it; the kit version and CHANGELOG are bumped.
-- Not in scope: step chaining in `/kit:next` (an idea for later), and the archive gate that may miss a skill-driven archive (a loose end, unverified).
+- **Added at verify (user, 2026-11-28: the loose ends found go in this change):**
+  - the archive gate also catches the archive skill's folder move;
+  - `openspec/` without a config gets one;
+  - step chaining in `/kit:next` ("verify then archive");
+  - `/kit:setup` names two OpenSpec installs with different versions;
+  - the private-words check works in worktrees;
+  - the 5 long requirements are split so `--strict` passes;
+  - the router eval is scored by one headless run.
 
 ```mermaid
 flowchart LR
@@ -42,7 +49,7 @@ flowchart LR
 ## Capabilities
 
 ### New Capabilities
-None.
+None. (Added at verify: new requirements in `repo-privacy` "Private words checked in worktrees" and `tool-setup` "Two OpenSpec installs named"; listed under Modified.)
 
 ### Modified Capabilities
 - `project-starter`: init keeps OpenSpec skills per project (`--scope project`, `skillsScope: project`); the re-sync skills check uses OpenSpec's own dry run; first-step names and the "where the commands come from" line use the 2.x skill names.
@@ -52,6 +59,10 @@ None.
 - `explore-record`: the save rule and the next-stage reminder hook match `/openspec-explore` and `/openspec-propose`.
 - `prd-authoring`: the Ready-PRD and part handoffs name `/openspec-propose`.
 - `project-status`: the first-steps line names `/openspec-explore`.
+- `repo-privacy`: a worktree commit uses the main checkout's private-words list.
+- `tool-setup`: setup warns when two OpenSpec installs print different versions.
+- `quality-gates` (also): the archive gate covers moving the change folder into `archive/`.
+- `skill-routing` (also): several named steps run in order through `/kit:next`.
 
 ## Impact
 

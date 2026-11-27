@@ -49,6 +49,21 @@ test('repo-privacy: Listed word in the commit message', () => {
   assert.match(r.stderr, /in the commit message/);
 });
 
+// openspec-2-migration D15: a worktree has no copy of the gitignored list; the main checkout's is used
+test('repo-privacy: Listed word in a worktree commit', () => {
+  const d = repo();
+  g(d, 'config', 'core.hooksPath', path.join(d, 'hooks')); // absolute, so the worktree runs the same hooks
+  const wt = path.join(path.dirname(d), `${path.basename(d)}-wt`);
+  assert.equal(g(d, 'worktree', 'add', '-q', '-b', 'side', wt).status, 0);
+  assert.equal(fs.existsSync(path.join(wt, '.private-words')), false);
+  w(wt, 'a.md', 'base\nzebrafish in a worktree\n');
+  const r = commit(wt);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /a listed word is in a\.md/);
+  assert.doesNotMatch(r.stderr, /no \.private-words list/);
+  g(d, 'worktree', 'remove', '--force', wt);
+});
+
 test('repo-privacy: Removing a listed word is allowed', () => {
   const d = repo(null);
   w(d, 'a.md', 'base\nzebrafish line\n');

@@ -134,6 +134,21 @@ test('project-starter: Project set to global is a conflict naming the line, noth
   assert.equal(a.content, undefined);
 });
 
+// openspec-2-migration D12 (spec: project-starter "OpenSpec skills stay in the project")
+test('project-starter: openspec/ without a config gets one created, with the pointer, the tasks rule and skillsScope', () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, 'openspec'));
+  const c = act(plan(dir), 'openspec/config.yaml');
+  assert.equal(c.action, 'create');
+  assert.match(c.content, /^schema: spec-driven\nskillsScope: project\n/);
+  assert.match(c.content, /docs\/project-context\.md/);
+  assert.ok(c.content.includes(TASKS_RULE));
+  const yml = tmp();
+  fs.mkdirSync(path.join(yml, 'openspec'));
+  fs.writeFileSync(path.join(yml, 'openspec', 'config.yml'), 'schema: spec-driven\n');
+  assert.equal(act(plan(yml), 'openspec/config.yaml'), undefined, 'a config.yml is left alone');
+});
+
 test('skillsScope goes at the end when the config has no schema: line (verify, code review)', () => {
   assert.equal(withSkillsScope('# my comment\ncontext: |\n  x\n'), '# my comment\ncontext: |\n  x\nskillsScope: project\n');
   assert.equal(withSkillsScope("skillsScope: 'project'\n"), "skillsScope: 'project'\n");

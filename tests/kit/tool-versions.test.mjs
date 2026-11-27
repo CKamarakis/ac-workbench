@@ -116,6 +116,13 @@ test('project-starter: Current OpenSpec skills', () => {
   assert.ok(!p.warnings.some(w => /Couldn't check/.test(w)));
 });
 
+test('probe X5: a banner line before the JSON (even one with a brace) is skipped; JSON with no own line is unreadable', () => {
+  const banner = `Note: config {profile} loaded\n${dryJson(2)}\n`;
+  assert.equal(tool(plan(project(), fakeDeps({ cli: '2.2.0', dry: { status: 0, stdout: banner, stderr: '' } })), 'openspec-skills').from, '2 file(s) out of date');
+  const p = plan(project(), fakeDeps({ cli: '2.2.0', dry: { status: 0, stdout: 'Note: {broken', stderr: '' } }));
+  assert.ok(p.warnings.some(w => /Couldn't check OpenSpec skills: its output could not be read/.test(w)), p.warnings.join('\n'));
+});
+
 test('the dry run gets a time limit, and no CLI means no check', () => {
   const deps = fakeDeps({ cli: '2.2.0' });
   plan(project(), deps);

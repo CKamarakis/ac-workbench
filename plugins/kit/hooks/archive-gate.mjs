@@ -9,14 +9,26 @@ import { decisionStatus, openLine } from '../scripts/decisions.mjs';
 import { isKitProject, projectDir as hookDir } from './kit-project.mjs';
 
 const ARCHIVE = /\bopenspec(?:\.cmd)?["']?\s+archive((?:\s+-{1,2}[\w-]+)*)\s+([a-z0-9][a-z0-9-]*)/;
+// openspec-2-migration D11: the openspec-archive-change skill archives by moving the folder (`mv`, or `Move-Item` in
+// PowerShell) from openspec/changes/<name> into openspec/changes/archive/.
+const MOVE = /(?:^|[\s;&|(])(?:mv|move|Move-Item|mi)\s[^\n]*?openspec[\\/]changes[\\/]([a-z0-9][a-z0-9-]*)[\\/]?["']?\s[^\n]*?openspec[\\/]changes[\\/]archive(?:[\\/"'\s]|$)/i;
+const SHELLS = ['Bash', 'PowerShell'];
 
-/** The change an `openspec archive` command names in a kit project, or null. */
+/** The change a command archives (`openspec archive <name>`, or a move into changes/archive/), or null. */
+export function archiveTarget(command) {
+  const a = ARCHIVE.exec(command ?? '');
+  if (a) return a[2];
+  const m = MOVE.exec(command ?? '');
+  return m && m[1] !== 'archive' ? m[1] : null;
+}
+
+/** The change an archive command names in a kit project, or null. */
 function archived(event, projectDir) {
   if (!isKitProject(projectDir)) return null;
-  if (event?.tool_name && event.tool_name !== 'Bash') return null;
-  const m = ARCHIVE.exec(event?.tool_input?.command ?? '');
-  if (!m || !fs.existsSync(path.join(projectDir, 'openspec', 'changes', m[2]))) return null;
-  return m[2];
+  if (event?.tool_name && !SHELLS.includes(event.tool_name)) return null;
+  const change = archiveTarget(event?.tool_input?.command);
+  if (!change || !fs.existsSync(path.join(projectDir, 'openspec', 'changes', change))) return null;
+  return change;
 }
 
 /** On an allowed archive: reminders about open decisions (build-readiness D6) and the docs page (kit-docs D5), or null.
@@ -38,12 +50,8 @@ export function reminder(event, projectDir) {
 
 /** Pure decision: null = allow, or a deny reason. */
 export function gate(event, projectDir) {
-  if (!isKitProject(projectDir)) return null;
-  if (event?.tool_name && event.tool_name !== 'Bash') return null;
-  const m = ARCHIVE.exec(event?.tool_input?.command ?? '');
-  if (!m) return null;
-  const change = m[2];
-  if (!fs.existsSync(path.join(projectDir, 'openspec', 'changes', change))) return null; // let openspec report it
+  const change = archived(event, projectDir); // null when it isn't one, or the change doesn't exist (openspec reports it)
+  if (!change) return null;
   const s = verifyStatus({ dir: projectDir, change });
   if (s.status === 'pass' || s.status === 'overridden') return null;
   if (s.status === 'missing') return `Archive blocked by the kit: change "${change}" has no verify report. Run /kit:verify first, then archive.`;

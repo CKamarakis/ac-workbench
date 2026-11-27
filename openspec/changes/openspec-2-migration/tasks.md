@@ -42,6 +42,19 @@
 - [x] 6.4 Bump `plugins/kit/.claude-plugin/plugin.json` to **2.0.0** (D10) and add a CHANGELOG entry (breaking: `/opsx:*` names, needs OpenSpec 2.1+, tested 2.2.0; finish open OpenSpec changes before updating); verify the versions match
 - [x] 6.5 README: say kit 2 needs OpenSpec 2.1+ and to finish open OpenSpec changes before updating, in the install section (the full README refresh for 2.0 is a later change); verify with a grep for the line
 
+## 7. Loose ends from verify (user, 2026-11-28: all 8 in this change)
+
+- [x] 7.1 Archive gate (design D11): also block a skill-driven archive, i.e. a Bash `mv` / PowerShell `Move-Item` of `openspec/changes/<name>` into `openspec/changes/archive/`; verify with `tests/kit/hooks.test.mjs` cases for `mv` (blocked without a pass, allowed with one), `Move-Item`, and a move of something else (ignored)
+- [x] 7.2 A project with `openspec/` but no `openspec/config.yaml` (design D12): plan creating the config (schema, context pointer, tasks rule, `skillsScope: project`) instead of an AFTER step that writes nothing; verify with `start-plan.test.mjs` and `start-apply.test.mjs` cases
+- [x] 7.3 Probe X2: a dry run that hangs on Windows (a shim that sleeps 120 s) returns within the time limit with one "Couldn't check" line; run it for real in `../temp`, record the time in design.md, and fix if it doesn't
+- [x] 7.4 Probe X5: `/kit:start` applied twice in `../temp` (second run: no `openspec-skills` line), and a dry-run output with a `{` banner before the JSON (unit test: "could not be read", no crash)
+- [x] 7.5 Split the 5 long requirements that `openspec validate --strict` flags (design D13): under MODIFIED keep each header and every scenario and cut its description to one behavior; each behavior moved out becomes an ADDED requirement with its own scenarios; verify `openspec validate openspec-2-migration --strict` passes
+- [x] 7.6 Score the router eval (design D14): one headless `claude -p` run with `--plugin-dir` (this branch's kit) in a new `../temp` project with the 2.2 router installed, prompt "what's next?"; record which skill ran and the tokens used in design.md and the eval run
+- [x] 7.7 Private words in worktrees (design D15): the repo's pre-commit and commit-msg hooks also read `.private-words` from the main checkout when the worktree has none; verify with a test of the lookup
+- [x] 7.8 `/kit:setup` names two OpenSpec installs with different versions (design D16); verify with `tests/kit/setup.test.mjs` cases (two installs, different versions -> one warning naming both; one install or the same version -> nothing)
+- [x] 7.9 Step chaining in `/kit:next` (design D17): a request naming several steps ("verify then archive") runs them in order, one skill at a time, stopping wherever a step needs the user; verify with an eval content case on the next skill
+- [x] 7.10 Verify `npm test`, `npm run evals`, `npm run smoke` and `openspec validate --strict` all pass
+
 ## Workflow follow-up
 
 - Run `/kit:verify` before archive.

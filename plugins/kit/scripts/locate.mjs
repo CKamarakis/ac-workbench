@@ -103,6 +103,25 @@ export function locate(name, { env = process.env, platform = process.platform, n
   return known();
 }
 
+/**
+ * Every copy of a tool on PATH and in the npm global folders, one per folder, in PATH order (the first one runs).
+ * On Windows each folder's runnable form is used (.cmd or .exe before an extensionless shell script).
+ * openspec-2-migration D16: two OpenSpec installs (a Node version manager such as fnm, and %APPDATA%\npm).
+ */
+export function findAll(name, { env = process.env, platform = process.platform, npmPrefix = defaultNpmPrefix } = {}) {
+  const pathDirs = String(env.PATH ?? env.Path ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean);
+  const dirs = [...pathDirs, ...npmPrefixDirs(env, platform, npmPrefix)];
+  const exts = platform === 'win32' ? ['.cmd', '.exe', ''] : [''];
+  const seen = new Set(), out = [];
+  for (const d of dirs) {
+    const key = path.resolve(d).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const e of exts) { const p = path.join(d, name + e); if (isFile(p)) { out.push(p); break; } }
+  }
+  return out;
+}
+
 export function locateAll(names, opts) {
   let prefix; // resolve `npm prefix -g` at most once
   const npmPrefix = opts?.npmPrefix ?? (() => (prefix ??= defaultNpmPrefix()));

@@ -1,5 +1,90 @@
 ## ADDED Requirements
 
+### Requirement: Several steps run in order
+When the user asks for several workflow steps at once ("verify then archive"), the next-step skill SHALL run them in the order named, one skill at a time, each with its own rules. When a step asks the user, blocks or reports a HARD item, it SHALL stop there, name the step that comes next, and wait. It SHALL NOT add or skip a step. The routing block SHALL send such requests to `/kit:next`.
+
+#### Scenario: Verify then archive, verify passes
+- **GIVEN** a change whose tasks are all done
+- **WHEN** the user asks "verify then archive"
+- **THEN** `/kit:verify` runs to its end, then the archive runs
+
+#### Scenario: Verify then archive, verify fails
+- **GIVEN** a change whose verify will report a HARD item
+- **WHEN** the user asks "verify then archive"
+- **THEN** the agent stops after `/kit:verify`, shows the HARD item, says the archive comes next once it's fixed, and doesn't archive
+
+### Requirement: Worktree clean-up after the merge back
+After a successful merge back from a worktree, the routing block SHALL tell the agent to offer, once, to remove the worktree and delete its branch, and to do it only on a yes. The removal SHALL never force: when git refuses (uncommitted or untracked files, or a branch that isn't merged), the agent SHALL list what's left and remove nothing. On a no, both SHALL stay.
+
+#### Scenario: Clean-up declined
+- **GIVEN** a worktree build merged back
+- **WHEN** the agent offers the clean-up and the user says no
+- **THEN** the worktree and its branch both stay
+
+### Requirement: Building PRD after its change is archived
+When the change named in a `Building` PRD is archived, the next-step skill SHALL suggest asking whether the PRD is done or continues in another change (mark it `Shipped`, or link the next change), with a one-line reason.
+
+#### Scenario: Change of a Building PRD archived
+- **GIVEN** a `Building` PRD whose change is archived
+- **WHEN** the next-step skill runs
+- **THEN** it suggests asking whether to mark the PRD `Shipped` or link the next change
+
+### Requirement: Ready PRD waits for the active change
+While a change is active, a `Ready` PRD without a change SHALL NOT replace the suggestion for the active change; the suggestion SHALL carry one line saying the PRD is waiting until the active change is done.
+
+#### Scenario: Ready PRD during a build
+- **GIVEN** an active change and a `Ready` PRD no change uses
+- **WHEN** the next-step skill runs
+- **THEN** the suggestion stays on the active change, with one line that the PRD waits until it is done
+
+### Requirement: PRD rules leave the rest unchanged
+When none of the PRD rules apply, the OpenSpec-based suggestion SHALL be unchanged. Notes alone SHALL NOT lead to any suggestion: a note is input that an explore reads, not a step. Invalid PRDs SHALL be reported, not guessed.
+
+#### Scenario: Invalid PRD
+- **GIVEN** a PRD with an invalid status
+- **WHEN** the next-step skill runs
+- **THEN** the PRD is reported as invalid and no step is guessed from it
+
+### Requirement: PRD open questions in the next step
+When a PRD in `Draft` or `Review` has items under Open questions, the suggestion SHALL add a one-line reminder naming the PRD and the count, never as the next step itself.
+
+#### Scenario: Draft PRD with open questions
+- **GIVEN** a `Draft` PRD with two items under Open questions
+- **WHEN** the next-step skill runs
+- **THEN** the step is unchanged and one reminder line names the PRD and "2 open questions"
+
+### Requirement: Next step follows the explore stage
+The next-step skill works inside one item; choosing the item belongs to the status skill. After the change and PRD rules, the suggestion SHALL follow the explore stage: a record `ready-for-prd` -> the `prd` phase owner, naming the record; a record `exploring` -> the `brainstorm` phase owner (`/openspec-explore`), naming its open questions; with several open records and none named, it SHALL list them and the skill SHALL ask which one (`--explore <slug>`).
+
+#### Scenario: Explore record ready for a PRD
+- **GIVEN** no active change and an explore record `ready-for-prd`
+- **WHEN** the next-step skill runs
+- **THEN** the suggestion is the `prd` phase owner, naming the record
+
+### Requirement: Next step from the roadmap
+When nothing is under way (no active change, none of the PRD rules apply, no open explore record) and the project has a roadmap, the suggestion SHALL name the current milestone's next open task and suggest starting with `/openspec-explore`; when every task of the current milestone is ticked, it SHALL say the milestone is done, name the next one, and point to `/kit:roadmap`. It SHALL NOT write the roadmap. With no roadmap, the suggestion SHALL be the `status` phase owner.
+
+#### Scenario: Nothing under way, roadmap present
+- **GIVEN** no active change, no PRD step, no open explore record, and a roadmap whose current milestone has an open task
+- **WHEN** the next-step skill runs
+- **THEN** it names that task and suggests starting with `/openspec-explore`, and the roadmap is not written
+
+### Requirement: Next step with several active changes
+When several changes are active and none is named, the suggestion SHALL list them and the skill SHALL ask the user which one; when a change is named (`--change <name>`), the suggestion SHALL be that change's step.
+
+#### Scenario: Two active changes, none named
+- **GIVEN** two active changes
+- **WHEN** the next-step skill runs without `--change`
+- **THEN** both are listed and the user is asked which one
+
+### Requirement: Loose ends in the next step
+Open loose ends (except `accepted` ones) SHALL be included in the "Nothing open" count. When a loose end blocks the change the suggestion is for, the suggestion SHALL add it as a one-line reminder, never as the next step.
+
+#### Scenario: Loose end blocks the change
+- **GIVEN** an open loose end that blocks the active change
+- **WHEN** the next-step skill runs
+- **THEN** the step is unchanged and one reminder line names the loose end
+
 ### Requirement: Kit owns next and status beside the OpenSpec router
 The routing block SHALL tell the agent that "what's next", "where are we" and "where does this change stand" go to `/kit:next` (inside one item) or `/kit:status` (across the project), not to OpenSpec's `/openspec` router, because the kit's answer includes its own steps (`/kit:ready`, `/kit:verify`, docs, roadmap). Plain OpenSpec requests (write the next artifact, how a profile works) MAY go to the router or the named OpenSpec skill.
 
@@ -32,9 +117,7 @@ When a project still has OpenSpec 1.x skills (`/opsx:` command files, or OpenSpe
 ## MODIFIED Requirements
 
 ### Requirement: Next-step suggestion
-The next-step skill SHALL inspect the project's current state (active OpenSpec change and its artifact and task status) and SHALL suggest the next step with the owning skill from the lane map, with a one-line reason. When the active change has open decisions in its decision record, the suggestion SHALL add how many are open and the date of the oldest. When a PRD in `Draft` or `Review` has items under Open questions, the suggestion SHALL add a one-line reminder naming the PRD and the count. Both are reminders, never the next step itself.
-
-The next-step skill works inside one item; choosing the item belongs to the status skill. After the change and PRD rules, the suggestion SHALL follow the explore stage: an explore record `ready-for-prd` -> the `prd` phase owner, naming the record; an explore record `exploring` -> the `brainstorm` phase owner (`/openspec-explore`), naming its open questions; with several open records and none named, the suggestion SHALL list them and the skill SHALL ask which one (`--explore <slug>`). When nothing is under way (no active change, none of the PRD rules apply, no open explore record) and the project has a roadmap, the suggestion SHALL name the current milestone's next open task and suggest starting with `/openspec-explore`; when every task of the current milestone is ticked, it SHALL say the milestone is done, name the next milestone, and point to `/kit:roadmap` to mark it done. It SHALL NOT write the roadmap. With no roadmap, the suggestion SHALL be the `status` phase owner. When several changes are active and none is named, the suggestion SHALL list them and the skill SHALL ask the user which one; when a change is named (`--change <name>`), the suggestion SHALL be that change's step. Open loose ends (except `accepted` ones) SHALL be included in the "Nothing open" count. When a loose end blocks the change the suggestion is for, the suggestion SHALL add it as a one-line reminder, never as the next step.
+The next-step skill SHALL inspect the project's current state (active OpenSpec change and its artifact and task status) and SHALL suggest the next step with the owning skill from the lane map, with a one-line reason. When the active change has open decisions in its decision record, the suggestion SHALL add how many are open and the date of the oldest, as a reminder, never the next step itself.
 
 #### Scenario: Planning incomplete
 - **WHEN** the active change has a proposal but no specs
@@ -124,12 +207,7 @@ The next-step skill works inside one item; choosing the item belongs to the stat
 ### Requirement: Next-step suggestion uses PRD status
 Before falling back to the OpenSpec-based suggestion, the next-step skill SHALL check the project's PRDs and SHALL suggest, with a one-line reason:
 - the `artifacts` phase owner (e.g. `/openspec-propose`), naming the PRD, when a PRD is `Ready`, no change uses it, and no change is active;
-- reviewing the plan, when a `Building` PRD's file changed after the commit its change recorded;
-- asking whether the PRD is done or continues in another change (mark it `Shipped`, or link the next change), when the change named in a `Building` PRD is archived.
-
-While a change is active, a `Ready` PRD without a change SHALL NOT replace the suggestion for the active change; the suggestion SHALL carry one line saying the PRD is waiting until the active change is done.
-
-When none of these apply, the existing OpenSpec-based suggestion SHALL be unchanged. Notes alone SHALL NOT lead to any suggestion: a note is input that an explore reads, not a step. Invalid PRDs SHALL be reported, not guessed.
+- reviewing the plan, when a `Building` PRD's file changed after the commit its change recorded.
 
 #### Scenario: Ready PRD without a change
 - **WHEN** `prds/gift-cards.md` is `Ready`, no change names it, and no change is active
@@ -173,8 +251,6 @@ The routing rules SHALL tell the agent that a flow starts at `/openspec-explore`
 
 ### Requirement: Safeguards rule in the routing block
 The routing block SHALL tell the agent to follow the change's `design.md` Safeguards section during `/openspec-apply-change`: build in a native Claude Code worktree when the Safeguards choose one, and build with subagents only when they choose it. With no Safeguards section, the agent SHALL build as today and SHALL NOT add a worktree or subagents on its own. The routing block SHALL NOT mention a flow judge or a second flow.
-
-After a successful merge back from a worktree, the routing block SHALL tell the agent to offer, once, to remove the worktree and delete its branch, and to do it only on a yes. The removal SHALL never force: when git refuses (uncommitted or untracked files, or a branch that isn't merged), the agent SHALL list what's left and remove nothing. On a no, both SHALL stay.
 
 #### Scenario: Worktree chosen
 - **GIVEN** the change's Safeguards choose a worktree

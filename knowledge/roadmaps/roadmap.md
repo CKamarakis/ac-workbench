@@ -85,6 +85,7 @@ Every decision is checked against these.
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
 Kit 2.0.0: openspec-2-migration archived and merged 2026-11-28 (OpenSpec 2.2.0, /openspec-* skill names, skills per project, archive gate covers the archive skill, step chaining in /kit:next).
+Now: github-issue-fixes (GitHub issues #2, #3, #4: archive gate in worktrees and quoted text, scenario check on test titles, worktree command shapes), planned on branch github-issue-fixes.
 Next (user's call): kit 2 features the user will name, starting with the what/why/how reports (note 2026-11-26); then the README refresh for 2.0. M14 T4 (verify spike) waits.
 Open: L37 clear an old resume note when a track becomes active again.
 

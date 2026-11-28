@@ -1,11 +1,11 @@
 ---
 name: explore-record
-description: Save or update the explore record (knowledge/explore/<slug>.md) at the end of an /opsx:explore - the notes it read, the decisions made, the questions answered and still open - automatically, and show what was written; drop the last save when the user says not to keep it; list records. Use at the end of an explore that decided something or raised a question, when the kit's reminder says an explore record isn't saved, or when the user asks to save, show or undo an explore record.
+description: Save or update the explore record (knowledge/explore/<slug>.md) at the end of an /openspec-explore - the notes it read, the decisions made, the questions answered and still open - automatically, and show what was written; drop the last save when the user says not to keep it; list records. Use at the end of an explore that decided something or raised a question, when the kit's reminder says an explore record isn't saved, or when the user asks to save, show or undo an explore record.
 ---
 
 # Kit explore record
 
-Saves what an explore decided so the flow (explore -> PRD -> propose -> ...) can be followed by `/kit:next` and `/kit:status`, and so `/kit:prd` drafts from decisions, not chat. It doesn't run the explore: `/opsx:explore` does that.
+Saves what an explore decided so the flow (explore -> PRD -> propose -> ...) can be followed by `/kit:next` and `/kit:status`, and so `/kit:prd` drafts from decisions, not chat. It doesn't run the explore: `/openspec-explore` does that.
 
 Every write goes through the script, run from the project folder. If it prints `error:`, show it and stop.
 ```bash

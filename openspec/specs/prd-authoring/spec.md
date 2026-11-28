@@ -76,7 +76,7 @@ When the PRD skill runs on an existing PRD, it SHALL propose changes one section
 The project's routing rules SHALL direct the proposal step to take one PRD as its main input. With one candidate PRD, it uses that one. With several, it takes the most recently updated one, names it, and lists the others so the user can switch; when the user's words point to none of them, it asks. A PRD that isn't `Ready` SHALL get a one-line note, never a stop. The resulting proposal SHALL record the PRD's path and the commit it was read at. The PRD's `change` field SHALL be set to the new change's name, and its status SHALL move to `Building` only after the user confirms.
 
 #### Scenario: Proposal from Ready PRD
-- **WHEN** the user runs `/opsx:propose` in a project with a Ready PRD `prds/gift-cards.md`
+- **WHEN** the user runs `/openspec-propose` in a project with a Ready PRD `prds/gift-cards.md`
 - **THEN** the proposal cites `knowledge/prds/gift-cards.md` and the commit it was read at
 
 #### Scenario: Status after proposal
@@ -85,7 +85,7 @@ The project's routing rules SHALL direct the proposal step to take one PRD as it
 
 #### Scenario: Several PRDs
 - **GIVEN** two PRDs, `prds/new.md` updated after `prds/old.md`
-- **WHEN** the user runs `/opsx:propose` without naming one
+- **WHEN** the user runs `/openspec-propose` without naming one
 - **THEN** the proposal step takes `new`, says so, and names `old` as the other choice; nothing blocks
 
 #### Scenario: Draft PRD
@@ -210,7 +210,7 @@ A PRD SHALL be able to have parts: a parent `prds/<slug>.md` and part files `prd
 When the proposal step takes a part as its PRD, the proposal SHALL record two lines: `PRD: <part path> @ <commit>` and `PRD parent: <parent path> @ <commit>`, each commit read the same way as for a single PRD. After the proposal, the offer to set `change` and `Building` SHALL apply to the part, not the parent.
 
 #### Scenario: Proposal lines from a part
-- **WHEN** the user runs `/opsx:propose` from Ready part `prds/acme-v1/part-b.md`
+- **WHEN** the user runs `/openspec-propose` from Ready part `prds/acme-v1/part-b.md`
 - **THEN** the proposal has `PRD: knowledge/prds/acme-v1/part-b.md @ <commit>` and `PRD parent: knowledge/prds/acme-v1.md @ <commit>`
 
 #### Scenario: Part linked to a milestone

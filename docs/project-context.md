@@ -1,6 +1,6 @@
 # ac-workbench — Project Context
 
-Living context doc. Input for OpenSpec (`/opsx:explore`, `/opsx:propose`). Last updated: 2026-10-06.
+Living context doc. Input for OpenSpec (`/openspec-explore`, `/openspec-propose`). Last updated: 2026-10-06.
 
 Formerly `prd-pipeline`. Renamed on 2026-09-29, when the scope grew from one plugin into a personal kit.
 
@@ -62,7 +62,7 @@ Earlier decisions that still hold:
 
 ## prd-pipeline (M2): explore notes
 
-Explored 2026-10-02 to 2026-10-06 (`/opsx:explore`). **Built 2026-10-06** as change [`prd-pipeline`](../openspec/changes/archive/2026-10-07-prd-pipeline/) (kit 0.2.0; trial: `evals/trials/prd-pipeline-live.md`). On 2026-10-06 the Notion model was dropped after a live spike: PRDs and notes now live as Markdown in a `knowledge/` folder in each project's repo (see the drift log in [`roadmap.md`](roadmap.md)).
+Explored 2026-10-02 to 2026-10-06 (`/openspec-explore`). **Built 2026-10-06** as change [`prd-pipeline`](../openspec/changes/archive/2026-10-07-prd-pipeline/) (kit 0.2.0; trial: `evals/trials/prd-pipeline-live.md`). On 2026-10-06 the Notion model was dropped after a live spike: PRDs and notes now live as Markdown in a `knowledge/` folder in each project's repo (see the drift log in [`roadmap.md`](roadmap.md)).
 
 ### Research so far
 
@@ -124,7 +124,7 @@ Explored 2026-10-02 to 2026-10-06 (`/opsx:explore`). **Built 2026-10-06** as cha
  2 /kit:prd "<idea>"  shortlist notes -> you tick -> knowledge/prds/<slug>.md
       |               re-run = per-section proposals (P4)
       | status: Ready
- 3 /opsx:propose  (CLAUDE.md routing line: read the Ready PRD, link it + commit)
+ 3 /openspec-propose  (CLAUDE.md routing line: read the Ready PRD, link it + commit)
       |
  4 /kit:next  "PRD Ready, no change yet" / "PRD changed since planning" / "archived -> mark Shipped"
 ```
@@ -140,7 +140,7 @@ Explored 2026-10-02 to 2026-10-06 (`/opsx:explore`). **Built 2026-10-06** as cha
   - `/kit:start` asks only the project type (opt-ins on demand; summary Done / Needs you / Later);
   - context7 used through `npx` with a routing rule, no sign-in;
   - registry fields `recommend` and `first_use`.
-- Live trial: `/opsx:propose` followed the routing rule and wrote the `PRD:` line, so the `rules.proposal` fallback was not needed.
+- Live trial: `/openspec-propose` followed the routing rule and wrote the `PRD:` line, so the `rules.proposal` fallback was not needed.
 
 ### Open
 

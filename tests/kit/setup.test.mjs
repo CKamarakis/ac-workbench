@@ -189,3 +189,28 @@ test('user-scope warning matches the plugin id: kit@<other-marketplace> gets no 
   assert.deepEqual(plan(registry([kitEntry]), fakeDeps({ userPlugins: { 'kit@other-market': true } }).deps).warnings, []);
   assert.equal(plan(registry([kitEntry]), fakeDeps({ userPlugins: { 'kit@ac-workbench': true } }).deps).warnings.length, 1);
 });
+
+// openspec-2-migration D16 (spec: tool-setup "Two OpenSpec installs named")
+import { copiesWarning } from '../../plugins/kit/scripts/setup.mjs';
+test('tool-setup: Two OpenSpec installs with different versions get one warning naming both', () => {
+  const m = fakeDeps({ installed: ['openspec'] });
+  m.deps.copies = () => [{ path: 'C:/fnm/openspec.cmd', version: '2.2.0' }, { path: 'C:/AppData/npm/openspec.cmd', version: '1.14.3' }];
+  const w = plan(registry([tool('openspec')]), m.deps).warnings;
+  assert.equal(w.length, 1);
+  assert.match(w[0], /C:\/fnm\/openspec\.cmd \(2\.2\.0, runs first\); C:\/AppData\/npm\/openspec\.cmd \(1\.14\.3\)/);
+  assert.match(formatPlan(plan(registry([tool('openspec')]), m.deps)), /WARNING\s+OpenSpec is installed more than once/);
+});
+
+test('two-installs warning: "runs first" is the first copy found, even when its version is not readable', () => {
+  const w = copiesWarning('OpenSpec', [{ path: 'A', version: null }, { path: 'B', version: '2.2.0' }, { path: 'C', version: '1.14.3' }]);
+  assert.match(w, /A \(version not readable, runs first\); B \(2\.2\.0\); C \(1\.14\.3\)/);
+});
+
+test('tool-setup: One install, or the same version twice: no warning', () => {
+  assert.equal(copiesWarning('OpenSpec', [{ path: 'a', version: '2.2.0' }]), null);
+  assert.equal(copiesWarning('OpenSpec', [{ path: 'a', version: '2.2.0' }, { path: 'b', version: '2.2.0' }]), null);
+  assert.equal(copiesWarning('OpenSpec', [{ path: 'a', version: '2.2.0' }, { path: 'b', version: null }]), null);
+  const m = fakeDeps({ installed: ['openspec'] });
+  m.deps.copies = () => [{ path: 'a', version: '2.2.0' }];
+  assert.deepEqual(plan(registry([tool('openspec')]), m.deps).warnings, []);
+});

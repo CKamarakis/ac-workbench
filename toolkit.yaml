@@ -32,16 +32,16 @@ situations:
     use: /kit:prd
   - when: I have a new idea or feature
     phase: brainstorm
-    use: /opsx:explore
+    use: /openspec-explore
   - when: I'm ready to write it down as a change
     phase: artifacts
-    use: /opsx:propose
+    use: /openspec-propose
   - when: the plan is done; check it is ready to build
     phase: ready
     use: /kit:ready
   - when: the plan is done and I want to build
     phase: build
-    use: /opsx:apply
+    use: /openspec-apply-change
   - when: I'm about to commit
     use: gitleaks pre-commit hook (runs automatically)
   - when: I want to see or change the project's goals, order and what's waiting
@@ -77,18 +77,18 @@ tools:
       context_cost: Low; skills load on demand
       run_cost: Free CLI; only Claude usage while working
       trust: Active open-source project (Fission-AI)
-      reversibility: Delete openspec/ and .claude/ generated files
+      reversibility: Delete openspec/, .agents/skills/ and the .claude/ generated files
       license: MIT
-    reviewed_version: 1.14.3
-    reviewed_on: 2026-10-19
+    reviewed_version: 2.2.0
+    reviewed_on: 2026-11-27
     phases: [brainstorm, artifacts, plan, build, verify, close]
     skills:
-      brainstorm: /opsx:explore
-      artifacts: /opsx:propose
-      plan: /opsx:continue
-      build: /opsx:apply
+      brainstorm: /openspec-explore
+      artifacts: /openspec-propose
+      plan: /openspec-continue-change
+      build: /openspec-apply-change
       verify: openspec validate --strict + the change's tests
-      close: /opsx:archive
+      close: /openspec-archive-change
     # /kit:verify owns verify (quality-gates); openspec validate stays one of its inputs.
     overlaps: [kit]
     skip_skills: [openspec validate as the whole verify step]
@@ -163,10 +163,10 @@ tools:
       trust: Widely used; past Windows hook bugs, none seen here
       reversibility: Remove from the project's enabledPlugins
       license: MIT
-    reviewed_version: 7.0.0
-    reviewed_on: 2026-10-18
+    reviewed_version: 7.0.2
+    reviewed_on: 2026-11-27
     # No phases of its own: the kit calls subagent-driven-development (subagent build, with tasks.md as the plan) and
-    # test-driven-development (test-first) during /opsx:apply when design.md's Safeguards choose them.
+    # test-driven-development (test-first) during /openspec-apply-change when design.md's Safeguards choose them.
     overlaps: [openspec]
     skip_skills: [superpowers:brainstorming, superpowers:writing-plans, superpowers:executing-plans]
     verdicts:

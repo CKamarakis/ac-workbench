@@ -383,7 +383,7 @@ export function format(s) {
     ? `-> Checkpoint reached on ${h.checkpoint.map(c => `${c.item} (after ${c.after})`).join(', ')}: continue or switch? Run ${h.command}.`
     : h.underWay.length
     ? `-> Working on: ${h.underWay.map(u => u.item).join(', ')}. Run ${h.command}${h.underWay.length > 1 ? ' (it asks which one)' : ''}.`
-    : h.candidates.length ? `-> Nothing under way. Pick the next item (first: ${h.candidates[0].item}), then run ${h.command}.` : h.fresh ? `-> Nothing here yet. Start with /kit:capture to save ideas and notes, or /opsx:explore to explore an idea you already have.`
+    : h.candidates.length ? `-> Nothing under way. Pick the next item (first: ${h.candidates[0].item}), then run ${h.command}.` : h.fresh ? `-> Nothing here yet. Start with /kit:capture to save ideas and notes, or /openspec-explore to explore an idea you already have.`
         : `-> Nothing under way and nothing queued. Capture an idea (/kit:capture) or plan one (/kit:roadmap).`);
   return out.join('\n');
 }

@@ -67,11 +67,11 @@ cases:
 
   # first-run-guidance 1.3 (spec: project-status "Blank context doc isn't the description", "First steps when the project is new")
   - id: new-project-first-steps-and-blank-context
-    description: A blank context doc reads as "Project not described yet"; a new project ends with /kit:capture or /opsx:explore
+    description: A blank context doc reads as "Project not described yet"; a new project ends with /kit:capture or /openspec-explore
     checks:
       - { kind: content-match, path: '{{kit}}/skills/status/SKILL.md', pattern: 'Project not described yet' }
       - { kind: content-match, path: '{{kit}}/skills/status/SKILL.md', pattern: 'handoff\.fresh' }
-      - { kind: content-match, path: '{{kit}}/skills/status/SKILL.md', pattern: '/kit:capture. to save ideas and notes, or ./opsx:explore' }
+      - { kind: content-match, path: '{{kit}}/skills/status/SKILL.md', pattern: '/kit:capture. to save ideas and notes, or ./openspec-explore' }
 
   # roadmap-tracks-checkpoint 4.2 (spec: project-status "Tracks in Now", "Pending checkpoint in status")
   - id: two-tracks-with-a-reached-checkpoint

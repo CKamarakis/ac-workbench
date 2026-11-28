@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { planProject, parseArgs, configAction, kitVersion, projectVersion, openspecSkillsVersion, compareVersions, OPENSPEC_SKILLS } from './start-plan.mjs';
+import { planProject, parseArgs, configAction, kitVersion, projectVersion, openspecSkillsCheck, compareVersions, OPENSPEC_SKILLS } from './start-plan.mjs';
 import { loadRegistry, defaultDeps, KIT_PLUGIN } from './setup.mjs';
 
 const read = p => { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } };
@@ -108,7 +108,14 @@ export function applyProject(opts) {
       const fix = `run it yourself in the project: ${t.command}`;
       if (r.status !== 0) { out.tools.failed.push({ name: t.name, error: first(r.stderr) || first(r.stdout) || `exit ${r.status}`, fix }); continue; }
       // A zero exit isn't proof: read the version again (verify, code review).
-      const now = t.name === OPENSPEC_SKILLS ? openspecSkillsVersion(dir) : projectVersion(registry.tools.find(e => e.name === t.name) ?? {}, dir);
+      if (t.name === OPENSPEC_SKILLS) {
+        // openspec-2-migration D3: the dry run again; nothing left to change means the update took.
+        const c = openspecSkillsCheck(dir, deps);
+        if (c.error || c.stale) { out.tools.failed.push({ name: t.name, error: c.error ? `the update ran, but the check failed: ${c.error}` : `the update ran, but ${c.files} file(s) are still out of date`, fix }); continue; }
+        out.tools.updated.push({ name: t.name, from: t.from, to: t.to, tested: t.tested, removed: String(r.stdout ?? '').split(/\r?\n/).filter(l => /^Removed:/.test(l.trim())).map(l => l.trim()) });
+        continue;
+      }
+      const now = projectVersion(registry.tools.find(e => e.name === t.name) ?? {}, dir);
       if (!now || compareVersions(now, t.from) <= 0) { out.tools.failed.push({ name: t.name, error: `the update ran, but the version is still ${now ?? t.from}`, fix }); continue; }
       // openspec update deletes skills outside the profile; name what it says it removed.
       out.tools.updated.push({ name: t.name, from: t.from, to: now, tested: t.tested, removed: String(r.stdout ?? '').split(/\r?\n/).filter(l => /^Removed:/.test(l.trim())).map(l => l.trim()) });
@@ -144,7 +151,7 @@ export function formatResult(r) {
   for (const s of r.skipped) L.push(`  skipped    ${s.id}: ${s.reason}`);
   for (const e of r.errors) L.push(`  ERROR      ${e}`);
   for (const n of r.tools.installed) { const w = r.plan?.tools?.find(t => t.name === n)?.installWhy; L.push(`  installed  ${n}${w ? `\n             why: ${w}` : ''}`); }
-  for (const u of r.tools.updated ?? []) L.push(`  updated    ${u.name} ${u.from} -> ${u.to} (tested ${u.tested})${(u.removed ?? []).map(x => `\n             ${x}`).join('')}`);
+  for (const u of r.tools.updated ?? []) L.push(`  updated    ${u.name} ${u.name === OPENSPEC_SKILLS ? `(${u.from} before), now current for OpenSpec ${u.to}` : `${u.from} -> ${u.to} (tested ${u.tested})`}${(u.removed ?? []).map(x => `\n             ${x}`).join('')}`);
   for (const n of r.tools.present) L.push(`  present    ${n}`);
   for (const f of r.tools.fallback) L.push(`  enabled    ${f.name} (written to .claude/settings.json; the CLI install failed: ${f.error})`);
   for (const f of r.tools.failed) L.push(`  FAILED     ${f.name}: ${f.error}\n             fix: ${f.fix}`);

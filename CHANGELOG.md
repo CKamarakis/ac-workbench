@@ -2,6 +2,14 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.0.0 (2026-11-27)
+**Breaking: needs OpenSpec 2.1 or newer (tested 2.2.0).** OpenSpec 2.0 removed the `/opsx:*` commands; the kit now names the 2.x skills. **Finish any open OpenSpec changes before you update** OpenSpec or the kit, then re-sync each project with `/kit:start`.
+- **New names.** `/opsx:explore` -> `/openspec-explore`, `/opsx:propose` -> `/openspec-propose`, `/opsx:apply` -> `/openspec-apply-change`, `/opsx:archive` -> `/openspec-archive-change`, `/opsx:continue` -> `/openspec-continue-change`, `/opsx:new` -> `/openspec-new-change`, `/opsx:update` -> `/openspec-update-change`, `/opsx:sync` -> `/openspec-sync-specs` ([upgrade guide](https://openspec.dev/docs/upgrade-to-2)). In suggestions, routing, hooks and docs.
+- **OpenSpec skills stay in the project.** `/kit:start` runs `openspec init --scope project --tools claude` (OpenSpec 2.1+ would otherwise install them for every project on the machine) and adds `skillsScope: project` to `openspec/config.yaml`. A config set to `global` is shown as a conflict, never changed.
+- **On OpenSpec 1.x,** `/kit:start` doesn't run `openspec init`; it says the kit needs OpenSpec 2.1+, to finish open changes first, and how to update. `/kit:next` adds one line in a project that still has 1.x skills.
+- **Re-sync checks the skills with OpenSpec's own dry run** (`openspec update --dry-run --json`), since 2.x skills carry no version. If the check fails or hangs, the plan says "Couldn't check OpenSpec skills" and the rest of the re-sync goes on. `openspec update` also removes the old `.claude/commands/opsx/` files.
+- **`/openspec` router.** OpenSpec 2.2 adds a router that also answers "what's next?". The routing block sends "what's next" and "where are we" to `/kit:next` and `/kit:status`, whose answers include `/kit:ready` and `/kit:verify`; plain OpenSpec requests can go to the router.
+
 ## 1.0.0-rc.6 (2026-11-17)
 - **Parallel tracks.** `/kit:roadmap` can set a checkpoint on a milestone (after a task, or after a change is archived). When it's reached, the kit shows each track side by side (last done task, next task, resume note) and asks once: continue or switch. Your answer goes in the drift log; it never switches on its own.
 - **Rename a milestone** with `roadmap.mjs edit`: the ID, file, tasks and links stay; the old title is logged.

@@ -101,7 +101,7 @@ test('blank context doc and nothing else: "Project not described yet" (spec "Not
 test('a new project ends with the first steps; a project with history does not (spec "Empty project")', () => {
   const fresh = run(project({ 'docs/project-context.md': TEMPLATE, 'knowledge/notes/.gitkeep': '' }));
   assert.equal(fresh.handoff.fresh, true);
-  assert.match(format(fresh), /\/kit:capture.*\/opsx:explore/);
+  assert.match(format(fresh), /\/kit:capture.*\/openspec-explore/);
   assert.equal(run(project({ 'docs/project-context.md': TEMPLATE })).handoff.fresh, false, 'no knowledge folder: not a project the kit set up');
   // Same test as /kit:next (design D1, S3): main specs alone don't make it a project with history.
   assert.equal(run(project({ 'knowledge/notes/.gitkeep': '', 'openspec/specs/a/spec.md': spec })).handoff.fresh, true);
@@ -114,7 +114,7 @@ test('a heading the user added makes the context doc not blank (C6)', () => {
   assert.equal(s.overview.description.path, 'docs/project-context.md');
   const old = run(project({ 'openspec/changes/archive/2026-10-01-a/proposal.md': '# P\n' }));
   assert.equal(old.handoff.fresh, false);
-  assert.doesNotMatch(format(old), /\/opsx:explore/);
+  assert.doesNotMatch(format(old), /\/openspec-explore/);
   // spec "Nothing under way and nothing queued" (a project with history): capture or roadmap, as before.
   assert.match(format(old), /-> Nothing under way and nothing queued\. Capture an idea \(\/kit:capture\) or plan one \(\/kit:roadmap\)\./);
 });

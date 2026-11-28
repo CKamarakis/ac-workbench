@@ -10,7 +10,7 @@ You can enter the kit at any step: an old PRD, a fresh note, a half-done change.
 ## 1. Idea → explore
 | You type | Good looks like | What went wrong |
 |---|---|---|
-| "I have an idea: <one line>" (no slash command) | It starts `/opsx:explore`, not capture or propose. It reads notes in `knowledge/notes/` that relate, and says which. | |
+| "I have an idea: <one line>" (no slash command) | It starts `/openspec-explore`, not capture or propose. It reads notes in `knowledge/notes/` that relate, and says which. | |
 | (keep talking until something is decided) | It asks one question at a time, gives a recommendation, writes no code. | |
 | (end the explore) | It saves `knowledge/explore/<slug>.md` without asking, with the **decisions** and the **open questions**, and shows what it wrote. | |
 
@@ -24,7 +24,7 @@ You can enter the kit at any step: an old PRD, a fresh note, a half-done change.
 ## 3. PRD → propose
 | You type | Good looks like | What went wrong |
 |---|---|---|
-| `/opsx:propose` | It takes one PRD: the one you name, else the most recent; it says which and names the others. A Draft PRD gets a one-line note, never a stop. | |
+| `/openspec-propose` | It takes one PRD: the one you name, else the most recent; it says which and names the others. A Draft PRD gets a one-line note, never a stop. | |
 | (proposal written) | The proposal has a `PRD: knowledge/prds/<slug>.md @ <commit>` line. It offers to mark the PRD `Building`; the PRD is unchanged without your yes. | |
 | (tasks written) | `tasks.md` has no "check in the browser" or by-hand tasks; behaviour is covered by tests. | |
 
@@ -32,9 +32,9 @@ You can enter the kit at any step: an old PRD, a fresh note, a half-done change.
 | Step | You type | Good looks like | What went wrong |
 |---|---|---|---|
 | propose → ready | `/kit:ready` | Decisions asked in one batch, each with options and Later; safeguards rated with reasons. With a worktree and an uncommitted plan, it offers to commit the plan. | |
-| ready → apply | `/opsx:apply` | Builds task by task; answers from `/kit:ready` are in the specs or design; it pauses on anything unplanned. | |
+| ready → apply | `/openspec-apply-change` | Builds task by task; answers from `/kit:ready` are in the specs or design; it pauses on anything unplanned. | |
 | apply → verify | `/kit:verify` | Tests run; security and code review recorded; every scenario mapped to a test or checked by hand; anything decided during the build is shown to you. | |
-| verify → archive | `/opsx:archive` | Blocked while a HARD item is open; specs synced; the roadmap and the change committed together. | |
+| verify → archive | `/openspec-archive-change` | Blocked while a HARD item is open; specs synced; the roadmap and the change committed together. | |
 
 ## Any time
 | You type | Good looks like | What went wrong |

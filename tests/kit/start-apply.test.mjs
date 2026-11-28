@@ -35,6 +35,16 @@ function fakeDeps(dir, { broken = [] } = {}) {
 }
 const opts = (dir, home, deps, extra = {}) => ({ dir, registry, version: '9.9.9', today: '2026-10-01', deps, home, ...extra });
 
+// openspec-2-migration D12: openspec/ without a config gets one written, then a re-plan has nothing to change
+test('project-starter: openspec/ without a config: apply writes it with skillsScope', () => {
+  const dir = tmp('kit-apply-nocfg-'), home = tmp('kit-home-');
+  fs.mkdirSync(path.join(dir, 'openspec'), { recursive: true });
+  const r = applyProject(opts(dir, home, fakeDeps(dir), { type: 'web-ui', accept: 'all' }));
+  assert.ok(r.written.includes('openspec/config.yaml'), JSON.stringify(r.written));
+  assert.match(fs.readFileSync(path.join(dir, 'openspec', 'config.yaml'), 'utf8'), /^schema: spec-driven\nskillsScope: project\n[\s\S]*docs\/project-context\.md/);
+  assert.equal(planProject({ dir, registry, version: '9.9.9', today: '2026-10-01', deps: fakeDeps(dir), type: 'web-ui' }).actions.find(a => a.id === 'openspec/config.yaml').action, 'same');
+});
+
 test('empty folder: full apply, then a second plan has nothing to change (idempotent)', () => {
   const dir = tmp('kit-apply-'), home = tmp('kit-home-');
   const deps = fakeDeps(dir);

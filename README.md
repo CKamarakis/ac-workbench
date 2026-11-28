@@ -39,24 +39,24 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |
     |   /kit:capture      saves it as a note in knowledge/notes/
     v
-    |   /opsx:explore     think it through with Claude; the decisions and
+    |   /openspec-explore     think it through with Claude; the decisions and
     |                     open questions are saved as an explore record
     v
     |   /kit:prd          a PRD from your notes and that record (optional)
     v
-    |   /opsx:propose     the plan: proposal, specs with Given/When/Then,
+    |   /openspec-propose     the plan: proposal, specs with Given/When/Then,
     |                     design, tasks
     v
     |   /kit:ready        the decisions the build would otherwise make alone,
     |                     asked in one batch; how careful the build should be
     |                     (worktree, review against the spec)
     v
-    |   /opsx:apply       code and tests
+    |   /openspec-apply-change       code and tests
     v
     |   /kit:verify       tests, security and code review, every scenario
     |                     mapped to a test
     v
-    |   /opsx:archive     done: the specs are updated
+    |   /openspec-archive-change     done: the specs are updated
     v
  shipped
 
@@ -83,7 +83,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 - **Project types:** `web-ui` (web apps, with UI review and browser checks on request) and `none` (everything else). No Python or backend-specific type yet.
 - **It costs tokens.** Reviews, the readiness check and docs drafting run the model. Skills are only loaded when you call them.
 - **One person per repo.** Two people on one repo will get conflicts in the kit's decision records and docs page.
-- **Planning runs on [OpenSpec](https://github.com/Fission-AI/OpenSpec),** which `/kit:setup` installs. The `/opsx:` commands are OpenSpec's.
+- **Planning runs on [OpenSpec](https://github.com/Fission-AI/OpenSpec),** which `/kit:setup` installs. The `/openspec-*` skills are OpenSpec's (2.x; 1.x called them `/opsx:*`).
 
 ## Coming next
 
@@ -107,6 +107,8 @@ The kit's marketplace doesn't update on its own. To get a new version:
 claude plugin marketplace update ac-workbench
 claude plugin update kit@ac-workbench --scope project
 ```
+
+**Kit 2 needs OpenSpec 2.1 or newer** (tested 2.2.0; OpenSpec 2 renamed `/opsx:*` to `/openspec-*`). Finish any open OpenSpec changes before you update, then update OpenSpec (`npm install -g @fission-ai/openspec`), the kit, and re-sync each project with `/kit:start`. See [CHANGELOG](CHANGELOG.md).
 
 Use `update`: `install` on a project that already has the kit keeps the old version. Restart Claude Code, check the version with `/kit:ping`, then run `/kit:start` to re-sync. It offers to commit the setup on its own, so it doesn't mix with your work.
 
@@ -134,7 +136,7 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | `/kit:prd` | Draft a PRD from your notes, update it without overwriting your edits, mark it Ready |
 | `/kit:status` | Where the project stands: what's built, under way and next. Read-only |
 | `/kit:next` | The next step and which skill to use |
-| `/kit:explore-record` | Save what an `/opsx:explore` decided and left open |
+| `/kit:explore-record` | Save what an `/openspec-explore` decided and left open |
 | `/kit:loose-ends` | Things left behind while building: debt, friction, kept findings, ideas |
 | `/kit:roadmap` | Optional roadmap: goals in order, Now, decisions waiting on you |
 | `/kit:ready` | Before apply: ask the open decisions in one batch, pick the build safeguards. Never blocks |
@@ -146,7 +148,7 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | `/kit:start` | Set up or re-sync a project |
 | `/kit:ping` | Check that the kit is installed |
 
-Planning and building use [OpenSpec](https://github.com/Fission-AI/OpenSpec): `/opsx:explore`, `/opsx:propose`, `/opsx:apply`, `/opsx:archive`.
+Planning and building use [OpenSpec](https://github.com/Fission-AI/OpenSpec): `/openspec-explore`, `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change`.
 
 ## Quality gates
 
@@ -183,7 +185,7 @@ Skills load only when called. Hooks and workflow plugins act on their own, so th
 | Tool | Installed | When it runs |
 |---|---|---|
 | **kit** | per project | Skills when called. Its hook acts only in kit projects: it blocks `openspec archive` until `/kit:verify` passes |
-| **OpenSpec** | CLI per machine, skills per project | When you plan or build (`/opsx:…`) |
+| **OpenSpec** | CLI per machine, skills per project | When you plan or build (`/openspec-…`) |
 | **git, gh, gitleaks** | per machine (`/kit:setup`) | When called; gitleaks on every commit |
 | **`/code-review`, `/security-review`** | built into Claude Code | From `/kit:verify`, or when you call them |
 | **context7** | nothing to install | When the agent needs current library docs |

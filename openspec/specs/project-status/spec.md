@@ -182,12 +182,12 @@ Status SHALL NOT describe the project from `docs/project-context.md` while it is
 - **THEN** the project line says "Project not described yet" and names `docs/project-context.md`
 
 ### Requirement: First steps when the project is new
-When nothing is under way or queued and the project has no notes, PRDs or changes, status SHALL end by offering two first steps: `/kit:capture` to save ideas and notes, or `/opsx:explore` to explore an idea the user already has.
+When nothing is under way or queued and the project has no notes, PRDs or changes, status SHALL end by offering two first steps: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea the user already has.
 
 #### Scenario: Empty project
 - **GIVEN** a project the kit just set up, with nothing in it yet
 - **WHEN** the user runs `/kit:status`
-- **THEN** the last line offers `/kit:capture` and `/opsx:explore`, each with what it's for
+- **THEN** the last line offers `/kit:capture` and `/openspec-explore`, each with what it's for
 
 ### Requirement: Tracks in Now
 When a roadmap exists, Now SHALL list every `active` milestone and every `paused` one that has a done task or a resume note, each as its own row with its status. Each such row SHALL show the number and text of its last done task, its next open task, and its resume note when it has one. A milestone listed in Now SHALL NOT also be listed in Next or After.

@@ -89,7 +89,7 @@ const snapshot = r => JSON.parse(JSON.stringify({ title: r.title, sources: r.sou
 function render(r) {
   const body = [
     '', `# ${r.title}`, '',
-    'Written by the kit (`explore.mjs`) at the end of `/opsx:explore`; saves only add.', '',
+    'Written by the kit (`explore.mjs`) at the end of `/openspec-explore`; saves only add.', '',
     '## Decisions', '', ...r.decisions.map(x => `- ${x}`), '',
     '## Open questions', '', ...r.questions.map(q => `- ${q.id} ${q.text}`), '',
     ...(r.extra ? [r.extra, ''] : []),

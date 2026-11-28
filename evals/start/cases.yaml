@@ -21,7 +21,7 @@ cases:
       - { kind: git-ignored, path: .claude/settings.local.json }
       - { kind: content-match, path: .gitignore, pattern: '^# kit:start' }
       - { kind: content-match, path: openspec/config.yaml, pattern: 'docs/project-context\.md' }
-      - { kind: content-match, path: CLAUDE.md, pattern: '<!-- kit:routing:start -->[\s\S]*/opsx:apply[\s\S]*<!-- kit:routing:end -->' }
+      - { kind: content-match, path: CLAUDE.md, pattern: '<!-- kit:routing:start -->[\s\S]*/openspec-apply-change[\s\S]*<!-- kit:routing:end -->' }
       - { kind: content-match, path: home/.claude/kit/projects.json, pattern: '"projects"' }
       - kind: command-exit
         description: user-level Claude settings are never written
@@ -173,7 +173,7 @@ cases:
 
   # first-run-guidance 4.1 (spec: project-starter "Machine tools are checked first", "Project context filled at setup", "First step after setup")
   - id: first-run-setup-context-and-first-step
-    description: Setup offered on a yes; the context doc offered right after a fresh setup (draft or five questions, written on a yes); a new project ends with /kit:capture or /opsx:explore
+    description: Setup offered on a yes; the context doc offered right after a fresh setup (draft or five questions, written on a yes); a new project ends with /kit:capture or /openspec-explore
     checks:
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'Install them now with /kit:setup \(Recommended\)' }
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'only when this run created `docs/project-context.md`' }
@@ -214,8 +214,14 @@ cases:
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'answer by voice \(`/voice`\)' }
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'Round 2, two optional ones' }
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'Put them in `docs/`' }
+  # openspec-2-migration verify (spec review): a new folder on OpenSpec 1.x
+  - id: start-skip-openspec-next-step
+    description: The start skill explains SKIP and, when openspec init was skipped, ends with "update OpenSpec, run /kit:start again" without the /openspec-* line
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: '`SKIP`: a step the kit won''t run here' }
+      - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'The plan had `SKIP openspec`[^\n]*run `/kit:start` again\. Leave out the `/openspec-\*` closing line' }
   - id: start-closes-with-openspec-line
-    description: 'the summary ends with where /opsx: comes from (a short OpenSpec link), /kit:next as the guide, and Have fun! (start-closing-line)'
+    description: 'the summary ends with where the /openspec-* skills come from (a short OpenSpec link), /kit:next as the guide, and Have fun! (start-closing-line)'
     checks:
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: 'come from \[OpenSpec\]\(https://github\.com/Fission-AI/OpenSpec\)' }
       - { kind: content-match, path: '{{kit}}/skills/start/SKILL.md', pattern: '`/kit:next` guides you through them: explore, propose, apply, archive' }

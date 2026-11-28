@@ -6,6 +6,11 @@
 
 ROOT=$(git rev-parse --show-toplevel) || exit 1
 LIST="$ROOT/.private-words"
+# A worktree has no copy of the gitignored list: use the main checkout's (the parent of the shared .git folder).
+if [ ! -f "$LIST" ]; then
+  COMMON=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  [ -n "$COMMON" ] && [ -f "$(dirname "$COMMON")/.private-words" ] && LIST="$(dirname "$COMMON")/.private-words"
+fi
 PAT=$(mktemp) || exit 1
 trap 'rm -f "$PAT"' EXIT
 

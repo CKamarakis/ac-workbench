@@ -84,8 +84,8 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-M18 Parallel tracks is done: roadmap-tracks-checkpoint archived 2026-11-17 (milestone edit, checkpoints, continue or switch, resume notes, tracks in /kit:status).
-Next: M14 T4, the verify spike (why /kit:verify takes 10+ minutes). M14 T1 and T2 (outside test) are low priority.
+Kit 2.0.0: openspec-2-migration archived and merged 2026-11-28 (OpenSpec 2.2.0, /openspec-* skill names, skills per project, archive gate covers the archive skill, step chaining in /kit:next).
+Next (user's call): kit 2 features the user will name, starting with the what/why/how reports (note 2026-11-26); then the README refresh for 2.0. M14 T4 (verify spike) waits.
 Open: L37 clear an old resume note when a track becomes active again.
 
 ## Waiting on you

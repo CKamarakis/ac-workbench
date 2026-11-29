@@ -284,6 +284,21 @@ test('quality-gates: Worktree without its own kit stamp', () => {
   assert.equal(gateRun({ ...bash('openspec archive add-x'), cwd: wt }, { CLAUDE_PROJECT_DIR: main }), 'deny');
 });
 
+// github-issue-fixes verify S2: an archive aimed at another checkout is checked against that checkout
+test('quality-gates: Archive aimed at the main checkout', () => {
+  const { main, wt } = withWorktree();
+  w(main, 'openspec/changes/add-x/proposal.md', '# P\n');
+  runVerify({ dir: wt, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  const m = main.replace(/\\/g, '/');
+  assert.equal(gate(bash('openspec archive add-x'), wt), null, 'the worktree copy passed');
+  for (const c of [
+    `mv ${m}/openspec/changes/add-x ${m}/openspec/changes/archive/2026-11-29-add-x`,
+    `cd ${m} && openspec archive add-x`,
+    `cd "${m}/openspec/changes" && openspec archive add-x --yes`,
+  ]) assert.match(gate(bash(c), wt) ?? '', /has no verify report/, c);
+  assert.match(gate(bash('cd openspec/changes && openspec archive add-x'), main) ?? '', /has no verify report/, 'a cd inside the project still finds it');
+});
+
 test('quality-gates: Session in the main checkout', () => {
   const { main } = withWorktree();
   assert.equal(projectDir({ cwd: main }, { CLAUDE_PROJECT_DIR: main }), main);

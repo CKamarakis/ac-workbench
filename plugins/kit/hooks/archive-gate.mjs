@@ -21,7 +21,8 @@ const words = s => [...s.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(m => m[1] ?
 const slash = p => p.replace(/\\/g, '/').replace(/\/+$/, '');
 const join = (base, p) => (!base || /^([a-z]:)?\//i.test(p) ? p : `${base}/${p}`);
 
-/** Changes a move segment archives: a source openspec/changes/<name> and a destination under changes/archive/. */
+/** Changes a move segment archives: a source openspec/changes/<name> and a destination under changes/archive/, each with
+ *  the folder its path puts the project in ('' when the path starts at openspec/). */
 function moved(ws, base) {
   const paths = [];
   let dest = null;
@@ -36,7 +37,8 @@ function moved(ws, base) {
   const inArchive = p => /(^|\/)openspec\/changes\/archive(\/|$)/.test(p);
   if (!dest) { const d = paths.filter(inArchive).pop(); if (!d) return []; dest = d; paths.splice(paths.lastIndexOf(d), 1); }
   if (!inArchive(dest)) return [];
-  return paths.map(p => /(?:^|\/)openspec\/changes\/([^/]+)$/.exec(p)?.[1]).filter(n => n && n !== 'archive' && NAME.test(n));
+  return paths.map(p => /^(?:(.*)\/)?openspec\/changes\/([^/]+)$/.exec(p)).filter(m => m && m[2] !== 'archive' && NAME.test(m[2]))
+    .map(m => ({ name: m[2], root: m[1] ?? '' }));
 }
 
 /** Command segments, split at ; && || | & and new lines outside quotes only (github-issue-fixes D2, issue #4). The escape
@@ -114,8 +116,10 @@ function openspecTarget(args) {
  * each segment (split outside quotes at ; && || | & and new lines) is read on its own, so one command's paths never mix
  * with another's. An openspec run counts wherever it is, except in the text of a printing command (a commit message, an
  * echo). A `cd` earlier in the same command is followed for relative paths. `shell` is the tool: Bash or PowerShell.
+ * Each ref names the folder the command points the project at: a move's path before openspec/, or the last `cd`
+ * ('' = the session's project folder), so an archive aimed at another checkout is checked there (verify S2).
  */
-export function archiveTargets(command, shell = 'Bash') {
+export function archiveRefs(command, shell = 'Bash') {
   const ps = /powershell/i.test(shell ?? '');
   const text = String(command ?? '').replace(/\\\r?\n|`\r?\n/g, ' ');
   const out = [];
@@ -123,28 +127,45 @@ export function archiveTargets(command, shell = 'Bash') {
   for (const seg of segments(text, ps)) {
     const ws = words(seg);
     const verb = (ws[0] ?? '').toLowerCase();
-    out.push(...openspecRuns(PRINTERS.includes(verb) ? printerRuns(seg, ps) : seg));
+    out.push(...openspecRuns(PRINTERS.includes(verb) ? printerRuns(seg, ps) : seg).map(name => ({ name, root: base })));
     if (CDS.includes(verb)) { const to = ws.slice(1).find(w => !w.startsWith('-')); if (to) base = slash(join(base, to)); continue; }
     if (MOVERS.includes(verb)) out.push(...moved(ws, base));
   }
-  return [...new Set(out.filter(Boolean))];
+  const seen = new Set();
+  return out.filter(r => r.name && !seen.has(`${r.root}\n${r.name}`) && seen.add(`${r.root}\n${r.name}`));
 }
+
+/** The changes a command may archive, in order (names only; callers keep only ones that exist). */
+export const archiveTargets = (command, shell) => [...new Set(archiveRefs(command, shell).map(r => r.name))];
 
 /** Kept for callers of the single form: the first change a command may archive, or null. */
 export const archiveTarget = command => archiveTargets(command)[0] ?? null;
 
-/** The change an archive command names in a kit project, or null. */
+/** A ref's project: the session's, or the nearest project at or above the folder the command named, as openspec finds
+ *  it (Git Bash /c/... read as C:/...). */
+function refDir(root, projectDir) {
+  if (!root) return projectDir;
+  const r = process.platform === 'win32' ? root.replace(/^\/([a-z])(\/|$)/i, '$1:/') : root;
+  return hookDir({ cwd: path.resolve(projectDir, r) }, {});
+}
+
+/** The change an archive command names in a kit project, with that project's folder, or null. */
 function archived(event, projectDir) {
-  if (!isKitProject(projectDir)) return null;
   if (event?.tool_name && !SHELLS.includes(event.tool_name)) return null;
-  return archiveTargets(event?.tool_input?.command, event?.tool_name).find(c => fs.existsSync(path.join(projectDir, 'openspec', 'changes', c))) ?? null;
+  for (const { name, root } of archiveRefs(event?.tool_input?.command, event?.tool_name)) {
+    const dir = refDir(root, projectDir);
+    if (isKitProject(dir) && fs.existsSync(path.join(dir, 'openspec', 'changes', name))) return { change: name, dir };
+  }
+  return null;
 }
 
 /** On an allowed archive: reminders about open decisions (build-readiness D6) and the docs page (kit-docs D5), or null.
  *  Never a block. */
 export function reminder(event, projectDir) {
-  const change = archived(event, projectDir);
-  if (!change || gate(event, projectDir)) return null;
+  const hit = archived(event, projectDir);
+  if (!hit || gate(event, projectDir)) return null;
+  const { change } = hit;
+  projectDir = hit.dir;
   const parts = [];
   const line = openLine(decisionStatus({ dir: projectDir, change }));
   if (line) parts.push(`Kit reminder for "${change}": ${line} (openspec/changes/${change}/decisions.md). Tell the user; the archive is not blocked.`);
@@ -159,9 +180,10 @@ export function reminder(event, projectDir) {
 
 /** Pure decision: null = allow, or a deny reason. */
 export function gate(event, projectDir) {
-  const change = archived(event, projectDir); // null when it isn't one, or the change doesn't exist (openspec reports it)
-  if (!change) return null;
-  const s = verifyStatus({ dir: projectDir, change });
+  const hit = archived(event, projectDir); // null when it isn't one, or the change doesn't exist (openspec reports it)
+  if (!hit) return null;
+  const { change, dir } = hit;
+  const s = verifyStatus({ dir, change });
   if (s.status === 'pass' || s.status === 'overridden') return null;
   if (s.status === 'missing') return `Archive blocked by the kit: change "${change}" has no verify report. Run /kit:verify first, then archive.`;
   return `Archive blocked by the kit: /kit:verify failed for "${change}" (${s.hard.join('; ')}). Fix it and re-run /kit:verify, or ask the user whether to override with a reason.`;

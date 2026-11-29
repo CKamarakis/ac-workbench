@@ -24,6 +24,11 @@ The kit's hooks SHALL read the project the session is working in: the nearest fo
 - **WHEN** the session's current folder is the project folder itself, or a folder inside it
 - **THEN** the gate reads that project, as today
 
+#### Scenario: Archive aimed at the main checkout
+- **GIVEN** a session in the worktree `app/.claude/worktrees/add-x`, whose `add-x` passed verify, and `app/openspec/changes/add-x` without a `verify.md`
+- **WHEN** the agent moves `app/openspec/changes/add-x` into `app/openspec/changes/archive/` by its full path, or runs `cd app && openspec archive add-x`
+- **THEN** the gate checks the copy in `app/` and blocks the command
+
 ### Requirement: Quoted text of a printing command isn't an archive
 The archive gate SHALL treat `openspec archive <name>` and `openspec instructions archive` as an archive wherever `openspec` runs in a command segment, also behind a prefix (`npx -y`, `env`), a wrapper shell (`bash -c`, `pwsh -Command`) or a subshell. The quoted text of a command that only prints or stores text (`echo`, `printf`, `Write-Output`, `git`, `gh`) SHALL NOT count. Segments SHALL be split only at separators outside quotes, with PowerShell's own quoting in PowerShell.
 

@@ -30,6 +30,8 @@
 - [x] 6.1 Archive gate: count an `openspec` run anywhere in a segment except a printing command's text; split at a single `&`; PowerShell's own escape character; every plain word after `archive` a candidate (verify S1, C1, X1-X3). Verify with hooks tests "Archive through a wrapper" and "Backslash before a quote in PowerShell".
 - [x] 6.2 Scenario check: read `.each(table)('title')`, unescape titles, skip tests in comments (verify V1, X4). Verify with verify tests "Title of a table test", "Quote in a title", "Test inside a comment".
 
+- [x] 6.3 Archive gate: check an archive aimed at another folder (a move's full path, a `cd` before `openspec`) in the project at or above that folder (verify S2). Verify with hooks test "Archive aimed at the main checkout".
+
 ## Workflow follow-up
 
 - `/kit:verify`, then archive, then merge `github-issue-fixes` into main when the user says.

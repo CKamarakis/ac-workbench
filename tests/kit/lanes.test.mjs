@@ -196,6 +196,15 @@ test('build-safeguards 2.3: routing block tells apply to follow design.md Safegu
   assert.match(block, /No Safeguards section: build in the current branch, with no worktree and no subagents\./);
 });
 
+// github-issue-fixes 4.1 (spec: skill-routing "Command shapes for worktree builds"; issue #3)
+test('skill-routing: Worktree chosen: the rule names one command per call, scratchpad scripts, no heredocs or chains', () => {
+  const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
+  assert.match(block, /isolation refuses commands it cannot check \(seen: heredocs, chained commands with `&&` or `;`, `cd`, commands built from variables\)/);
+  assert.match(block, /run one simple command per call, write any multi-step script as a file in the scratchpad and run that file/);
+  assert.ok(block.indexOf('one simple command per call') < block.indexOf('After `/kit:verify` offer'), 'said before the merge-back step');
+  assert.match(block, /No Safeguards section: build in the current branch, with no worktree and no subagents\./, 'No worktree: unchanged');
+});
+
 test('worktree-cleanup 1.1: after the merge back, the routing block offers to remove the worktree and branch, never forcing', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
   assert.match(block, /Once the merge back succeeds, offer once to remove the worktree and its branch, on a yes/);

@@ -18,12 +18,12 @@
 
 ## 4. Worktree command shapes (issue #3)
 
-- [ ] 4.1 Extend the worktree sentence in `plugins/kit/scripts/lanes.mjs` (design D4) and update `tests/kit/fixtures/routing-block.golden.md`. Verify with `tests/kit/lanes.test.mjs` and a test that the block names one command per call, scratchpad scripts, and no heredocs or chains.
+- [x] 4.1 Extend the worktree sentence in `plugins/kit/scripts/lanes.mjs` (design D4) and update `tests/kit/fixtures/routing-block.golden.md`. Verify with `tests/kit/lanes.test.mjs` and a test that the block names one command per call, scratchpad scripts, and no heredocs or chains.
 
 ## 5. Release and integration
 
-- [ ] 5.1 Bump the plugin version in `plugins/kit/.claude-plugin/plugin.json` and add a CHANGELOG entry naming issues #2, #3 and #4. Verify `npm test` passes.
-- [ ] 5.2 Run `npm run smoke:check` (and `npm run smoke` if it recommends one), and report what it says.
+- [x] 5.1 Bump the plugin version in `plugins/kit/.claude-plugin/plugin.json` and add a CHANGELOG entry naming issues #2, #3 and #4. Verify `npm test` passes.
+- [x] 5.2 Run `npm run smoke:check` (and `npm run smoke` if it recommends one), and report what it says.
 
 ## Workflow follow-up
 

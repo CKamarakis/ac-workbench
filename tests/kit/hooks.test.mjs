@@ -109,6 +109,47 @@ test('quality-gates: Real archive after another command', () => {
   ]) assert.match(gate(bash(c), d) ?? '', /has no verify report/, c);
 });
 
+// github-issue-fixes verify S1: an openspec run counts wherever it is, except in a printing command's text
+test('quality-gates: Archive through a wrapper', () => {
+  const d = kitProject();
+  for (const c of [
+    'npx -y openspec archive add-x',
+    'npx --yes @fission-ai/openspec archive add-x',
+    'bash -c "openspec archive add-x"',
+    "sh -c 'cd . && openspec archive add-x'",
+    'pwsh -Command "openspec archive add-x"',
+    'cmd /c openspec archive add-x',
+    'env FORCE_COLOR=0 openspec archive add-x',
+    'time openspec archive add-x',
+    'pnpm exec openspec archive add-x',
+    '(openspec archive add-x)',
+    'echo $(openspec archive add-x)',
+    'echo "result: $(openspec archive add-x)"',
+    'echo `openspec archive add-x`',
+    'if true; then openspec archive add-x; fi',
+    'true & openspec archive add-x',
+    'openspec --no-color archive add-x',
+    'openspec archive --store s add-x',
+    'bash -c "openspec instructions archive --change add-x"',
+    'git commit -m "C:\\temp\\"; openspec archive add-x',
+  ]) assert.match(gate(bash(c), d) ?? '', /has no verify report/, c);
+  for (const c of ["echo '$(openspec archive add-x)'", 'npm test 2>&1 | tee out.txt', 'gh issue comment 4 --body "fixed: openspec archive add-x is gated"'])
+    assert.equal(gate(bash(c), d), null, c);
+});
+
+test('quality-gates: Backslash before a quote in PowerShell', () => {
+  const d = kitProject();
+  const ps = command => ({ tool_name: 'PowerShell', tool_input: { command } });
+  for (const c of [
+    'Get-ChildItem "openspec\\changes\\"; openspec archive add-x',
+    'Write-Output "C:\\x\\"; openspec archive add-x',
+    '& "C:\\Users\\me\\AppData\\Roaming\\npm\\openspec.cmd" archive add-x',
+    'Write-Output "$(openspec archive add-x)"',
+  ]) assert.match(gate(ps(c), d) ?? '', /has no verify report/, c);
+  for (const c of ['git commit -m "say `"hi`"; openspec archive add-x"', "Write-Output 'openspec archive add-x'"])
+    assert.equal(gate(ps(c), d), null, c);
+});
+
 test('a move of something else is not an archive', () => {
   const d = kitProject();
   assert.equal(gate(bash('mv openspec/changes/add-x/notes.md /tmp/notes.md'), d), null);

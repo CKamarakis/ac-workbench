@@ -25,6 +25,11 @@
 - [x] 5.1 Bump the plugin version in `plugins/kit/.claude-plugin/plugin.json` and add a CHANGELOG entry naming issues #2, #3 and #4. Verify `npm test` passes.
 - [x] 5.2 Run `npm run smoke:check` (and `npm run smoke` if it recommends one), and report what it says.
 
+## 6. Fixes from verify
+
+- [x] 6.1 Archive gate: count an `openspec` run anywhere in a segment except a printing command's text; split at a single `&`; PowerShell's own escape character; every plain word after `archive` a candidate (verify S1, C1, X1-X3). Verify with hooks tests "Archive through a wrapper" and "Backslash before a quote in PowerShell".
+- [x] 6.2 Scenario check: read `.each(table)('title')`, unescape titles, skip tests in comments (verify V1, X4). Verify with verify tests "Title of a table test", "Quote in a title", "Test inside a comment".
+
 ## Workflow follow-up
 
 - `/kit:verify`, then archive, then merge `github-issue-fixes` into main when the user says.

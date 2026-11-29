@@ -287,10 +287,27 @@ export function deltaScenarios(dir, change) {
   return out;
 }
 
-/** Test titles in a (lowercased) test file: the first string given to test/it/describe, with .only/.skip/.each etc. */
+/** Test titles in a (lowercased) test file: the first string given to test/it/describe, with .only/.skip and the table
+ *  form .each(table)('title'); escapes like \' are read as the character; tests inside comments don't count. */
+const TITLE = /(?<![\w.$])(?:test|it|describe)(?:\.\w+(?:\s*\((?:[^()]|\([^()]*\))*\))?)*\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
 export function testTitles(text) {
-  const re = /(?<![\w.$])(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
-  return [...text.matchAll(re)].map(m => m[2]);
+  return [...withoutComments(text).matchAll(TITLE)].map(m => m[2].replace(/\\(.)/g, '$1'));
+}
+
+/** JavaScript text with // and /* *\/ comments blanked out; strings are kept as they are. */
+function withoutComments(text) {
+  let out = '', q = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { out += c; if (c === '\\') out += text[++i] ?? ''; else if (c === q) q = null; continue; }
+    if (c === '\\') { out += c + (text[++i] ?? ''); continue; } // an escape in a regex literal, e.g. /\/\//
+    if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; out += '\n'; continue; }
+    if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); i = e < 0 ? text.length : e + 1; out += ' '; continue; }
+    // ' and " strings end on their line; a lone one (in a regex literal, say) isn't a string.
+    if (c === '`' || ((c === '"' || c === "'") && text.slice(i + 1, (text.indexOf('\n', i) + 1 || text.length + 1) - 1).includes(c))) q = c;
+    out += c;
+  }
+  return out;
 }
 
 /** A scenario name as whole words in lowercased text: "cancel" isn't named by "cancellation" (github-issue-fixes D3). */

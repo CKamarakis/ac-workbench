@@ -24,8 +24,8 @@ The kit's hooks SHALL read the project the session is working in: the nearest fo
 - **WHEN** the session's current folder is the project folder itself, or a folder inside it
 - **THEN** the gate reads that project, as today
 
-### Requirement: Archive commands count only as the command itself
-The archive gate SHALL treat `openspec archive <name>` and `openspec instructions archive` as an archive only when `openspec` is the command of a command segment. Text inside a quoted argument SHALL NOT count, and command segments SHALL be split only at separators outside quotes.
+### Requirement: Quoted text of a printing command isn't an archive
+The archive gate SHALL treat `openspec archive <name>` and `openspec instructions archive` as an archive wherever `openspec` runs in a command segment, also behind a prefix (`npx -y`, `env`), a wrapper shell (`bash -c`, `pwsh -Command`) or a subshell. The quoted text of a command that only prints or stores text (`echo`, `printf`, `Write-Output`, `git`, `gh`) SHALL NOT count. Segments SHALL be split only at separators outside quotes, with PowerShell's own quoting in PowerShell.
 
 #### Scenario: Words in a commit message
 - **GIVEN** a kit project where `openspec/changes/add-x` has no `verify.md`
@@ -40,6 +40,15 @@ The archive gate SHALL treat `openspec archive <name>` and `openspec instruction
 - **WHEN** the agent runs `git status && openspec archive add-x --yes`, or the quoted CLI path `"$(npm prefix -g)/openspec" archive --yes add-x`
 - **THEN** it is gated like any other archive of `add-x`
 
+#### Scenario: Archive through a wrapper
+- **WHEN** the agent runs `npx -y openspec archive add-x`, `bash -c "openspec archive add-x"`, `true & openspec archive add-x` or `echo $(openspec archive add-x)`
+- **THEN** it is gated like any other archive of `add-x`
+
+#### Scenario: Backslash before a quote in PowerShell
+- **GIVEN** the PowerShell tool, where a backslash doesn't escape a quote
+- **WHEN** the agent runs `Get-ChildItem "openspec\changes\"; openspec archive add-x`
+- **THEN** it is gated like any other archive of `add-x`
+
 ### Requirement: Scenario name outside test titles
 When a scenario's name appears in a test file only outside test titles (the text given to a `test`, `it` or `describe` call), verify SHALL show the scenario as `maybe`, with that file, and keep it listed under ADVISORY. The summary line SHALL count it with the scenarios that have a test and say how many of those are `maybe`.
 
@@ -47,6 +56,11 @@ When a scenario's name appears in a test file only outside test titles (the text
 - **GIVEN** a scenario "Escape", and a test file whose only mention of "escape" is the comment "escape hatch for old browsers"
 - **WHEN** verify runs
 - **THEN** the scenario is shown as `maybe` with that file, under advisory, and the summary line reads "1 scenario(s): 1 with a test (1 maybe), 0 checked by hand, 0 without a test"
+
+#### Scenario: Test inside a comment
+- **GIVEN** a scenario "Escape", and a test file whose only mention is the commented-out line `// it('escape closes the menu')`
+- **WHEN** verify runs
+- **THEN** the scenario is shown as `maybe`, not as tested
 
 ### Requirement: Test in a touched file preferred
 When several test files have a title that names a scenario, verify SHALL show one that the change touched.
@@ -74,3 +88,13 @@ For every change, verify SHALL list each scenario in the change's delta specs an
 - **GIVEN** a scenario "Cancel", and a test titled "cancellation fee is shown"
 - **WHEN** verify runs
 - **THEN** that test does not count for the scenario
+
+#### Scenario: Title of a table test
+- **GIVEN** a scenario "Cancel", and the only test is `describe.each(table)('Cancel: closes the dialog', ...)`
+- **WHEN** verify runs
+- **THEN** the scenario counts as tested by that file
+
+#### Scenario: Quote in a title
+- **GIVEN** a scenario "User's cart", and a test `test('user\'s cart is kept', ...)`
+- **WHEN** verify runs
+- **THEN** the scenario counts as tested by that file

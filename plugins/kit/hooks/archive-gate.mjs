@@ -39,61 +39,91 @@ function moved(ws, base) {
   return paths.map(p => /(?:^|\/)openspec\/changes\/([^/]+)$/.exec(p)?.[1]).filter(n => n && n !== 'archive' && NAME.test(n));
 }
 
-/** Command segments, split at ; && || | and new lines outside quotes only, so text inside a quoted argument (a commit
- *  message, an echo) never starts a command of its own (github-issue-fixes D2, issue #4). */
-export function segments(text) {
+/** Command segments, split at ; && || | & and new lines outside quotes only (github-issue-fixes D2, issue #4). The escape
+ *  character is the backslash in Bash and the backtick in PowerShell, where a backslash is plain text. */
+export function segments(text, ps = false) {
+  const esc = ps ? '`' : '\\';
   const out = [];
   let cur = '', quote = null;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (quote) { cur += c; if (c === quote) quote = null; else if (c === '\\' && quote === '"' && i + 1 < text.length) cur += text[++i]; continue; }
+    if (quote) { cur += c; if (c === quote) quote = null; else if (c === esc && quote === '"' && i + 1 < text.length) cur += text[++i]; continue; }
     if (c === '"' || c === "'") { quote = c; cur += c; continue; }
-    if (c === '\\' && i + 1 < text.length && text[i + 1] !== '\n') { cur += c + text[++i]; continue; }
+    if (c === esc && i + 1 < text.length && text[i + 1] !== '\n') { cur += c + text[++i]; continue; }
     const two = text.slice(i, i + 2);
     if (two === '&&' || two === '||') { out.push(cur); cur = ''; i++; continue; }
-    if (c === ';' || c === '|' || c === '\n') { out.push(cur); cur = ''; continue; }
+    if (c === '&' && (text[i - 1] === '>' || text[i + 1] === '>')) { cur += c; continue; } // 2>&1, &> are redirects
+    if (c === ';' || c === '|' || c === '\n' || c === '&') { out.push(cur); cur = ''; continue; }
     cur += c;
   }
   out.push(cur);
   return out.map(s => s.trim()).filter(Boolean);
 }
 
-/** The openspec command's own words when a segment runs openspec (after `&`, `call`, `npx` or VAR=value), else null. */
-function openspecArgs(ws) {
-  let i = 0;
-  while (i < ws.length && (/^(&|call|npx)$/i.test(ws[i]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(ws[i]))) i++;
-  const cmd = slash(ws[i] ?? '').split('/').pop().toLowerCase();
-  return /^openspec(\.cmd|\.ps1|\.exe)?$/.test(cmd) ? ws.slice(i + 1) : null;
+/** Commands that only print or store their arguments: their quoted (and plain) text is never run. */
+const PRINTERS = ['echo', 'printf', 'write-output', 'write-host', 'write-error', 'write-verbose', 'git', 'gh'];
+
+/** What still runs inside a printing command: its subshells ($(...), and `...` in Bash) outside single quotes. An unclosed
+ *  quote's text is kept whole, so a quote the parser misread never hides a command. */
+function printerRuns(seg, ps) {
+  const esc = ps ? '`' : '\\';
+  let kept = '', quote = null, from = 0;
+  for (let i = 0; i < seg.length; i++) {
+    const c = seg[i];
+    if (quote) { if (c === quote) quote = null; else if (quote === '"') { if (c === esc) i++; kept += c; } continue; }
+    if (c === '"' || c === "'") { quote = c; from = i; continue; }
+    kept += c;
+  }
+  const subs = [...kept.matchAll(ps ? /\$\(([^)]*)\)/g : /\$\(([^)]*)\)|`([^`]*)`/g)].map(m => m[1] ?? m[2]);
+  return [...subs, quote ? seg.slice(from) : ''].join(' ; ');
 }
 
-/** The change an openspec command archives: `archive [flags] <name>`, or `instructions archive` with `--change <name>`
- *  or the name right after it (the archive skill's first step, before it syncs main specs). */
-function openspecTarget(args) {
-  if (args[0] === 'archive') return args.slice(1).find(a => !a.startsWith('-') && NAME.test(a)) ?? null;
-  if (args[0] === 'instructions' && args[1] === 'archive') {
-    const i = args.indexOf('--change');
-    if (i > 0) return NAME.test(args[i + 1] ?? '') ? args[i + 1] : null;
-    const eq = args.find(a => a.startsWith('--change='));
-    if (eq) { const n = eq.slice('--change='.length); return NAME.test(n) ? n : null; }
-    return NAME.test(args[2] ?? '') ? args[2] : null;
+/** `openspec` as a command word anywhere in the text: after a prefix (npx -y, env), in a wrapper shell's string, in a subshell. */
+const OPENSPEC = /(?<![\w.-])openspec(?:\.cmd|\.ps1|\.exe)?["']?(?=\s)/gi;
+
+/** The changes the openspec runs in a piece of text may archive. */
+function openspecRuns(text) {
+  const out = [];
+  for (const m of text.matchAll(OPENSPEC)) {
+    const rest = text.slice(m.index + m[0].length).split(/[;&|\n]/)[0];
+    out.push(...openspecTarget(words(rest).map(w => w.replace(/^[("'`]+|[)"'`]+$/g, ''))));
   }
-  return null;
+  return out;
+}
+
+/** The changes an openspec command may archive: `archive [flags] <name>` (every plain word, so a flag's value before the
+ *  name never hides it), or `instructions archive` with `--change <name>` or the name right after it (the archive
+ *  skill's first step, before it syncs main specs). */
+function openspecTarget(args) {
+  let i = 0;
+  while ((args[i] ?? '').startsWith('-')) i++;
+  args = args.slice(i);
+  if (args[0] === 'archive') return args.slice(1).filter(a => !a.startsWith('-') && NAME.test(a));
+  if (args[0] === 'instructions' && args[1] === 'archive') {
+    const c = args.indexOf('--change');
+    if (c > 0) return NAME.test(args[c + 1] ?? '') ? [args[c + 1]] : [];
+    const eq = args.find(a => a.startsWith('--change='));
+    if (eq) { const n = eq.slice('--change='.length); return NAME.test(n) ? [n] : []; }
+    return NAME.test(args[2] ?? '') ? [args[2]] : [];
+  }
+  return [];
 }
 
 /**
  * The changes a command may archive, in order (callers keep only ones that exist). Line continuations are joined and
- * each segment (split outside quotes at ; && || | and new lines) is read on its own, so one command's paths never mix
- * with another's and quoted text is never a command. A `cd` earlier in the same command is followed for relative paths.
+ * each segment (split outside quotes at ; && || | & and new lines) is read on its own, so one command's paths never mix
+ * with another's. An openspec run counts wherever it is, except in the text of a printing command (a commit message, an
+ * echo). A `cd` earlier in the same command is followed for relative paths. `shell` is the tool: Bash or PowerShell.
  */
-export function archiveTargets(command) {
+export function archiveTargets(command, shell = 'Bash') {
+  const ps = /powershell/i.test(shell ?? '');
   const text = String(command ?? '').replace(/\\\r?\n|`\r?\n/g, ' ');
   const out = [];
   let base = '';
-  for (const seg of segments(text)) {
+  for (const seg of segments(text, ps)) {
     const ws = words(seg);
-    const args = openspecArgs(ws);
-    if (args) { const t = openspecTarget(args); if (t) out.push(t); continue; }
     const verb = (ws[0] ?? '').toLowerCase();
+    out.push(...openspecRuns(PRINTERS.includes(verb) ? printerRuns(seg, ps) : seg));
     if (CDS.includes(verb)) { const to = ws.slice(1).find(w => !w.startsWith('-')); if (to) base = slash(join(base, to)); continue; }
     if (MOVERS.includes(verb)) out.push(...moved(ws, base));
   }
@@ -107,7 +137,7 @@ export const archiveTarget = command => archiveTargets(command)[0] ?? null;
 function archived(event, projectDir) {
   if (!isKitProject(projectDir)) return null;
   if (event?.tool_name && !SHELLS.includes(event.tool_name)) return null;
-  return archiveTargets(event?.tool_input?.command).find(c => fs.existsSync(path.join(projectDir, 'openspec', 'changes', c))) ?? null;
+  return archiveTargets(event?.tool_input?.command, event?.tool_name).find(c => fs.existsSync(path.join(projectDir, 'openspec', 'changes', c))) ?? null;
 }
 
 /** On an allowed archive: reminders about open decisions (build-readiness D6) and the docs page (kit-docs D5), or null.

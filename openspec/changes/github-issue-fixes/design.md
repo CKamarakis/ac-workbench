@@ -30,12 +30,14 @@ See proposal.md (Why). Current code:
   - Alternative: `git rev-parse --show-toplevel`. Rejected: a git call per hook adds time, and the walk-up needs no git.
   - Alternative: drop `CLAUDE_PROJECT_DIR`. Rejected: the session-start hook may run before any cwd is known.
 - **D2 Quote-aware segments.**
-  - One small splitter walks the text, tracks `'`/`"` state, and splits at `;`, `&&`, `||`, `|` and new lines outside quotes only.
-  - The archive patterns run against a segment's own words. The first word, with its quotes removed, must end in `openspec` or `openspec.cmd`, optionally after `&`, `npx` or `VAR=value`.
+  - One small splitter walks the text, tracks `'`/`"` state, and splits at `;`, `&&`, `||`, `|`, `&` and new lines outside quotes only. The escape character is `\` in Bash and the backtick in PowerShell (the tool name says which).
+  - An `openspec` run counts anywhere in a segment: after a prefix, inside a wrapper shell's string or a subshell. Only a printing command (`echo`, `printf`, `Write-Output`, `git`, `gh`) has its text ignored, except its `$(...)` subshells; an unclosed quote's text is still read.
+  - Changed at verify: the first version counted `openspec` only as a segment's first word, and the security review showed that let `npx -y openspec archive`, `bash -c "…"` and similar through, which the old regex blocked. Ignoring only printing commands' text keeps the commit-message fix and errs toward gating.
+  - Every plain word after `archive` is a candidate name (the gate keeps the ones that exist), so a flag's value never hides the name.
   - Move detection uses the same splitter.
   - Alternative: blank out all quoted text first. Rejected: it breaks the quoted CLI path form `"…/openspec" archive`, which a test already covers.
 - **D3 Test titles.**
-  - Extract the first string argument of `test(`, `it(`, `describe(`, and their `.only`/`.skip`/`.each` forms, in `'`, `"` or `` ` `` quotes.
+  - Extract the first string argument of `test(`, `it(`, `describe(`, and their `.only`/`.skip`/`.each(table)(…)` forms, in `'`, `"` or `` ` `` quotes, with escapes like `\'` read as the character. Tests in `//` or `/* */` comments don't count as titles (they can still give `maybe`).
   - Match the scenario name as whole words, ignoring case, with the `namedIn`-style boundaries already used for package names.
   - Status `maybe` when the name appears only elsewhere in the file. Among `named` hits, prefer one in `changedFiles()`.
   - `maybe` keeps an ADVISORY item, worded "scenario test unclear (name only outside test titles)". The summary line counts it with the tested ones and shows how many are maybe: "N with a test (J maybe)" (user's choice, D2 in decisions.md).

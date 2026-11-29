@@ -398,7 +398,7 @@ test('C2: generated items (untested file, policy check, open decisions) cannot b
 
 // build-safeguards 3.1 (spec: quality-gates "Scenario-to-test check", "Hard failures and overrides",
 // "User's OK before merge on high-risk changes", "Review against the spec")
-import { setScenario, setOk, safeguardsOf } from '../../plugins/kit/scripts/verify.mjs';
+import { setScenario, setOk, safeguardsOf, testTitles } from '../../plugins/kit/scripts/verify.mjs';
 import { writeSafeguards } from '../../plugins/kit/scripts/ready.mjs';
 
 const TR_SPEC = '## ADDED Requirements\n\n### Requirement: Reminder\nIt SHALL remind.\n\n#### Scenario: Review due\n- **WHEN** a\n- **THEN** b\n\n#### Scenario: Not due\n- **WHEN** a\n- **THEN** b\n\n## REMOVED Requirements\n\n### Requirement: Old\n**Reason**: x\n**Migration**: y\n';
@@ -542,8 +542,32 @@ test('quality-gates: Part of a longer word', () => {
   w(d, 'openspec/changes/add-x/specs/menu/spec.md', ESC_SPEC('Cancel'));
   w(d, 'tests/fee.test.mjs', "test('cancellation fee is shown', () => {});\n");
   assert.equal(runVerify({ dir: d, change: 'add-x', registry, run: runner({}) }).scenarioCheck[0].status, 'missing');
-  w(d, 'tests/fee.test.mjs', "describe.each([1])('Cancel: closes the dialog', () => {});\nit.only(\"cancel twice\", () => {});\n");
+  w(d, 'tests/fee.test.mjs', "it.only(\"cancel twice\", () => {});\n");
   assert.equal(runVerify({ dir: d, change: 'add-x', registry, run: runner({}) }).scenarioCheck[0].status, 'named');
+});
+
+// github-issue-fixes verify V1, X4 (spec: quality-gates "Title of a table test", "Quote in a title", "Test inside a comment")
+test('quality-gates: Title of a table test', () => {
+  const d = project();
+  w(d, 'openspec/changes/add-x/specs/menu/spec.md', ESC_SPEC('Cancel'));
+  w(d, 'tests/fee.test.mjs', "describe.each([[1, 'a'], [2, fn(3)]])('Cancel: closes the dialog', () => {});\n");
+  assert.equal(runVerify({ dir: d, change: 'add-x', registry, run: runner({}) }).scenarioCheck[0].status, 'named');
+});
+
+test("quality-gates: Quote in a title", () => {
+  const d = project();
+  w(d, 'openspec/changes/add-x/specs/menu/spec.md', ESC_SPEC("User's cart"));
+  w(d, 'tests/cart.test.mjs', "const re = /\"/;\ntest('user\\'s cart is kept', () => {});\n");
+  assert.equal(runVerify({ dir: d, change: 'add-x', registry, run: runner({}) }).scenarioCheck[0].status, 'named');
+});
+
+test('quality-gates: Test inside a comment', () => {
+  const d = project();
+  w(d, 'openspec/changes/add-x/specs/menu/spec.md', ESC_SPEC('Escape'));
+  w(d, 'tests/menu.test.mjs', "// it('escape closes the menu', () => {});\n/* test('escape again') */\ntest('opens on click: see https://x.test/a', () => {});\n");
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.equal(s.scenarioCheck[0].status, 'maybe');
+  assert.deepEqual(testTitles("test('opens on click: see https://x.test/a', () => {});"), ['opens on click: see https://x.test/a'], 'a // inside a string is not a comment');
 });
 
 test('quality-gates: Touched file preferred', () => {

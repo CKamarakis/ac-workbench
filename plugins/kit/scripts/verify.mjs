@@ -287,17 +287,34 @@ export function deltaScenarios(dir, change) {
   return out;
 }
 
-/** Each scenario with how it's checked: a test that names it, a recorded test or hand check, or missing. */
+/** Test titles in a (lowercased) test file: the first string given to test/it/describe, with .only/.skip/.each etc. */
+export function testTitles(text) {
+  const re = /(?<![\w.$])(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
+  return [...text.matchAll(re)].map(m => m[2]);
+}
+
+/** A scenario name as whole words in lowercased text: "cancel" isn't named by "cancellation" (github-issue-fixes D3). */
+const wholeWords = (text, name) => new RegExp(`(?<![a-z0-9])${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`).test(text);
+
+/**
+ * Each scenario with how it's checked (spec: quality-gates "Scenario-to-test check"): `named` when a test title has its
+ * name as whole words (a file the change touched first), `maybe` when the name is only elsewhere in a test file,
+ * a recorded test or hand check, or missing.
+ */
 export function scenarioCheck(dir, change, recorded = {}) {
   const tracked = [...(git(dir, ['ls-files']) ?? '').split('\n'), ...(git(dir, ['ls-files', '--others', '--exclude-standard']) ?? '').split('\n')].filter(Boolean);
   // Only real test files count (*.test.*, *.spec.*), not fixtures or data under tests/.
+  const touched = new Set(changedFiles(dir, change));
   const tests = [...new Set(tracked)].filter(f => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f)).filter(f => !f.startsWith('openspec/'))
-    .map(f => { try { return [f, fs.readFileSync(path.join(dir, f), 'utf8').toLowerCase()]; } catch { return [f, '']; } });
+    .map(f => { let text = ''; try { text = fs.readFileSync(path.join(dir, f), 'utf8').toLowerCase(); } catch { /* unreadable: no match */ } return { f, text, titles: testTitles(text) }; })
+    .sort((a, b) => touched.has(b.f) - touched.has(a.f));
   return deltaScenarios(dir, change).map(sc => {
     const rec = recorded[sc.name];
     if (rec) return { ...sc, status: rec.byHand ? 'by-hand' : 'recorded', test: rec.test ?? null, note: rec.note ?? '' };
-    const hit = tests.find(([, text]) => text.includes(sc.scenario.toLowerCase()));
-    return { ...sc, status: hit ? 'named' : 'missing', test: hit ? hit[0] : null };
+    const hit = tests.find(t => t.titles.some(title => wholeWords(title, sc.scenario)));
+    if (hit) return { ...sc, status: 'named', test: hit.f };
+    const maybe = tests.find(t => wholeWords(t.text, sc.scenario));
+    return { ...sc, status: maybe ? 'maybe' : 'missing', test: maybe ? maybe.f : null };
   });
 }
 
@@ -343,8 +360,11 @@ function safeguardsSection(state) {
 function scenariosSection(list) {
   if (!list) return [];
   const n = k => list.filter(x => x.status === k).length;
-  return ['## Scenarios', '', `${list.length} scenario(s): ${n('named') + n('recorded')} with a test, ${n('by-hand')} checked by hand, ${n('missing')} without a test`, '',
-    ...(list.length ? ['| Scenario | Checked by |', '|---|---|', ...list.map(x => `| ${esc(x.name)} | ${x.status === 'missing' ? 'no test' : x.status === 'by-hand' ? `by hand: ${esc(x.note)}` : x.test} |`), ''] : [])];
+  // `maybe` counts with the tested ones, and the line says how many (user's choice, github-issue-fixes D2).
+  const maybe = n('maybe') ? ` (${n('maybe')} maybe)` : '';
+  const by = x => x.status === 'missing' ? 'no test' : x.status === 'by-hand' ? `by hand: ${esc(x.note)}` : x.status === 'maybe' ? `maybe: ${x.test} (name not in a test title)` : x.test;
+  return ['## Scenarios', '', `${list.length} scenario(s): ${n('named') + n('recorded') + n('maybe')} with a test${maybe}, ${n('by-hand')} checked by hand, ${n('missing')} without a test`, '',
+    ...(list.length ? ['| Scenario | Checked by |', '|---|---|', ...list.map(x => `| ${esc(x.name)} | ${by(x)} |`), ''] : [])];
 }
 
 function docsSection(d) {
@@ -436,6 +456,7 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const scenarios = prev?.scenarios ?? {};
   const check = scenarioCheck(dir, change, scenarios);
   for (const x of check.filter(c => c.status === 'missing')) items.push({ id: `N:${x.name}`, level: 'ADVISORY', what: 'scenario without a test', detail: x.name, source: 'scenarios' });
+  for (const x of check.filter(c => c.status === 'maybe')) items.push({ id: `N:${x.name}`, level: 'ADVISORY', what: 'scenario test unclear (name only outside test titles)', detail: `${x.name} (${x.test})`, source: 'scenarios' });
   // The UI review judges against the project's design context: name what's missing and the command that writes it.
   if (chose(safeguards, 'ui-review')) {
     for (const [file, cmd] of [['PRODUCT.md', '/impeccable init'], ['DESIGN.md', '/impeccable document']]) {
@@ -610,7 +631,7 @@ function summary(s) {
   for (const i of hard) L.push(`  HARD     ${i.id}: ${i.what}${s.overrides.some(o => o.item === i.id) ? ' (overridden)' : ''}`);
   for (const i of [...reviewItems(s), ...s.items.filter(x => x.level === 'ADVISORY')]) L.push(`  advisory ${i.id}: ${i.what}${i.detail && i.source !== 'tests' ? ` - ${i.detail}` : ''}`);
   for (const r of s.resolved ?? []) L.push(`  resolved ${r.item}: ${r.note}`);
-  if (s.scenarioCheck) L.push(`  scenarios ${s.scenarioCheck.length}: ${s.scenarioCheck.filter(x => x.status === 'missing').length} without a test`);
+  if (s.scenarioCheck) { const m = s.scenarioCheck.filter(x => x.status === 'maybe').length; L.push(`  scenarios ${s.scenarioCheck.length}: ${s.scenarioCheck.filter(x => x.status === 'missing').length} without a test${m ? `, ${m} maybe` : ''}`); }
   for (const src of REVIEW_SOURCES) if (s.reviews?.[src]) L.push(`  review   ${src}: ${s.reviews[src].how}${s.reviews[src].note ? ` (${s.reviews[src].note})` : ''}`);
   return L.join('\n');
 }

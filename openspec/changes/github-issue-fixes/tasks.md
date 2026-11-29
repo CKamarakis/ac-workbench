@@ -12,9 +12,9 @@
 
 ## 3. Scenario-to-test check uses test titles (issue #2)
 
-- [ ] 3.1 In `plugins/kit/scripts/verify.mjs`, extract test titles, match the scenario name as whole words, add the `maybe` status, and prefer a changed file (design D3). Verify with `tests/kit/verify.test.mjs` cases for "Name only in a comment", "Part of a longer word" and "Touched file preferred", plus the existing scenario tests.
-- [ ] 3.2 Show `maybe` in the verify report's Scenarios table, the `scenarios` CLI output and the advisory item. Verify with a report snapshot assertion.
-- [ ] 3.3 Update `plugins/kit/skills/verify/SKILL.md` step 5 so the agent also checks each `maybe` scenario and records the real test or a hand check. Verify with `npm run evals` for the verify skill.
+- [x] 3.1 In `plugins/kit/scripts/verify.mjs`, extract test titles, match the scenario name as whole words, add the `maybe` status, and prefer a changed file (design D3). Verify with `tests/kit/verify.test.mjs` cases for "Name only in a comment", "Part of a longer word" and "Touched file preferred", plus the existing scenario tests.
+- [x] 3.2 Show `maybe` in the verify report's Scenarios table, the `scenarios` CLI output and the advisory item. Verify with a report snapshot assertion.
+- [x] 3.3 Update `plugins/kit/skills/verify/SKILL.md` step 5 so the agent also checks each `maybe` scenario and records the real test or a hand check. Verify with `npm run evals` for the verify skill.
 
 ## 4. Worktree command shapes (issue #3)
 

@@ -41,12 +41,12 @@ The archive gate SHALL treat `openspec archive <name>` and `openspec instruction
 - **THEN** it is gated like any other archive of `add-x`
 
 ### Requirement: Scenario name outside test titles
-When a scenario's name appears in a test file only outside test titles (the text given to a `test`, `it` or `describe` call), verify SHALL show the scenario as `maybe`, with that file, keep it ADVISORY and SHALL NOT count it as tested.
+When a scenario's name appears in a test file only outside test titles (the text given to a `test`, `it` or `describe` call), verify SHALL show the scenario as `maybe`, with that file, and keep it listed under ADVISORY. The summary line SHALL count it with the scenarios that have a test and say how many of those are `maybe`.
 
 #### Scenario: Name only in a comment
 - **GIVEN** a scenario "Escape", and a test file whose only mention of "escape" is the comment "escape hatch for old browsers"
 - **WHEN** verify runs
-- **THEN** the scenario is shown as `maybe` with that file, under advisory, not as tested
+- **THEN** the scenario is shown as `maybe` with that file, under advisory, and the summary line reads "1 scenario(s): 1 with a test (1 maybe), 0 checked by hand, 0 without a test"
 
 ### Requirement: Test in a touched file preferred
 When several test files have a title that names a scenario, verify SHALL show one that the change touched.

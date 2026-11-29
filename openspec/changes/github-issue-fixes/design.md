@@ -38,11 +38,26 @@ See proposal.md (Why). Current code:
   - Extract the first string argument of `test(`, `it(`, `describe(`, and their `.only`/`.skip`/`.each` forms, in `'`, `"` or `` ` `` quotes.
   - Match the scenario name as whole words, ignoring case, with the `namedIn`-style boundaries already used for package names.
   - Status `maybe` when the name appears only elsewhere in the file. Among `named` hits, prefer one in `changedFiles()`.
-  - `maybe` keeps the ADVISORY item, worded "scenario test unclear (name only outside test titles)", so it isn't counted as tested.
+  - `maybe` keeps an ADVISORY item, worded "scenario test unclear (name only outside test titles)". The summary line counts it with the tested ones and shows how many are maybe: "N with a test (J maybe)" (user's choice, D2 in decisions.md).
 - **D4 Guidance wording.** Extend the existing worktree sentence in `lanes.mjs` and regenerate the golden fixture. Word it as observed behaviour and cite the Claude Code worktrees doc. No new skill text.
 
 ## Risks / Trade-offs
 
-- [The hook event's `cwd` may not follow `EnterWorktree`; one user bug report says the Bash pin doesn't follow] → Task 1.1 checks this in a real session first. If `cwd` stays on the main checkout, fall back to reading the worktree from `git worktree list` for the change folder, and say so in the verify report.
+- [The hook event's `cwd` might not follow `EnterWorktree`] → Checked 2026-11-28 (task 1.1) with a temporary logging hook in this repo: after `EnterWorktree`, Bash and PowerShell events both had `cwd` = the worktree, while `CLAUDE_PROJECT_DIR` stayed on the main checkout. That confirms the cause of issue #4 and that D1 works; no fallback needed.
 - [Fewer `named` scenarios after D3] → This is the point. A scenario that used to look covered now shows as `maybe` or missing, and the agent records a real test for it (verify step 5).
 - [Titles built at run time, e.g. template literals with `${}`, aren't read] → They show as `maybe` or missing, and the agent records them by hand.
+
+## Safeguards
+
+Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-11-29. Re-run the readiness check to change it.
+
+| Dimension | Rating | Why |
+|---|---|---|
+| Reach | high | changes a blocking hook's behaviour (archive gate) and the verify report's output, which other kit steps read |
+| Undo | low | reverting the commits undoes it fully; nothing written outside the repo |
+| Safety | high | touches the blocking archive gate hook |
+
+- **Recommended:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge
+- **Chosen:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge
+
+<!-- kit-safeguards-data {"date":"2026-11-29","ratings":{"reach":{"level":"high","why":"changes a blocking hook's behaviour (archive gate) and the verify report's output, which other kit steps read"},"undo":{"level":"low","why":"reverting the commits undoes it fully; nothing written outside the repo"},"safety":{"level":"high","why":"touches the blocking archive gate hook"}},"recommended":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok"],"chosen":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok"]} -->

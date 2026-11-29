@@ -3,12 +3,12 @@
 ## 1. Archive gate reads the session's project folder (issue #4, part 1)
 
 - [x] 1.1 In a throwaway kit project in `../temp`, enter a worktree with `EnterWorktree` and log one PreToolUse event's `cwd` with a temporary hook. Verify whether it is the worktree path, record the result in `design.md` Risks, and if it isn't, switch to the fallback there before 1.2.
-- [ ] 1.2 Change `projectDir()` in `plugins/kit/hooks/kit-project.mjs` to walk up from `event.cwd` to the nearest `.claude/kit.json` or `openspec/`, falling back as today, and let `isKitProject` also accept the started-in folder's stamp (design D1). Verify with new `tests/kit/hooks.test.mjs` cases for the four scenarios of "Archive gate reads the session's project folder".
-- [ ] 1.3 Check the explore reminder and the tool review reminder still pass their existing tests with the new helper (`npm test`).
+- [x] 1.2 Change `projectDir()` in `plugins/kit/hooks/kit-project.mjs` to walk up from `event.cwd` to the nearest `.claude/kit.json` or `openspec/`, falling back as today, and let `isKitProject` also accept the started-in folder's stamp (design D1). Verify with new `tests/kit/hooks.test.mjs` cases for the four scenarios of "Archive gate reads the session's project folder".
+- [x] 1.3 Check the explore reminder and the tool review reminder still pass their existing tests with the new helper (`npm test`).
 
 ## 2. Archive commands count only as the command itself (issue #4, part 2)
 
-- [ ] 2.1 Add the quote-aware segment splitter to `plugins/kit/hooks/archive-gate.mjs` and run `ARCHIVE` / `INSTRUCTIONS` per segment, on the segment's first word (design D2). Verify with hooks tests for "Words in a commit message", "Separator inside quotes" and "Real archive after another command", and confirm every existing archive-gate test still passes.
+- [x] 2.1 Add the quote-aware segment splitter to `plugins/kit/hooks/archive-gate.mjs` and run `ARCHIVE` / `INSTRUCTIONS` per segment, on the segment's first word (design D2). Verify with hooks tests for "Words in a commit message", "Separator inside quotes" and "Real archive after another command", and confirm every existing archive-gate test still passes.
 
 ## 3. Scenario-to-test check uses test titles (issue #2)
 

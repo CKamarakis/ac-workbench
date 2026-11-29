@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Archive gate reads the session's project folder
-The kit's hooks SHALL read the project the session is working in: the nearest folder at or above the session's current folder that holds `.claude/kit.json` or `openspec/`. When no such folder exists, they SHALL use the folder Claude Code was started in. A folder counts as a kit project when it, or the folder Claude Code was started in, holds `.claude/kit.json`.
+The kit's hooks SHALL read the project the session is working in: the nearest folder at or above the session's current folder that holds `.claude/kit.json` or `openspec/`. When no such folder exists, they SHALL use the folder Claude Code was started in. A folder counts as a kit project when it holds `.claude/kit.json`, or when it lies inside the folder Claude Code was started in and that folder holds one.
 
 #### Scenario: Archive from a worktree whose verify passed
 - **GIVEN** a kit project started at `app/`, a session in its worktree `app/.claude/worktrees/add-x`, and a passing `verify.md` only in the worktree's `openspec/changes/add-x/`

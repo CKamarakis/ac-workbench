@@ -11,9 +11,6 @@ import { verifyStatus } from '../scripts/verify.mjs';
 import { decisionStatus, openLine } from '../scripts/decisions.mjs';
 import { isKitProject, projectDir as hookDir } from './kit-project.mjs';
 
-const ARCHIVE = /\bopenspec(?:\.cmd)?["']?\s+archive((?:\s+-{1,2}[\w-]+)*)\s+([a-z0-9][a-z0-9-]*)/;
-// The archive skill's first step, before it syncs main specs (verify, code review): `openspec instructions archive`.
-const INSTRUCTIONS = /\bopenspec(?:\.cmd)?["']?\s+instructions\s+archive\b(?:[^;&|\n]*?--change[=\s]+["']?([a-z0-9][a-z0-9-]*)|\s+["']?([a-z0-9][a-z0-9-]*))/;
 const MOVERS = ['mv', 'move', 'move-item', 'mi'];
 const CDS = ['cd', 'set-location', 'sl', 'pushd'];
 const SHELLS = ['Bash', 'PowerShell'];
@@ -42,18 +39,60 @@ function moved(ws, base) {
   return paths.map(p => /(?:^|\/)openspec\/changes\/([^/]+)$/.exec(p)?.[1]).filter(n => n && n !== 'archive' && NAME.test(n));
 }
 
+/** Command segments, split at ; && || | and new lines outside quotes only, so text inside a quoted argument (a commit
+ *  message, an echo) never starts a command of its own (github-issue-fixes D2, issue #4). */
+export function segments(text) {
+  const out = [];
+  let cur = '', quote = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) { cur += c; if (c === quote) quote = null; else if (c === '\\' && quote === '"' && i + 1 < text.length) cur += text[++i]; continue; }
+    if (c === '"' || c === "'") { quote = c; cur += c; continue; }
+    if (c === '\\' && i + 1 < text.length && text[i + 1] !== '\n') { cur += c + text[++i]; continue; }
+    const two = text.slice(i, i + 2);
+    if (two === '&&' || two === '||') { out.push(cur); cur = ''; i++; continue; }
+    if (c === ';' || c === '|' || c === '\n') { out.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  out.push(cur);
+  return out.map(s => s.trim()).filter(Boolean);
+}
+
+/** The openspec command's own words when a segment runs openspec (after `&`, `call`, `npx` or VAR=value), else null. */
+function openspecArgs(ws) {
+  let i = 0;
+  while (i < ws.length && (/^(&|call|npx)$/i.test(ws[i]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(ws[i]))) i++;
+  const cmd = slash(ws[i] ?? '').split('/').pop().toLowerCase();
+  return /^openspec(\.cmd|\.ps1|\.exe)?$/.test(cmd) ? ws.slice(i + 1) : null;
+}
+
+/** The change an openspec command archives: `archive [flags] <name>`, or `instructions archive` with `--change <name>`
+ *  or the name right after it (the archive skill's first step, before it syncs main specs). */
+function openspecTarget(args) {
+  if (args[0] === 'archive') return args.slice(1).find(a => !a.startsWith('-') && NAME.test(a)) ?? null;
+  if (args[0] === 'instructions' && args[1] === 'archive') {
+    const i = args.indexOf('--change');
+    if (i > 0) return NAME.test(args[i + 1] ?? '') ? args[i + 1] : null;
+    const eq = args.find(a => a.startsWith('--change='));
+    if (eq) { const n = eq.slice('--change='.length); return NAME.test(n) ? n : null; }
+    return NAME.test(args[2] ?? '') ? args[2] : null;
+  }
+  return null;
+}
+
 /**
  * The changes a command may archive, in order (callers keep only ones that exist). Line continuations are joined and
- * each segment (split at ; && || | and new lines) is read on its own, so one command's paths never mix with another's.
- * A `cd` earlier in the same command is followed for relative paths.
+ * each segment (split outside quotes at ; && || | and new lines) is read on its own, so one command's paths never mix
+ * with another's and quoted text is never a command. A `cd` earlier in the same command is followed for relative paths.
  */
 export function archiveTargets(command) {
   const text = String(command ?? '').replace(/\\\r?\n|`\r?\n/g, ' ');
   const out = [];
-  for (const m of [ARCHIVE.exec(text), INSTRUCTIONS.exec(text)]) if (m) out.push(m[2] ?? m[1]);
   let base = '';
-  for (const seg of text.split(/\r?\n|;|&&|\|\||\|/)) {
-    const ws = words(seg.trim());
+  for (const seg of segments(text)) {
+    const ws = words(seg);
+    const args = openspecArgs(ws);
+    if (args) { const t = openspecTarget(args); if (t) out.push(t); continue; }
     const verb = (ws[0] ?? '').toLowerCase();
     if (CDS.includes(verb)) { const to = ws.slice(1).find(w => !w.startsWith('-')); if (to) base = slash(join(base, to)); continue; }
     if (MOVERS.includes(verb)) out.push(...moved(ws, base));

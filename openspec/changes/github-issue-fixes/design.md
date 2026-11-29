@@ -26,7 +26,7 @@ See proposal.md (Why). Current code:
 - **D1 Project folder = nearest marker above cwd.**
   - The hooks walk up from `event.cwd` to the first folder holding `.claude/kit.json` or `openspec/`.
   - None found: `CLAUDE_PROJECT_DIR || cwd`, as today.
-  - Kit project = that folder or `CLAUDE_PROJECT_DIR` has `.claude/kit.json`. This covers a worktree where the stamp isn't committed.
+  - Kit project = that folder has `.claude/kit.json`, or it lies inside `CLAUDE_PROJECT_DIR` and that folder has one. This covers a worktree under `.claude/worktrees/` where the stamp isn't committed. The "inside" condition keeps an unrelated folder from borrowing the started-in folder's stamp. A worktree made outside the project folder needs its own stamp.
   - Alternative: `git rev-parse --show-toplevel`. Rejected: a git call per hook adds time, and the walk-up needs no git.
   - Alternative: drop `CLAUDE_PROJECT_DIR`. Rejected: the session-start hook may run before any cwd is known.
 - **D2 Quote-aware segments.**

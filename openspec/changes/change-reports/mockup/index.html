@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit Reports Mock-up</title>
+<style>
+:root{
+  --bg:#f7f6f3;--panel:#fff;--ink:#1d1d1b;--muted:#6b6a66;--line:#e3e1db;
+  --accent:#2f5d8a;--accent-soft:#e6eef6;--warn:#8a5a00;--warn-soft:#fbf1dc;
+  --ok:#2f6b3a;--ok-soft:#e5f2e7;--chip:#efede8;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#161615;--panel:#1f1f1d;--ink:#ecebe7;--muted:#a3a19b;--line:#33322f;
+    --accent:#8fb6dc;--accent-soft:#22313f;--warn:#e2b45c;--warn-soft:#3a2f1a;
+    --ok:#8ccf97;--ok-soft:#1f3323;--chip:#2a2a27;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:20px 24px 0;max-width:1100px;margin:0 auto}
+header h1{font-size:20px;margin:0 0 2px}
+header p{margin:0;color:var(--muted);font-size:13px}
+.mock{display:inline-block;background:var(--warn-soft);color:var(--warn);border-radius:4px;padding:1px 7px;font-size:12px;margin-left:6px;vertical-align:2px}
+nav.tabs{display:flex;gap:4px;max-width:1100px;margin:16px auto 0;padding:0 24px;border-bottom:1px solid var(--line)}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;font:inherit;color:var(--muted);cursor:pointer}
+nav.tabs button.on{color:var(--ink);border-color:var(--accent);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:20px 24px 60px}
+.page{display:none}.page.on{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.bar input{flex:1 1 240px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--chip);font-size:12px;border:1px solid transparent;white-space:nowrap}
+.chip.auto{border-color:var(--line)}
+.chip.judged{border:1px dashed var(--muted)}
+button.chip{cursor:pointer;color:var(--ink);font:inherit;font-size:12px}
+button.chip.on{background:var(--accent);color:var(--bg)}
+.legend{font-size:12px;color:var(--muted);margin:-6px 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+.card h2{font-size:17px;margin:0}
+.meta{color:var(--muted);font-size:13px;margin:2px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;float:right;margin-left:10px}
+.mode button{background:none;border:0;padding:3px 10px;font:inherit;font-size:12px;color:var(--muted);cursor:pointer}
+.mode button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+dl{margin:0;display:grid;grid-template-columns:150px 1fr;gap:6px 14px}
+dt{color:var(--muted);font-size:13px}
+dd{margin:0}
+.know{background:var(--warn-soft);border-radius:6px;padding:8px 10px}
+.know ul{margin:0;padding-left:18px}
+.detail{display:none;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.card.detailed .detail{display:block}
+.detail h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:14px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500}
+.links a,.hist a{color:var(--accent);text-decoration:none}
+.links a:hover,.hist a:hover{text-decoration:underline}
+.side{display:grid;grid-template-columns:220px 1fr;gap:20px}
+.side ul{list-style:none;margin:0;padding:0}
+.side li button{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 8px;border-radius:6px;font:inherit;color:var(--ink);cursor:pointer}
+.side li button.on{background:var(--accent-soft);font-weight:600}
+.note{font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);font-style:italic}
+@media (max-width:700px){dl{grid-template-columns:1fr}.side{grid-template-columns:1fr}.mode{float:none;margin:6px 0 0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ac-workbench <span class="mock">mock-up, not built</span></h1>
+  <p>One page, two views: <b>Reports</b> (by time, one per change) and <b>Capabilities</b> (by feature). They link both ways.</p>
+</header>
+<nav class="tabs">
+  <button data-tab="reports" class="on">Reports</button>
+  <button data-tab="caps">Capabilities</button>
+</nav>
+<main>
+  <section class="page on" id="reports">
+    <div class="bar">
+      <input id="q" type="search" placeholder="Search reports (what, why, decisions, findings)">
+      <button class="mode-all chip" data-all="short">All short</button>
+      <button class="mode-all chip" data-all="detailed">All detailed</button>
+    </div>
+    <div class="bar" id="cats"></div>
+    <p class="legend"><span class="chip auto">solid</span> counted by the script from the delta specs &nbsp; <span class="chip judged">dashed</span> named by the AI in the draft, you confirm it</p>
+    <div id="list"></div>
+  </section>
+  <section class="page" id="caps">
+    <div class="side">
+      <ul id="capnav"></ul>
+      <div id="capbody"></div>
+    </div>
+  </section>
+</main>
+<script>
+const REPORTS = [
+{
+  id:'2026-11-28-openspec-2-migration', date:'2026-11-28', title:'OpenSpec 2 migration (kit 2.0.0)',
+  auto:['Added 6','Changed 7'], judged:['Migration','Breaking','Tool update'],
+  size:'9 capabilities, 15 commits, verify: pass with your OK',
+  caps:['skill-routing','project-starter','quality-gates','tool-setup','project-status','build-readiness','explore-record','prd-authoring','repo-privacy'],
+  what:'Moved the kit from OpenSpec 1.14.3 to 2.2.0. Every /opsx:* name became the new /openspec-* skill name, and OpenSpec skills stay in each project.',
+  why:'OpenSpec 2.0 removed the /opsx commands and 2.1 installs skills machine-wide by default, so the kit pointed at commands that no longer exist.',
+  know:['Breaking: kit 2.0.0 needs OpenSpec 2.1 or newer. Projects on 1.x should finish open changes, then re-sync with /kit:start.',
+        'Not planned at first: the archive gate now also stops the archive skill\'s folder move, and its spec sync before that move.'],
+  open:'Upstream bug #2289 (sync can overwrite an ADDED requirement) is still open; this archive used the CLI to avoid it.',
+  checked:'727 unit tests, smoke run (55 steps, OpenSpec 2.2.0), security and code review, review against the spec, edge-case probes, one headless router eval.',
+  decisions:[
+    ['Name the 2.x skills directly','A compatibility layer, or the /openspec router everywhere','Every name changed at once, so it is a breaking release (kit 2.0.0)'],
+    ['Skills stay in the project, set three ways','Trust OpenSpec\'s default','skillsScope is in OpenSpec\'s source but not its docs (unverified beyond trial)'],
+    ['Skills check through OpenSpec\'s own dry run','Compare skill files ourselves','Up to 30 s extra on a re-sync; skipped on old CLIs'],
+    ['Kit owns "what\'s next" and "where are we"','Let the OpenSpec router answer','Holds only as long as the routing line wins; one eval checks it'],
+    ['No 1.x fallback','Keep both name sets','Users must update OpenSpec before the kit'],
+  ],
+  drift:['8 loose ends found at verify were added to this change on your call (archive gate, config creation, step chaining, two installs, private words in worktrees, split requirements, router eval).',
+         'Install trial ran through npx first; the global install waited for the smoke run.'],
+  findings:[['code','Archive skill syncs specs before the move, so blocking only the move came too late','fixed in b674240'],
+            ['code','Version check ran without the kit\'s PATH, two-installs warning could stay silent','fixed in b674240'],
+            ['code','config.yml (not .yaml) projects got no config action','fixed in b674240'],
+            ['probe','Dry run that hangs: plan must still return','checked: returned in 30.2 s']],
+  loose:['Docs page note for quality-gates still describes the old archive gate.'],
+},
+{
+  id:'2026-11-17-roadmap-tracks-checkpoint', date:'2026-11-17', title:'Roadmap tracks and checkpoints',
+  auto:['Added 2','Changed 2'], judged:['Feature'],
+  size:'2 capabilities, verify: pass with your OK',
+  caps:['roadmap','project-status'],
+  what:'Two features can be in flight at once. A checkpoint marks where you choose again between them, and switching drafts a resume note for the paused one.',
+  why:'With two large features running, nothing marked when to choose again, and a milestone could not be renamed without losing its ID and history.',
+  know:['The kit asks "continue or switch?" and never switches on its own.',
+        'Ticking a task now writes its done date, so "last done" is the task actually done last.'],
+  open:'A checkpoint after an archive is only noticed when /kit:roadmap, /kit:status or check runs afterwards.',
+  checked:'Unit tests, code review, review against the spec, probes. The built-in security review could not run (no origin/HEAD); the diff was reviewed by hand.',
+  decisions:[
+    ['A checkpoint is one frontmatter field','A marker on the task line','One checkpoint per milestone'],
+    ['"Reached" is computed, never stored','A reached date written on tick','Has to be recomputed on every report'],
+    ['Rename keeps the file name','Rename the file too','The file name can show an old title'],
+  ],
+  drift:['Seven rules found at verify were written into the design (goal line, resume note only under Notes, switch guards, re-tick changes nothing).'],
+  findings:[['spec','A milestone with no goal took its first note as the goal','fixed in b39ad0a'],
+            ['code','A switch could pause a milestone that never started','fixed in b39ad0a']],
+  loose:[],
+},
+{
+  id:'2026-11-06-verify-test-timeout', date:'2026-11-06', title:'Verify test time limit',
+  auto:['Added 1'], judged:['Fix'],
+  size:'1 capability, verify: pass',
+  caps:['quality-gates'],
+  what:'Each test command in /kit:verify gets 15 minutes instead of 10. One that runs out is reported as "ran out", not as failed.',
+  why:'Acme\'s integration suite takes about 13.5 minutes, so every report showed it as failed though no test failed.',
+  know:['To raise the limit you edit one number in verify.mjs, and a kit update resets it.'],
+  open:'A per-project setting for the limit was left for later.',
+  checked:'Unit tests, code review. Security review by hand (the built-in could not run).',
+  decisions:[
+    ['One fixed constant','A per-project setting','A local edit is lost on a kit update'],
+    ['Time-out read from the process error','Any missing exit status','None noted'],
+  ],
+  drift:[],
+  findings:[],
+  loose:[],
+  thin:true,
+},
+];
+const CAPS = {
+  'skill-routing':{reqs:36, name:'Next step and who does it', cmds:['/kit:next'],
+    what:'The kit uses several tools (OpenSpec, Superpowers, Impeccable and its own skills), and many of them could answer the same request. This capability gives each phase of work exactly one owner, so tools don\'t compete, and tells you what to do next without you remembering hundreds of skills.',
+    when:'You ask "what\'s next?", "which skill do I use?", or name several steps at once ("verify then archive").',
+    how:'A lane map, worked out from the tool registry, names one owner per phase (capture, PRD, explore, plan, ready, build, verify, archive, docs). /kit:next reads the project\'s PRDs and OpenSpec state and names the next step with its owner. Projects get the same rules as a routing block in their CLAUDE.md.',
+    points:['One owner per phase: no two tools answer the same request.','Suggests, never forces: every step is an entry point, not a pipeline.','Runs several named steps in order, stopping where a step asks you something.','Points at the docs page when it is older than the newest archive.']},
+  'project-starter':{reqs:24, name:'Set up a project', cmds:['/kit:start'],
+    what:'Sets up a new or empty project with the kit\'s basics in minutes instead of half a day: git, .gitignore, OpenSpec, the CLAUDE.md routing rules, a project context doc and the project\'s tools. Safe to run again on a project that already has them.',
+    when:'You start a project, bring an existing one into the kit, or re-sync after a kit or tool update.',
+    how:'Plan first, then apply: it works out the files, tools and diffs, asks one question (the project type) and one yes, then writes. In CLAUDE.md and .gitignore the kit owns only the text between its own markers, so your own text stays untouched.',
+    points:['Never overwrites your files; only its own marked blocks change.','Tools are installed per project, never for the whole machine.','Missing prerequisites are reported, not guessed.','Ends with a three-part summary: done, skipped, what to do next.']},
+  'quality-gates':{reqs:16, name:'Checks before closing a change', cmds:['/kit:verify','archive gate (hook)'],
+    what:'Checks a change before it is closed, sized to the project. Hard failures (failing tests, secrets, high-severity security findings) block the archive; everything else is reported as advice for you to decide on.',
+    when:'All tasks of a change are done and you want to close it, or an archive was blocked.',
+    how:'/kit:verify runs the project\'s tests by its type\'s policy, /security-review, /code-review, a changed-files-without-tests check and the docs sync, and writes verify.md. A kit hook blocks the archive until that report passes or you override an item with a reason.',
+    points:['HARD items block; ADVISORY items are your call.','Overrides need your reason and are kept in the report.','Each test command gets up to 15 minutes; a time-out is "ran out", not failed.','Optional browser check, only when you ask.']},
+  'roadmap':{reqs:17, name:'Goals and order of work', cmds:['/kit:roadmap'],
+    what:'An optional roadmap per project: the north star, milestones in order (one file each), what\'s being worked on now, the decisions waiting on you, and a drift log of every change of direction. You alone decide order and scope; the kit proposes and writes only on a yes.',
+    when:'You want to see what\'s left, add or reorder a goal, tick a task, or choose between two features in flight.',
+    how:'Every write goes through one script that keeps a fixed layout. A check warns (never blocks) when Now is stale, work isn\'t on the plan, or a file is broken. Checkpoints mark where you choose again between two tracks.',
+    points:['Optional: projects work without one.','Writes only on your yes; never loses your text.','Drift log is only ever added to.','Checkpoints ask "continue or switch?", never switch on their own.']},
+  'project-status':{reqs:12, name:'Where the project stands', cmds:['/kit:status'],
+    what:'Tells you in plain words what the project is, what\'s built, what\'s under way and what to pick up next, so you can get back into a project after time away.',
+    when:'You come back to a project, or ask "where are we?".',
+    how:'Each fact is read fresh from the source that owns it (roadmap, PRDs, OpenSpec, git), never from a stored summary. Where two sources disagree, it shows the mismatch and leaves the fix to you. Then it hands off to /kit:next.',
+    points:['Read-only: it changes nothing.','Works with or without a roadmap.','Shows each track in flight with its last and next task.','Mismatches are shown, never resolved on their own.']},
+  'tool-setup':{reqs:8, name:'Machine tools', cmds:['/kit:setup'],
+    what:'One command brings a machine up to the kit\'s toolset (git, gh, gitleaks, OpenSpec, the plugin marketplaces), so starting or resuming a project never begins with manual installs.',
+    when:'A new machine, or /kit:start reports missing tools.',
+    how:'Reads the tool registry and uses the right install command for the platform (winget on Windows, Homebrew on macOS). Each install is confirmed, and one failure doesn\'t stop the rest.',
+    points:['Safe to re-run.','Only CLIs and marketplaces are machine-wide; workflow plugins never are.','Finds tools that are installed but not on PATH.','Names two OpenSpec installs with different versions.']},
+  'build-readiness':{reqs:12, name:'Ready to build?', cmds:['/kit:ready'],
+    what:'Before a build starts, finds the decisions the build would otherwise make alone (missing error or empty cases, vague wording, PRD and spec disagreeing, new tools) and asks you in one batch. Then picks the safeguards for this change.',
+    when:'Planning of a change is complete and you are about to build.',
+    how:'Reads the change the way the builder will and lists gaps, differences, points to confirm and new tools. Answers, and items put off as "Later", go into the change\'s decisions.md. It rates reach, undo and safety, and recommends safeguards such as a worktree or a review against the spec.',
+    points:['Warns, never blocks the build.','"Later" items come back at next, verify and archive.','Safeguards grow with risk.','UI states and copy are checked in web projects.']},
+  'explore-record':{reqs:7, name:'What an explore decided', cmds:['/kit:explore-record'],
+    what:'Keeps a record of each explore: the notes read, the decisions made and the questions still open, so a PRD is drafted from what was decided rather than from a long chat.',
+    when:'An explore decided something or raised a question.',
+    how:'Saved automatically at the end of an explore as knowledge/explore/<slug>.md, updated (never rewritten) on later explores, and linked to its PRD. A reminder appears if the next stage starts without one.',
+    points:['Saved automatically; you can drop the last save.','Nothing saved when nothing was decided.','Linked to the PRD it feeds.']},
+  'prd-authoring':{reqs:14, name:'Product requirements', cmds:['/kit:prd'],
+    what:'Turns your notes into a PRD (what to build and for whom) that you own and edit freely, moves it through Draft, Review and Ready, and hands a Ready PRD to OpenSpec planning.',
+    when:'An idea is clear enough to describe as a product, or a PRD needs an update.',
+    how:'Drafted from the notes you pick, updated one section at a time. A big PRD can be split into parts, each planned on its own and checked against its parent. The planning records which PRD version it came from.',
+    points:['Status changes need your yes.','Ready PRDs are picked newest first.','Screens get a shape offered (layout sketch).']},
+  'repo-privacy':{reqs:4, name:'Keep real projects private', cmds:['pre-commit and commit-msg hooks'],
+    what:'This repo is public. This capability keeps real project names, features and paths out of it: test projects are called "Acme", and commits that contain a listed private word are blocked.',
+    when:'Every commit, automatically.',
+    how:'Git hooks read a gitignored word list and block any commit (or commit message) containing one of the words. Images are checked for metadata. Worktree commits read the main checkout\'s list.',
+    points:['Whole-word match, one word per line.','Works in worktrees too.','Detailed trial notes go in the gitignored private/ folder.']},
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let cat = null;
+const allCats = [...new Set(REPORTS.flatMap(r => [...r.judged, ...r.auto.map(a => a.split(' ')[0])]))];
+function renderCats(){
+  document.getElementById('cats').innerHTML =
+    `<button class="chip ${cat===null?'on':''}" data-cat="">All</button>` +
+    allCats.map(c => `<button class="chip ${cat===c?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+}
+function card(r){
+  const capLinks = r.caps.map(c => `<a href="#cap:${c}" data-cap="${c}">${c}</a>`).join(', ');
+  const tbl = (head, rows) => rows.length ? `<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(x=>`<tr>${x.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="empty">None recorded.</p>';
+  const ul = xs => xs.length ? `<ul>${xs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="empty">None.</p>';
+  return `<article class="card" id="${r.id}" data-text="${esc([r.title,r.what,r.why,...r.know,r.open,...r.decisions.flat(),...r.drift,...r.findings.flat(),...r.loose].join(' ').toLowerCase())}" data-cats="${esc([...r.judged,...r.auto.map(a=>a.split(' ')[0])].join('|'))}">
+    <div class="mode"><button data-m="short" class="on">Short</button><button data-m="detailed">Detailed</button></div>
+    <h2>${esc(r.title)}</h2>
+    <div class="meta">${r.date} &middot; ${esc(r.size)}</div>
+    <div class="chips">${r.auto.map(a=>`<span class="chip auto">${esc(a)}</span>`).join('')}${r.judged.map(a=>`<span class="chip judged">${esc(a)}</span>`).join('')}</div>
+    <dl>
+      <dt>What</dt><dd>${esc(r.what)}</dd>
+      <dt>Why</dt><dd>${esc(r.why)}</dd>
+      <dt>You should know</dt><dd class="know">${ul(r.know)}</dd>
+      <dt>Still open</dt><dd>${esc(r.open)}</dd>
+      <dt>How it was checked</dt><dd>${esc(r.checked)}</dd>
+      <dt>Capabilities</dt><dd class="links">${capLinks}</dd>
+    </dl>
+    <div class="detail">
+      ${r.thin?'<p class="note">Older change: no decisions record from /kit:ready, so this report is thinner.</p>':''}
+      <h3>Decisions</h3>${tbl(['Picked','Instead of','Downside'], r.decisions)}
+      <h3>Different from the plan</h3>${ul(r.drift)}
+      <h3>Review findings</h3>${tbl(['From','Finding','Outcome'], r.findings)}
+      <h3>Loose ends</h3>${ul(r.loose)}
+      <p class="note">Sources: proposal.md, design.md, decisions.md, verify.md, delta specs, git log of the change.</p>
+    </div>
+  </article>`;
+}
+function renderList(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  document.getElementById('list').innerHTML = REPORTS.map(card).join('');
+  document.querySelectorAll('#list .card').forEach(el => {
+    const hit = (!q || el.dataset.text.includes(q)) && (!cat || el.dataset.cats.split('|').includes(cat));
+    el.style.display = hit ? '' : 'none';
+  });
+}
+function renderCap(name){
+  const c = CAPS[name]; if(!c) return;
+  document.querySelectorAll('#capnav button').forEach(b => b.classList.toggle('on', b.dataset.c===name));
+  const hist = REPORTS.filter(r => r.caps.includes(name));
+  const H = t => `<h3 style="font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 6px">${t}</h3>`;
+  document.getElementById('capbody').innerHTML = `<div class="card">
+    <h2>${esc(c.name)}</h2><div class="meta">${name} &middot; ${c.reqs} requirements &middot; ${c.cmds.map(esc).join(', ')}</div>
+    <p>${esc(c.what)}</p>
+    <dl>
+      <dt>You use it when</dt><dd>${esc(c.when)}</dd>
+      <dt>How it works</dt><dd>${esc(c.how)}</dd>
+    </dl>
+    ${H('Key points')}<ul>${c.points.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>
+    <p class="note">(The full page would add the "why" notes and every behavior as Given/When/Then, as the docs page has today.)</p>
+    ${H('History')}
+    <ul class="hist">${hist.map(r=>`<li>${r.date} <a href="#${r.id}" data-rep="${r.id}">${esc(r.title)}</a> <span class="note">&middot; report</span></li>`).join('') || '<li class="empty">No reports yet.</li>'}</ul>
+  </div>`;
+}
+function tab(t){
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id===t));
+}
+document.getElementById('capnav').innerHTML = Object.keys(CAPS).map(k=>`<li><button data-c="${k}">${esc(CAPS[k].name)}<br><span class="note">${k}</span></button></li>`).join('');
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,a'); if(!t) return;
+  if(t.dataset.tab){ tab(t.dataset.tab); if(t.dataset.tab==='caps' && !document.querySelector('#capnav .on')) renderCap('skill-routing'); }
+  else if(t.dataset.cat!==undefined && t.closest('#cats')){ cat = t.dataset.cat || null; renderCats(); renderList(); }
+  else if(t.dataset.m){ const c=t.closest('.card'); c.classList.toggle('detailed', t.dataset.m==='detailed'); c.querySelectorAll('.mode button').forEach(b=>b.classList.toggle('on', b===t)); }
+  else if(t.dataset.all){ document.querySelectorAll('#list .card').forEach(c=>{ c.classList.toggle('detailed', t.dataset.all==='detailed'); c.querySelectorAll('.mode button').forEach(b=>b.classList.toggle('on', b.dataset.m===t.dataset.all)); }); }
+  else if(t.dataset.c){ renderCap(t.dataset.c); }
+  else if(t.dataset.cap){ e.preventDefault(); tab('caps'); renderCap(t.dataset.cap); }
+  else if(t.dataset.rep){ e.preventDefault(); tab('reports'); document.getElementById(t.dataset.rep)?.scrollIntoView({behavior:'smooth'}); }
+});
+document.getElementById('q').addEventListener('input', renderList);
+renderCats(); renderList();
+</script>
+</body>
+</html>

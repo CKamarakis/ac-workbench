@@ -79,6 +79,77 @@ test('separate commands never combine into an archive', () => {
   assert.equal(gate(bash('mv a.txt b.txt; echo openspec/changes/add-x openspec/changes/archive/x'), d), null);
 });
 
+// github-issue-fixes 2.1 (spec: quality-gates "Archive commands count only as the command itself"; issue #4)
+test('quality-gates: Words in a commit message', () => {
+  const d = kitProject();
+  for (const c of [
+    'git commit -m "notes: run openspec archive add-x later"',
+    "git commit -m 'openspec instructions archive --change add-x'",
+    'echo openspec archive add-x',
+    'git commit -m "x" -m "then mv openspec/changes/add-x openspec/changes/archive/y"',
+  ]) assert.equal(gate(bash(c), d), null, c);
+});
+
+test('quality-gates: Separator inside quotes', () => {
+  const d = kitProject();
+  assert.equal(gate(bash('echo "done; openspec archive add-x"'), d), null);
+  assert.equal(gate(bash('echo "a && openspec archive add-x | tee"'), d), null);
+  assert.equal(gate(bash('echo "say \\"hi\\"; openspec archive add-x"'), d), null, 'escaped quote inside double quotes');
+});
+
+test('quality-gates: Real archive after another command', () => {
+  const d = kitProject();
+  for (const c of [
+    'git status && openspec archive add-x --yes',
+    'git commit -m "plan; archive" && openspec archive add-x',
+    '"$(npm prefix -g)/openspec" archive --yes add-x',
+    '& "C:\\Users\\me\\AppData\\Roaming\\npm\\openspec.cmd" archive add-x',
+    'npx openspec archive add-x',
+    'FORCE_COLOR=0 openspec instructions archive --change=add-x --json',
+  ]) assert.match(gate(bash(c), d) ?? '', /has no verify report/, c);
+});
+
+// github-issue-fixes verify S1: an openspec run counts wherever it is, except in a printing command's text
+test('quality-gates: Archive through a wrapper', () => {
+  const d = kitProject();
+  for (const c of [
+    'npx -y openspec archive add-x',
+    'npx --yes @fission-ai/openspec archive add-x',
+    'bash -c "openspec archive add-x"',
+    "sh -c 'cd . && openspec archive add-x'",
+    'pwsh -Command "openspec archive add-x"',
+    'cmd /c openspec archive add-x',
+    'env FORCE_COLOR=0 openspec archive add-x',
+    'time openspec archive add-x',
+    'pnpm exec openspec archive add-x',
+    '(openspec archive add-x)',
+    'echo $(openspec archive add-x)',
+    'echo "result: $(openspec archive add-x)"',
+    'echo `openspec archive add-x`',
+    'if true; then openspec archive add-x; fi',
+    'true & openspec archive add-x',
+    'openspec --no-color archive add-x',
+    'openspec archive --store s add-x',
+    'bash -c "openspec instructions archive --change add-x"',
+    'git commit -m "C:\\temp\\"; openspec archive add-x',
+  ]) assert.match(gate(bash(c), d) ?? '', /has no verify report/, c);
+  for (const c of ["echo '$(openspec archive add-x)'", 'npm test 2>&1 | tee out.txt', 'gh issue comment 4 --body "fixed: openspec archive add-x is gated"'])
+    assert.equal(gate(bash(c), d), null, c);
+});
+
+test('quality-gates: Backslash before a quote in PowerShell', () => {
+  const d = kitProject();
+  const ps = command => ({ tool_name: 'PowerShell', tool_input: { command } });
+  for (const c of [
+    'Get-ChildItem "openspec\\changes\\"; openspec archive add-x',
+    'Write-Output "C:\\x\\"; openspec archive add-x',
+    '& "C:\\Users\\me\\AppData\\Roaming\\npm\\openspec.cmd" archive add-x',
+    'Write-Output "$(openspec archive add-x)"',
+  ]) assert.match(gate(ps(c), d) ?? '', /has no verify report/, c);
+  for (const c of ['git commit -m "say `"hi`"; openspec archive add-x"', "Write-Output 'openspec archive add-x'"])
+    assert.equal(gate(ps(c), d), null, c);
+});
+
 test('a move of something else is not an archive', () => {
   const d = kitProject();
   assert.equal(gate(bash('mv openspec/changes/add-x/notes.md /tmp/notes.md'), d), null);
@@ -175,6 +246,64 @@ test('L17: one shared "kit project" check and project-dir lookup for the hooks',
     assert.doesNotMatch(src, /CLAUDE_PROJECT_DIR \|\|/, `${f} uses projectDir()`);
     assert.doesNotMatch(src, /'kit\.json'/, `${f} uses isKitProject()`);
   }
+});
+
+// github-issue-fixes 1.2 (spec: quality-gates "Archive gate reads the session's project folder"; issue #4)
+function withWorktree({ wtStamp = true } = {}) {
+  const main = kitProject();
+  const wt = path.join(main, '.claude', 'worktrees', 'add-x');
+  if (wtStamp) w(wt, '.claude/kit.json', '{"project_type":"none"}');
+  w(wt, 'openspec/changes/add-x/proposal.md', '# P\n');
+  w(wt, 'package.json', '{"scripts":{}}');
+  return { main, wt };
+}
+const gateRun = (ev, env) => {
+  const r = spawnSync(process.execPath, [path.join(hooks, 'archive-gate.mjs')], { input: JSON.stringify(ev), env: { ...process.env, ...env }, encoding: 'utf8' });
+  return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput?.permissionDecision ?? 'allow' : 'allow';
+};
+
+test('quality-gates: Archive from a worktree whose verify passed', () => {
+  const { main, wt } = withWorktree();
+  runVerify({ dir: wt, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  assert.equal(projectDir({ cwd: wt }, { CLAUDE_PROJECT_DIR: main }), wt);
+  assert.equal(projectDir({ cwd: path.join(wt, 'openspec', 'changes') }, { CLAUDE_PROJECT_DIR: main }), wt, 'a folder inside the worktree');
+  assert.equal(gateRun({ ...bash('openspec archive add-x'), cwd: wt }, { CLAUDE_PROJECT_DIR: main }), 'allow');
+});
+
+test('quality-gates: Archive from a worktree without verify', () => {
+  const { main, wt } = withWorktree();
+  runVerify({ dir: main, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  assert.equal(gateRun({ ...bash('openspec archive add-x'), cwd: wt }, { CLAUDE_PROJECT_DIR: main }), 'deny');
+});
+
+test('quality-gates: Worktree without its own kit stamp', () => {
+  const { main, wt } = withWorktree({ wtStamp: false });
+  assert.equal(isKitProject(wt, { CLAUDE_PROJECT_DIR: main }), true);
+  assert.equal(isKitProject(wt, {}), false);
+  assert.equal(isKitProject(kitProject(false), { CLAUDE_PROJECT_DIR: main }), false, 'a folder outside the started-in one');
+  assert.equal(gateRun({ ...bash('openspec archive add-x'), cwd: wt }, { CLAUDE_PROJECT_DIR: main }), 'deny');
+});
+
+// github-issue-fixes verify S2: an archive aimed at another checkout is checked against that checkout
+test('quality-gates: Archive aimed at the main checkout', () => {
+  const { main, wt } = withWorktree();
+  w(main, 'openspec/changes/add-x/proposal.md', '# P\n');
+  runVerify({ dir: wt, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  const m = main.replace(/\\/g, '/');
+  assert.equal(gate(bash('openspec archive add-x'), wt), null, 'the worktree copy passed');
+  for (const c of [
+    `mv ${m}/openspec/changes/add-x ${m}/openspec/changes/archive/2026-11-29-add-x`,
+    `cd ${m} && openspec archive add-x`,
+    `cd "${m}/openspec/changes" && openspec archive add-x --yes`,
+  ]) assert.match(gate(bash(c), wt) ?? '', /has no verify report/, c);
+  assert.match(gate(bash('cd openspec/changes && openspec archive add-x'), main) ?? '', /has no verify report/, 'a cd inside the project still finds it');
+});
+
+test('quality-gates: Session in the main checkout', () => {
+  const { main } = withWorktree();
+  assert.equal(projectDir({ cwd: main }, { CLAUDE_PROJECT_DIR: main }), main);
+  assert.equal(projectDir({ cwd: path.join(main, 'openspec', 'changes', 'add-x') }, { CLAUDE_PROJECT_DIR: main }), main);
+  assert.equal(gateRun({ ...bash('openspec archive add-x'), cwd: main }, { CLAUDE_PROJECT_DIR: main }), 'deny');
 });
 
 test('explore reminder: next-stage prompts in a kit project get one line; others and non-kit folders get nothing', () => {

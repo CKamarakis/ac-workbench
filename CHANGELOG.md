@@ -2,6 +2,13 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.0.1 (2026-11-29)
+Fixes for issues [#2](https://github.com/CKamarakis/ac-workbench/issues/2), [#3](https://github.com/CKamarakis/ac-workbench/issues/3) and [#4](https://github.com/CKamarakis/ac-workbench/issues/4).
+- **Archive gate in a worktree (#4).** The kit's hooks now read the project the session is working in, the nearest folder above it with `.claude/kit.json` or `openspec/`. Archiving from a worktree whose verify passed is no longer refused. In a worktree, Claude Code's `CLAUDE_PROJECT_DIR` stays on the main checkout, while the hook's `cwd` is the worktree (checked 2026-11-28).
+- **Quoted text isn't an archive (#4).** `openspec archive <name>` in the text of a commit message, an `echo` or a `gh` comment no longer blocks the command. A real run still does, also behind `npx -y`, inside `bash -c "…"` or a `$(…)`. In PowerShell the gate reads quotes the PowerShell way (backtick escapes, not backslash).
+- **Scenario check (#2).** A scenario counts as tested only when a test title (`test`, `it`, `describe`, also `.each(table)('…')`) has its name as whole words; a test inside a comment doesn't count. A name found only elsewhere in a test file, a comment for example, shows as `maybe`: it counts with the tested ones, and the summary says how many. A test in a file the change touched is shown first.
+- **Worktree builds (#3).** The routing block now says up front that Claude Code's worktree isolation refuses some commands (seen: heredocs, `&&`/`;` chains, `cd`, commands built from variables). In the worktree: one simple command per call, multi-step scripts as files in the scratchpad. Re-sync projects with `/kit:start` to get the new line.
+
 ## 2.0.0 (2026-11-27)
 **Breaking: needs OpenSpec 2.1 or newer (tested 2.2.0).** OpenSpec 2.0 removed the `/opsx:*` commands; the kit now names the 2.x skills. **Finish any open OpenSpec changes before you update** OpenSpec or the kit, then re-sync each project with `/kit:start`.
 - **New names.** `/opsx:explore` -> `/openspec-explore`, `/opsx:propose` -> `/openspec-propose`, `/opsx:apply` -> `/openspec-apply-change`, `/opsx:archive` -> `/openspec-archive-change`, `/opsx:continue` -> `/openspec-continue-change`, `/opsx:new` -> `/openspec-new-change`, `/opsx:update` -> `/openspec-update-change`, `/opsx:sync` -> `/openspec-sync-specs` ([upgrade guide](https://openspec.dev/docs/upgrade-to-2)). In suggestions, routing, hooks and docs.

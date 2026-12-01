@@ -11,9 +11,6 @@ import { verifyStatus } from '../scripts/verify.mjs';
 import { decisionStatus, openLine } from '../scripts/decisions.mjs';
 import { isKitProject, projectDir as hookDir } from './kit-project.mjs';
 
-const ARCHIVE = /\bopenspec(?:\.cmd)?["']?\s+archive((?:\s+-{1,2}[\w-]+)*)\s+([a-z0-9][a-z0-9-]*)/;
-// The archive skill's first step, before it syncs main specs (verify, code review): `openspec instructions archive`.
-const INSTRUCTIONS = /\bopenspec(?:\.cmd)?["']?\s+instructions\s+archive\b(?:[^;&|\n]*?--change[=\s]+["']?([a-z0-9][a-z0-9-]*)|\s+["']?([a-z0-9][a-z0-9-]*))/;
 const MOVERS = ['mv', 'move', 'move-item', 'mi'];
 const CDS = ['cd', 'set-location', 'sl', 'pushd'];
 const SHELLS = ['Bash', 'PowerShell'];
@@ -24,7 +21,8 @@ const words = s => [...s.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(m => m[1] ?
 const slash = p => p.replace(/\\/g, '/').replace(/\/+$/, '');
 const join = (base, p) => (!base || /^([a-z]:)?\//i.test(p) ? p : `${base}/${p}`);
 
-/** Changes a move segment archives: a source openspec/changes/<name> and a destination under changes/archive/. */
+/** Changes a move segment archives: a source openspec/changes/<name> and a destination under changes/archive/, each with
+ *  the folder its path puts the project in ('' when the path starts at openspec/). */
 function moved(ws, base) {
   const paths = [];
   let dest = null;
@@ -39,43 +37,135 @@ function moved(ws, base) {
   const inArchive = p => /(^|\/)openspec\/changes\/archive(\/|$)/.test(p);
   if (!dest) { const d = paths.filter(inArchive).pop(); if (!d) return []; dest = d; paths.splice(paths.lastIndexOf(d), 1); }
   if (!inArchive(dest)) return [];
-  return paths.map(p => /(?:^|\/)openspec\/changes\/([^/]+)$/.exec(p)?.[1]).filter(n => n && n !== 'archive' && NAME.test(n));
+  return paths.map(p => /^(?:(.*)\/)?openspec\/changes\/([^/]+)$/.exec(p)).filter(m => m && m[2] !== 'archive' && NAME.test(m[2]))
+    .map(m => ({ name: m[2], root: m[1] ?? '' }));
+}
+
+/** Command segments, split at ; && || | & and new lines outside quotes only (github-issue-fixes D2, issue #4). The escape
+ *  character is the backslash in Bash and the backtick in PowerShell, where a backslash is plain text. */
+export function segments(text, ps = false) {
+  const esc = ps ? '`' : '\\';
+  const out = [];
+  let cur = '', quote = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) { cur += c; if (c === quote) quote = null; else if (c === esc && quote === '"' && i + 1 < text.length) cur += text[++i]; continue; }
+    if (c === '"' || c === "'") { quote = c; cur += c; continue; }
+    if (c === esc && i + 1 < text.length && text[i + 1] !== '\n') { cur += c + text[++i]; continue; }
+    const two = text.slice(i, i + 2);
+    if (two === '&&' || two === '||') { out.push(cur); cur = ''; i++; continue; }
+    if (c === '&' && (text[i - 1] === '>' || text[i + 1] === '>')) { cur += c; continue; } // 2>&1, &> are redirects
+    if (c === ';' || c === '|' || c === '\n' || c === '&') { out.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  out.push(cur);
+  return out.map(s => s.trim()).filter(Boolean);
+}
+
+/** Commands that only print or store their arguments: their quoted (and plain) text is never run. */
+const PRINTERS = ['echo', 'printf', 'write-output', 'write-host', 'write-error', 'write-verbose', 'git', 'gh'];
+
+/** What still runs inside a printing command: its subshells ($(...), and `...` in Bash) outside single quotes. An unclosed
+ *  quote's text is kept whole, so a quote the parser misread never hides a command. */
+function printerRuns(seg, ps) {
+  const esc = ps ? '`' : '\\';
+  let kept = '', quote = null, from = 0;
+  for (let i = 0; i < seg.length; i++) {
+    const c = seg[i];
+    if (quote) { if (c === quote) quote = null; else if (quote === '"') { if (c === esc) i++; kept += c; } continue; }
+    if (c === '"' || c === "'") { quote = c; from = i; continue; }
+    kept += c;
+  }
+  const subs = [...kept.matchAll(ps ? /\$\(([^)]*)\)/g : /\$\(([^)]*)\)|`([^`]*)`/g)].map(m => m[1] ?? m[2]);
+  return [...subs, quote ? seg.slice(from) : ''].join(' ; ');
+}
+
+/** `openspec` as a command word anywhere in the text: after a prefix (npx -y, env), in a wrapper shell's string, in a subshell. */
+const OPENSPEC = /(?<![\w.-])openspec(?:\.cmd|\.ps1|\.exe)?["']?(?=\s)/gi;
+
+/** The changes the openspec runs in a piece of text may archive. */
+function openspecRuns(text) {
+  const out = [];
+  for (const m of text.matchAll(OPENSPEC)) {
+    const rest = text.slice(m.index + m[0].length).split(/[;&|\n]/)[0];
+    out.push(...openspecTarget(words(rest).map(w => w.replace(/^[("'`]+|[)"'`]+$/g, ''))));
+  }
+  return out;
+}
+
+/** The changes an openspec command may archive: `archive [flags] <name>` (every plain word, so a flag's value before the
+ *  name never hides it), or `instructions archive` with `--change <name>` or the name right after it (the archive
+ *  skill's first step, before it syncs main specs). */
+function openspecTarget(args) {
+  let i = 0;
+  while ((args[i] ?? '').startsWith('-')) i++;
+  args = args.slice(i);
+  if (args[0] === 'archive') return args.slice(1).filter(a => !a.startsWith('-') && NAME.test(a));
+  if (args[0] === 'instructions' && args[1] === 'archive') {
+    const c = args.indexOf('--change');
+    if (c > 0) return NAME.test(args[c + 1] ?? '') ? [args[c + 1]] : [];
+    const eq = args.find(a => a.startsWith('--change='));
+    if (eq) { const n = eq.slice('--change='.length); return NAME.test(n) ? [n] : []; }
+    return NAME.test(args[2] ?? '') ? [args[2]] : [];
+  }
+  return [];
 }
 
 /**
  * The changes a command may archive, in order (callers keep only ones that exist). Line continuations are joined and
- * each segment (split at ; && || | and new lines) is read on its own, so one command's paths never mix with another's.
- * A `cd` earlier in the same command is followed for relative paths.
+ * each segment (split outside quotes at ; && || | & and new lines) is read on its own, so one command's paths never mix
+ * with another's. An openspec run counts wherever it is, except in the text of a printing command (a commit message, an
+ * echo). A `cd` earlier in the same command is followed for relative paths. `shell` is the tool: Bash or PowerShell.
+ * Each ref names the folder the command points the project at: a move's path before openspec/, or the last `cd`
+ * ('' = the session's project folder), so an archive aimed at another checkout is checked there (verify S2).
  */
-export function archiveTargets(command) {
+export function archiveRefs(command, shell = 'Bash') {
+  const ps = /powershell/i.test(shell ?? '');
   const text = String(command ?? '').replace(/\\\r?\n|`\r?\n/g, ' ');
   const out = [];
-  for (const m of [ARCHIVE.exec(text), INSTRUCTIONS.exec(text)]) if (m) out.push(m[2] ?? m[1]);
   let base = '';
-  for (const seg of text.split(/\r?\n|;|&&|\|\||\|/)) {
-    const ws = words(seg.trim());
+  for (const seg of segments(text, ps)) {
+    const ws = words(seg);
     const verb = (ws[0] ?? '').toLowerCase();
+    out.push(...openspecRuns(PRINTERS.includes(verb) ? printerRuns(seg, ps) : seg).map(name => ({ name, root: base })));
     if (CDS.includes(verb)) { const to = ws.slice(1).find(w => !w.startsWith('-')); if (to) base = slash(join(base, to)); continue; }
     if (MOVERS.includes(verb)) out.push(...moved(ws, base));
   }
-  return [...new Set(out.filter(Boolean))];
+  const seen = new Set();
+  return out.filter(r => r.name && !seen.has(`${r.root}\n${r.name}`) && seen.add(`${r.root}\n${r.name}`));
 }
+
+/** The changes a command may archive, in order (names only; callers keep only ones that exist). */
+export const archiveTargets = (command, shell) => [...new Set(archiveRefs(command, shell).map(r => r.name))];
 
 /** Kept for callers of the single form: the first change a command may archive, or null. */
 export const archiveTarget = command => archiveTargets(command)[0] ?? null;
 
-/** The change an archive command names in a kit project, or null. */
+/** A ref's project: the session's, or the nearest project at or above the folder the command named, as openspec finds
+ *  it (Git Bash /c/... read as C:/...). */
+function refDir(root, projectDir) {
+  if (!root) return projectDir;
+  const r = process.platform === 'win32' ? root.replace(/^\/([a-z])(\/|$)/i, '$1:/') : root;
+  return hookDir({ cwd: path.resolve(projectDir, r) }, {});
+}
+
+/** The change an archive command names in a kit project, with that project's folder, or null. */
 function archived(event, projectDir) {
-  if (!isKitProject(projectDir)) return null;
   if (event?.tool_name && !SHELLS.includes(event.tool_name)) return null;
-  return archiveTargets(event?.tool_input?.command).find(c => fs.existsSync(path.join(projectDir, 'openspec', 'changes', c))) ?? null;
+  for (const { name, root } of archiveRefs(event?.tool_input?.command, event?.tool_name)) {
+    const dir = refDir(root, projectDir);
+    if (isKitProject(dir) && fs.existsSync(path.join(dir, 'openspec', 'changes', name))) return { change: name, dir };
+  }
+  return null;
 }
 
 /** On an allowed archive: reminders about open decisions (build-readiness D6) and the docs page (kit-docs D5), or null.
  *  Never a block. */
 export function reminder(event, projectDir) {
-  const change = archived(event, projectDir);
-  if (!change || gate(event, projectDir)) return null;
+  const hit = archived(event, projectDir);
+  if (!hit || gate(event, projectDir)) return null;
+  const { change } = hit;
+  projectDir = hit.dir;
   const parts = [];
   const line = openLine(decisionStatus({ dir: projectDir, change }));
   if (line) parts.push(`Kit reminder for "${change}": ${line} (openspec/changes/${change}/decisions.md). Tell the user; the archive is not blocked.`);
@@ -90,9 +180,10 @@ export function reminder(event, projectDir) {
 
 /** Pure decision: null = allow, or a deny reason. */
 export function gate(event, projectDir) {
-  const change = archived(event, projectDir); // null when it isn't one, or the change doesn't exist (openspec reports it)
-  if (!change) return null;
-  const s = verifyStatus({ dir: projectDir, change });
+  const hit = archived(event, projectDir); // null when it isn't one, or the change doesn't exist (openspec reports it)
+  if (!hit) return null;
+  const { change, dir } = hit;
+  const s = verifyStatus({ dir, change });
   if (s.status === 'pass' || s.status === 'overridden') return null;
   if (s.status === 'missing') return `Archive blocked by the kit: change "${change}" has no verify report. Run /kit:verify first, then archive.`;
   return `Archive blocked by the kit: /kit:verify failed for "${change}" (${s.hard.join('; ')}). Fix it and re-run /kit:verify, or ask the user whether to override with a reason.`;

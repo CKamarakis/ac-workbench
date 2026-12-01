@@ -1,6 +1,8 @@
 // Docs page template (kit-docs design D4; spec: living-docs "Docs page build"). Pure: renderPage(model) -> one
 // self-contained HTML string. Look: the three-panel docs style the user chose (.impeccable/mocks/decision/canon-v2.html).
 // Every source string goes through esc(); the page script only moves and shows existing nodes. Zero dependencies.
+// Two tabs (change-reports D5-D7): Capabilities (the docs) and Reports; a reports-only page has the Reports tab alone.
+import { COUNTED, JUDGED } from './report-format.mjs';
 
 /** The meta tag that records which archive the page was built from; docs.mjs reads it back to tell a stale page. */
 export const PAGE_MARK = 'kit-docs-archive';
@@ -50,7 +52,55 @@ const CSS = `
 --aside:#1a2130;--row:#1d222b;--und-bg:#3a2e10;--und-line:#7a5d1c;--und-ink:#ffdf99;--warn:#fdba74}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font:16px/1.6 system-ui,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:290px 1fr;min-height:100vh}
+body{font:16px/1.6 system-ui,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+.view{display:none}.view.on{display:block}
+.view.caps.on{display:grid;grid-template-columns:290px 1fr;min-height:100vh}
+.top{display:flex;align-items:flex-end;gap:28px;padding:0 24px;border-bottom:1px solid var(--line);background:var(--nav)}
+.top .brand{font-weight:700;font-size:16px;color:var(--ink);text-decoration:none;padding:12px 0}
+.tabs{display:flex;gap:4px}
+.tabs a{display:block;padding:12px 14px 10px;border-bottom:2px solid transparent;color:var(--mute);text-decoration:none;font-size:15px}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--accent);font-weight:600}
+.tabs .n{font-size:12px;color:var(--mute);margin-left:6px;font-weight:400;font-variant-numeric:tabular-nums}
+.search{display:block;width:calc(100% - 10px);margin:0 0 12px 10px;font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+nav .nm{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+nav .nm small{font-size:12px;color:var(--mute);font-weight:400}
+.specname{font-size:13px;color:var(--mute);margin:-4px 0 12px;font-family:ui-monospace,Consolas,monospace}
+.lead{font-size:18px;line-height:1.5;margin:0 0 12px}
+.lead p{margin:0 0 8px}
+.ih{font-size:15px;margin:16px 0 4px}
+.reports{max-width:920px;padding:32px 48px 64px}
+.rbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 10px}
+.rbar input{flex:1 1 260px;font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.chip{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;border:1px solid var(--accent-soft);background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.chip.judged{background:transparent;border-color:var(--mute);color:var(--ink)}
+button.chip{font:inherit;font-size:13px;cursor:pointer;background:var(--bg);color:var(--ink);border-color:var(--line);padding:3px 12px}
+button.chip:hover{border-color:var(--accent)}
+button.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.legend{font-size:13px;color:var(--mute);margin:0 0 8px}
+.report{border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-top:16px;scroll-margin-top:16px}
+.rhead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.rhead h3 a{color:var(--ink);text-decoration:none}
+.rhead h3 a:hover{text-decoration:underline}
+.meta{font-size:13px;color:var(--mute);margin:0}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;flex:none}
+.mode button{font:inherit;font-size:13px;background:none;border:0;padding:3px 12px;color:var(--mute);cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.report dl{margin:0;display:grid;grid-template-columns:160px minmax(0,1fr);gap:8px 16px}
+.report dt{font-size:14px;color:var(--mute);padding-top:2px}
+.report dd{margin:0}
+.report dd p{margin:0 0 6px}
+.report dd ul{margin:0 0 6px;padding-left:18px}
+.report .know{background:var(--und-bg);color:var(--und-ink);border-radius:6px;padding:8px 12px}
+.detail{display:none;margin-top:16px;border-top:1px solid var(--line);padding-top:4px}
+.report.detailed .detail{display:block}
+.detail h4{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:16px 0 6px}
+.detail p{margin:0 0 6px}
+.report table{border-collapse:collapse;width:100%;font-size:14px}
+.report th,.report td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.report th{color:var(--mute);font-weight:500}
+.caplinks{display:flex;flex-wrap:wrap;gap:4px 14px}
 ::selection{background:var(--accent-soft)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 a{color:var(--accent);text-underline-offset:3px}
@@ -119,16 +169,39 @@ aside .for{font-size:13px;font-weight:600;margin:0}
 .tool.dev{font-size:14px;color:var(--mute)}
 .empty{color:var(--mute)}
 @media (max-width:1100px){.page.on{grid-template-columns:minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}}
-@media (max-width:760px){body{grid-template-columns:1fr}nav{position:static;height:auto}.main{padding:24px 20px 48px}}
+@media (max-width:760px){.view.caps.on{grid-template-columns:1fr}nav{position:static;height:auto}.main,.reports{padding:24px 16px 48px}
+.top{gap:12px;padding:0 16px;flex-wrap:wrap}.report dl{grid-template-columns:1fr;gap:2px}.report dd{margin-bottom:8px}.rhead{flex-direction:column}}
 `;
 
-// Page script: hash navigation and tree sorting. Moves existing nodes only; never writes markup.
+// Page script: hash navigation, tabs, tree sorting, search and filters. Moves and shows existing nodes only; never
+// writes markup. Search reads the lower-cased data-text the build wrote (change-reports D6).
 const SCRIPT = (cmp) => `
 (function(){
 var compareNodes=${cmp};
+var caps=document.querySelector('.view[data-view="caps"]'),cat='';
+function setView(v){
+  var vs=document.querySelectorAll('.view');for(var i=0;i<vs.length;i++)vs[i].classList.toggle('on',vs[i].getAttribute('data-view')===v);
+  var ts=document.querySelectorAll('.tabs a');for(var j=0;j<ts.length;j++){if(ts[j].getAttribute('data-tab')===v)ts[j].setAttribute('aria-current','page');else ts[j].removeAttribute('aria-current');}
+}
+function applyReports(){
+  var q=document.getElementById('rq'),list=document.querySelectorAll('[data-report]'),shown=0;q=q?q.value.trim().toLowerCase():'';
+  for(var i=0;i<list.length;i++){var el=list[i],hit=(!q||el.getAttribute('data-text').indexOf(q)>=0)&&(!cat||('|'+el.getAttribute('data-cats')+'|').indexOf('|'+cat+'|')>=0);el.hidden=!hit;if(hit)shown++;}
+  var none=document.getElementById('rnone');if(none)none.hidden=!list.length||shown>0;
+}
+function setCat(c){cat=c;var bs=document.querySelectorAll('[data-cat]');for(var i=0;i<bs.length;i++)bs[i].setAttribute('aria-pressed',bs[i].getAttribute('data-cat')===c?'true':'false');applyReports();}
+function setMode(card,m){if(!card)return;card.classList.toggle('detailed',m==='detailed');var bs=card.querySelectorAll('[data-m]');for(var i=0;i<bs.length;i++)bs[i].setAttribute('aria-pressed',bs[i].getAttribute('data-m')===m?'true':'false');}
 function show(){
   var raw=location.hash.slice(1),h;
   try{h=decodeURIComponent(raw)}catch(e){h=raw}
+  if(!caps||h==='reports'||h.indexOf('report/')===0){
+    setView('reports');
+    var t=h.indexOf('report/')===0?h.slice(7):null,el=null,rs=document.querySelectorAll('[data-report]');
+    for(var r=0;r<rs.length;r++)if(rs[r].getAttribute('data-report')===t)el=rs[r];
+    // A linked report is always shown, even when the search or a filter had hidden it.
+    if(el){if(el.hidden){var q=document.getElementById('rq');if(q)q.value='';setCat('');}el.scrollIntoView();}else window.scrollTo(0,0);
+    return;
+  }
+  setView('caps');
   h=h||'overview';
   // Spec pages live under spec/ so a spec named tools, foundations or overview can't collide with those views.
   var view=h.indexOf('foundations/')===0?'foundations':h.indexOf('spec/')===0?'spec:'+h.slice(5):h;
@@ -150,22 +223,44 @@ function sort(){
     data.sort(compareNodes(key,dir)).forEach(function(d){lists[i].appendChild(d.li);});
   }
 }
+// Capabilities search: a tree item stays when its own text matches or an item inside it does (children first).
+function capSearch(){
+  var q=this.value.trim().toLowerCase(),items=document.querySelectorAll('nav li[data-text]');
+  for(var i=items.length-1;i>=0;i--){var li=items[i];li.hidden=!(!q||li.getAttribute('data-text').indexOf(q)>=0||li.querySelector('li[data-text]:not([hidden])'));}
+  var none=document.getElementById('cnone');if(none)none.hidden=!q||!!document.querySelector('nav li[data-text]:not([hidden])');
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('button'):null;if(!b)return;
+  if(b.hasAttribute('data-cat'))setCat(b.getAttribute('data-cat'));
+  else if(b.hasAttribute('data-m'))setMode(b.closest('[data-report]'),b.getAttribute('data-m'));
+  else if(b.hasAttribute('data-all')){var cs=document.querySelectorAll('[data-report]');for(var i=0;i<cs.length;i++)if(cs[i].querySelector('[data-m]'))setMode(cs[i],b.getAttribute('data-all'));}
+});
+var rq=document.getElementById('rq');if(rq)rq.addEventListener('input',applyReports);
+var cq=document.getElementById('cq');if(cq)cq.addEventListener('input',capSearch);
+if(caps){
 document.getElementById('sort-by').addEventListener('change',sort);
 document.getElementById('sort-dir').addEventListener('click',function(){this.setAttribute('data-dir',this.getAttribute('data-dir')==='desc'?'asc':'desc');sort();});
+}
 window.addEventListener('hashchange',show);show();
 })();`;
 
 const dateAttr = d => esc(d ?? '');
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-function treeItems(nodes) {
+/** What the Capabilities search matches (spec: living-docs "Search on each tab"): name, title, intro, requirement names. */
+const nodeText = (n, pg) => [n.name, n.title, n.path, pg?.intro?.short, pg?.intro?.when, pg?.intro?.points, ...(pg?.requirements ?? []).map(r => r.name)]
+  .filter(Boolean).join(' ').replace(/\s+/g, ' ').toLowerCase();
+
+function treeItems(nodes, pages = {}) {
   return nodes.map(n => {
-    const kids = n.children?.length ? `<ul data-tree>${treeItems(n.children)}</ul>` : '';
-    const attrs = `data-path="${esc(n.path)}" data-name="${esc(n.name.toLowerCase())}" data-created="${dateAttr(n.created)}" data-updated="${dateAttr(n.updated)}"`;
+    const kids = n.children?.length ? `<ul data-tree>${treeItems(n.children, pages)}</ul>` : '';
+    const attrs = `data-path="${esc(n.path)}" data-name="${esc((n.title ?? n.name).toLowerCase())}" data-created="${dateAttr(n.created)}" data-updated="${dateAttr(n.updated)}" data-text="${esc(nodeText(n, pages[n.path]))}"`;
     const badge = n.undecided ? ` <span class="badge" title="${n.undecided} undecided">${n.undecided}</span>` : '';
+    // A capability with a plain title shows it, with the spec name under it (change-reports D8).
+    const label = n.title ? `<span class="nm">${esc(n.title)}<small>${esc(n.path)}</small></span>` : esc(n.name);
     // A product opens and closes; its own spec (if any) is a link inside the summary.
-    if (kids) return `<li class="prod" ${attrs}><details open><summary>${n.hasSpec ? `<a href="#spec/${esc(n.path)}">${esc(n.name)}</a>` : esc(n.name)}${badge}</summary>${kids}</details></li>`;
-    return `<li ${attrs}><a href="#spec/${esc(n.path)}">${esc(n.name)}${badge}</a></li>`;
+    if (kids) return `<li class="prod" ${attrs}><details open><summary>${n.hasSpec ? `<a href="#spec/${esc(n.path)}">${label}</a>` : label}${badge}</summary>${kids}</details></li>`;
+    return `<li ${attrs}><a href="#spec/${esc(n.path)}">${label}${badge}</a></li>`;
   }).join('');
 }
 
@@ -186,10 +281,16 @@ function subPage(p, path) {
   const why = p.requirements.filter(r => r.why?.length).map(r => `<p class="for">${esc(r.name)}</p>${r.why.map(w => `<p>${linkCards(w.text)}</p>`).join('')}`).join('');
   const orphan = p.orphanWhy?.length ? `<section><h3 class="sh">Notes without a requirement</h3>${p.orphanWhy.map(o => `<p class="for">${esc(o.requirement)}</p><p>${linkCards(o.text)}</p>`).join('')}</section>` : '';
   const last = p.history?.[0];
-  const history = p.history?.length ? `<section class="history"><h3>History</h3><ol>${p.history.map(h => `<li><b>${esc(h.change)}</b>${h.date ? ` · ${esc(h.date)}` : ''}${h.why ? ` — ${esc(h.why)}` : ''}</li>`).join('')}</ol></section>` : '';
+  // A history entry links to its change's report when one was kept (change-reports D7).
+  const histName = h => (h.report ? `<a href="#report/${esc(h.report)}">${esc(h.change)}</a>` : esc(h.change));
+  const history = p.history?.length ? `<section class="history"><h3>History</h3><ol>${p.history.map(h => `<li><b>${histName(h)}</b>${h.report ? '<span class="tag">report</span>' : ''}${h.date ? ` · ${esc(h.date)}` : ''}${h.why ? ` — ${esc(h.why)}` : ''}</li>`).join('')}</ol></section>` : '';
+  // First-time-reader intro, above How it works and the requirements (spec: living-docs "Capability intro").
+  const intro = p.intro ?? {};
   return `<section class="page" data-page="spec:${esc(path)}"><div class="main">
-<div class="crumb">${p.crumb.map(esc).join(' › ')}</div><h2>${esc(p.title)}</h2>${p.purpose ? `<p class="purpose">${esc(p.purpose)}</p>` : ''}
+<div class="crumb">${p.crumb.map(esc).join(' › ')}</div><h2>${esc(p.title)}</h2>${p.specName ? `<p class="specname">${esc(p.specName)}</p>` : ''}${p.purpose && !intro.short ? `<p class="purpose">${esc(p.purpose)}</p>` : ''}
+${intro.short ? `<div class="lead">${inlineMd(intro.short)}</div>` : ''}${intro.when ? `<h3 class="ih">You use it when</h3>${inlineMd(intro.when)}` : ''}
 ${p.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('')}${p.how ? `<div class="how"><b>How it works, roughly</b>${linkCards(p.how)}</div>` : ''}
+${intro.points ? `<h3 class="ih">Key points</h3>${inlineMd(intro.points)}` : ''}
 ${reqs || '<p class="empty">No requirements yet.</p>'}${history}</div>
 <aside>${p.undecided.length ? `<section><h3 class="sh">Undecided</h3>${p.undecided.map(undItem).join('')}</section>` : ''}
 ${why ? `<section><h3 class="sh">Why</h3>${why}</section>` : ''}${orphan}
@@ -223,22 +324,75 @@ ${m.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('')}
 ${m.noSpecChanges?.length ? `<section class="history"><h3>Other archived changes</h3><ol>${m.noSpecChanges.map(h => `<li><b>${esc(h.change)}</b>${h.date ? ` · ${esc(h.date)}` : ''} · no spec changes${h.why ? ` — ${esc(h.why)}` : ''}</li>`).join('')}</ol></section>` : ''}</div></section>`;
 }
 
+// ---------- Reports tab (spec: living-docs "Reports tab", "Search on each tab", "Reports and capabilities linked both ways") ----------
+
+const tableHtml = t => `<table><thead><tr>${t.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const sectionBody = s => (s.text || s.table ? `${s.text ? inlineMd(s.text) : ''}${s.table ? tableHtml(s.table) : ''}` : '<p class="empty">None recorded.</p>');
+
+/** One report card. Sections keep their file order; a heading the page doesn't know sits with the section before it. */
+function reportCard(r, pages) {
+  const counted = r.categories.filter(c => COUNTED.includes(c)), judged = r.categories.filter(c => !COUNTED.includes(c));
+  const chips = [...counted.map(c => `<span class="chip">${esc(c)}${r.counts?.[c] ? ` ${r.counts[c]}` : ''}</span>`), ...judged.map(c => `<span class="chip judged">${esc(c)}</span>`)].join('');
+  // A capability links to its page in the Capabilities tab; on a reports-only page (pages null) it's plain text.
+  const caps = r.capabilities.map(p => (pages?.[p] ? `<a href="#spec/${esc(p)}">${esc(p)}</a>` : `<code>${esc(p)}</code>`)).join('');
+  const short = [], detail = [];
+  let inDetail = false;
+  for (const s of r.sections) {
+    if (s.key) inDetail = s.detailed;
+    const body = s.key === 'capabilities' && r.capabilities.length ? `<div class="caplinks">${caps}</div>` : sectionBody(s);
+    if (inDetail) detail.push(`<h4>${esc(s.title)}</h4>${body}`);
+    else short.push(`<dt>${esc(s.title)}</dt><dd${s.key === 'know' ? ' class="know"' : ''}>${body}</dd>`);
+  }
+  const text = [r.title, r.change, ...r.categories, ...r.capabilities, ...r.sections.flatMap(s => [s.title, s.text, ...(s.table ? [...s.table.headers, ...s.table.rows.flat()] : [])])]
+    .filter(Boolean).join(' ').replace(/\s+/g, ' ').toLowerCase();
+  const toggle = detail.length ? '<div class="mode" role="group" aria-label="How much to show"><button type="button" data-m="short" aria-pressed="true">Short</button><button type="button" data-m="detailed" aria-pressed="false">Detailed</button></div>' : '';
+  const meta = [r.date, `${r.archived ? 'archived' : 'active'} change ${r.change}`, r.capabilities.length ? `${r.capabilities.length} ${r.capabilities.length === 1 ? 'capability' : 'capabilities'}` : 'no spec changes'].filter(Boolean);
+  return `<article class="report" data-report="${esc(r.change)}" data-cats="${esc(r.categories.join('|'))}" data-text="${esc(text)}">
+<div class="rhead"><div><h3><a href="#report/${esc(r.change)}">${esc(r.title || r.change)}</a></h3><p class="meta">${meta.map(esc).join(' · ')}</p></div>${toggle}</div>
+${chips ? `<div class="chips">${chips}</div>` : ''}<dl>${short.join('')}</dl>${detail.length ? `<div class="detail">${detail.join('')}</div>` : ''}</article>`;
+}
+
+function reportsView(m, on) {
+  const reports = m.reports ?? [];
+  const cats = [...COUNTED, ...JUDGED].filter(c => reports.some(r => r.categories.includes(c)));
+  const filters = cats.length ? `<div class="rbar" role="group" aria-label="Filter by category"><button type="button" class="chip" data-cat="" aria-pressed="true">All</button>${cats.map(c => `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}</div>
+<p class="legend"><span class="chip">Solid</span> categories are counted from the change's specs. <span class="chip judged">Outlined</span> ones were suggested in the draft and confirmed by you.</p>` : '';
+  const body = reports.length ? `<div class="rbar"><input type="search" id="rq" placeholder="Search reports, decisions and findings" aria-label="Search reports"><button type="button" class="chip" data-all="short">All short</button><button type="button" class="chip" data-all="detailed">All detailed</button></div>
+${filters}${reports.map(r => reportCard(r, m.reportsOnly ? null : m.pages)).join('\n')}<p class="empty" id="rnone" hidden>No report matches. Clear the search or pick All.</p>`
+    : '<p class="empty">No reports kept yet. Run <code>/kit:report</code> on a change, read the draft, then say keep to add it here.</p>';
+  return `<div class="view${on ? ' on' : ''}" data-view="reports"><main class="reports"><h2>Reports</h2>
+<p class="purpose">One report per change, newest first. Each opens short. Switch to Detailed for the decisions, review findings and loose ends.</p>
+${body}</main></div>`;
+}
+
 export function renderPage(m) {
-  const tree = sortTree(m.tree ?? []);
-  const pages = Object.keys(m.pages).sort().map(p => subPage(m.pages[p], p)).join('\n');
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="${PAGE_MARK}" content="${esc(m.builtFrom ?? '')}">
-<title>${esc(m.title)} · docs</title><style>${CSS}</style></head><body>
-<nav aria-label="Docs"><h1><a href="#overview" style="padding:0;display:inline">${esc(m.title)}</a></h1><p class="built">Living docs${m.builtFrom ? ` · built from ${esc(m.builtFrom)}` : ''}</p>
+  const only = !!m.reportsOnly;
+  const tabs = `<header class="top"><a class="brand" href="${only ? '#reports' : '#overview'}">${esc(m.title)}</a><div class="tabs" role="navigation" aria-label="Views">${only ? '' : '<a href="#overview" data-tab="caps">Capabilities</a>'}<a href="#reports" data-tab="reports">Reports<span class="n">${(m.reports ?? []).length}</span></a></div></header>`;
+  let caps = '';
+  if (!only) {
+    const tree = sortTree(m.tree ?? []);
+    const pages = Object.keys(m.pages).sort().map(p => subPage(m.pages[p], p)).join('\n');
+    caps = `<div class="view caps on" data-view="caps">
+<nav aria-label="Docs"><p class="built">Living docs${m.builtFrom ? ` · built from ${esc(m.builtFrom)}` : ''}</p>
+<input type="search" id="cq" class="search" placeholder="Search capabilities" aria-label="Search capabilities">
 <div class="sort"><label for="sort-by">Sort</label><select id="sort-by"><option value="updated" selected>Last updated</option><option value="created">Created</option><option value="name">Name</option></select><button type="button" id="sort-dir" data-dir="desc">Newest first</button></div>
 <div class="grp">App</div><ul><li><a href="#foundations">Foundations</a></li><li><a href="#tools">Tools</a></li></ul>
-<div class="grp">Products</div>${tree.length ? `<ul data-tree>${treeItems(tree)}</ul>` : '<p class="empty" style="margin-left:10px">No specs yet.</p>'}
+<div class="grp">Products</div>${tree.length ? `<ul data-tree>${treeItems(tree, m.pages)}</ul>` : '<p class="empty" style="margin-left:10px">No specs yet.</p>'}
+<p class="empty" id="cnone" hidden style="margin-left:10px">No capability matches.</p>
 </nav><div>
 ${overview(m)}
 ${pages}
 ${cardsPage(m.cards ?? [])}
 ${toolsPage(m.tools, m.toolsNote)}
-</div><script>${SCRIPT(compareNodes.toString())}</script></body></html>
+</div></div>`;
+  }
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="${PAGE_MARK}" content="${esc(m.builtFrom ?? '')}">
+<title>${esc(m.title)} · ${only ? 'reports' : 'docs'}</title><style>${CSS}</style></head><body>
+${tabs}
+${caps}
+${reportsView(m, only)}
+<script>${SCRIPT(compareNodes.toString())}</script></body></html>
 `;
 }

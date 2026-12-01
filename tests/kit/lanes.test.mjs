@@ -130,6 +130,16 @@ test('build-readiness 5.2: routing block carries the /kit:ready and Given/When/T
   assert.equal(routingBlock(laneMap(fixture('resolved-overlap')), {}).includes('/kit:ready`: it lists'), false, 'only with qualityGates');
 });
 
+test('change-reports 3.3: the real registry has a report phase before close, owned by the kit with /kit:report; the quality gates never ask for one', () => {
+  const reg = YAML.parse(fs.readFileSync(path.join(repo, 'toolkit.yaml'), 'utf8'));
+  assert.equal(reg.phases.indexOf('report'), reg.phases.indexOf('close') - 1);
+  const lane = laneMap(reg).lanes.find(l => l.phase === 'report');
+  assert.equal(lane.owner.name, 'kit');
+  assert.equal(lane.owner.skill, '/kit:report');
+  // Reports are never required (spec: change-reports): the routing rules add no reminder.
+  assert.doesNotMatch(routingBlock(laneMap(reg), { qualityGates: true }).split('| Phase |')[0] + routingBlock(laneMap(reg), { qualityGates: true }).split('### Quality gates')[1], /kit:report/);
+});
+
 test('kit-docs 5.3: the real registry has a docs phase after close, owned by the kit with /kit:docs', () => {
   const reg = YAML.parse(fs.readFileSync(path.join(repo, 'toolkit.yaml'), 'utf8'));
   assert.equal(reg.phases.indexOf('docs'), reg.phases.indexOf('close') + 1);

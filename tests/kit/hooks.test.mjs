@@ -39,6 +39,17 @@ test('archive after pass or override is allowed; fail is blocked with the items'
   assert.equal(gate(bash('openspec archive add-x'), d), null);
 });
 
+// change-reports 2.3 (spec: change-reports "Reports are never required")
+test('Just archive: a passing change with no report.md archives, and no report is mentioned', () => {
+  const d = kitProject();
+  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  assert.equal(fs.existsSync(path.join(d, 'openspec', 'changes', 'add-x', 'report.md')), false);
+  assert.equal(gate(bash('openspec archive add-x --yes'), d), null);
+  assert.equal(gate(bash('mv openspec/changes/add-x openspec/changes/archive/2026-11-30-add-x'), d), null);
+  fs.rmSync(path.join(d, 'openspec', 'changes', 'add-x', 'verify.md'));
+  assert.doesNotMatch(gate(bash('openspec archive add-x'), d), /report\.md|\/kit:report/);
+});
+
 // openspec-2-migration D11 (spec: quality-gates "Archive gate"): the archive skill moves the folder itself
 test('quality-gates: Archive by moving the folder', () => {
   const d = kitProject();

@@ -56,6 +56,10 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |   /kit:verify       tests, security and code review, every scenario
     |                     mapped to a test
     v
+    |   /kit:report       what was built, why, and what you should know,
+    |                     drafted in the chat; saved only if you say keep
+    |                     (optional)
+    v
     |   /openspec-archive-change     done: the specs are updated
     v
  shipped
@@ -68,7 +72,8 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 
     /kit:next         the next step from where you are
 
-    /kit:docs         your docs page: what's built, why, what's undecided
+    /kit:docs         your docs page: what's built, why, what's undecided,
+                      and a Reports tab with the reports you kept
 
     /kit:roadmap      your roadmap: goals in order, Now, decisions waiting on you
 
@@ -141,7 +146,8 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | `/kit:roadmap` | Optional roadmap: goals in order, Now, decisions waiting on you |
 | `/kit:ready` | Before apply: ask the open decisions in one batch, pick the build safeguards. Never blocks |
 | `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
-| `/kit:docs` | The project's docs page: what's built, why, what's undecided |
+| `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
+| `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided) and Reports. Each tab has its own search |
 | `/kit:harness-review` | Read-only check-up of the project's Claude Code setup, at most three fixes |
 | `/kit:setup` | Install or check the machine tools |
 | `/kit:tool-review` | Monthly check of the kit's tools: update, hold or drop each one |
@@ -171,7 +177,8 @@ The hooks ship in the kit plugin and do nothing outside kit projects.
    notes/      one Markdown file per note (<date>-<title>.md); optional topic folders
    prds/       one PRD per file, with status and the notes it came from
    assets/     images and screenshots
-   docs/       the docs page (index.html, rebuilt by /kit:docs and at archive), notes per sub-feature (<path>.md: how it works, why), tools.md
+   docs/       the docs page (index.html, rebuilt by /kit:docs and at archive), notes per sub-feature (<path>.md: a plain title, in short, how it works, why), tools.md
+   reports/    the reports page, only in a project without docs/ (reports themselves live in each change's report.md)
    foundations/ cards for technical choices that shape more than one sub-feature (app-wide, or <product>/)
    archive/    moved here on request; the kit never reads it
 ```

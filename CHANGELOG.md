@@ -2,6 +2,13 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.1.0 (2026-12-01)
+- **`/kit:report [short|detailed] [<change>]`.** A report of one change, drafted in the chat first: what was built, why, one or two things you should know, what's still open and how it was checked. Detailed mode adds the decisions (picked, instead of, downside), what differed from the plan, the review findings and the loose ends. Nothing is written until you say keep, which saves `report.md` in the change folder and rebuilds the page. A report is never required, and "just archive" works as before.
+- **Verified work only.** An active change gets a report once its verify passes or is overridden. Archived changes always get one, and an older change missing `decisions.md` or `verify.md` gets a thinner report that says so.
+- **Facts by script.** `report.mjs facts` counts the requirements added, changed, removed and renamed, and collects the verify result, findings, decisions and commits at no token cost. The AI writes only the prose. Added, Changed, Removed and Renamed are counted. Feature, Fix, Migration, Breaking, Tool update, Security and Docs are suggested and you confirm them.
+- **Reports tab.** The docs page now has two tabs, Capabilities and Reports, each with its own search. Reports show short or detailed (per report or all at once), filter by category, and link to the capabilities they touched. A capability's history links back to its reports. A project without the living docs gets `knowledge/reports/index.html` with the Reports tab alone, and it's removed once the docs page exists.
+- **Capability intros.** A capability note can start with a plain `title:`, In short, You use it when and Key points. The page shows them above the requirements, with the plain title in the tree. `/kit:docs` lists notes without one and drafts them on your yes.
+
 ## 2.0.1 (2026-11-29)
 Fixes for issues [#2](https://github.com/CKamarakis/ac-workbench/issues/2), [#3](https://github.com/CKamarakis/ac-workbench/issues/3) and [#4](https://github.com/CKamarakis/ac-workbench/issues/4).
 - **Archive gate in a worktree (#4).** The kit's hooks now read the project the session is working in, the nearest folder above it with `.claude/kit.json` or `openspec/`. Archiving from a worktree whose verify passed is no longer refused. In a worktree, Claude Code's `CLAUDE_PROJECT_DIR` stays on the main checkout, while the hook's `cwd` is the worktree (checked 2026-11-28).

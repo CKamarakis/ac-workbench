@@ -17,8 +17,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/docs.mjs" build --dir .
 
 ## Steps
 
-1. **Scan:** `docs.mjs scan --dir . --json`. It lists notes that are missing or stale, tools in `package.json` that the inventory doesn't cover (and inventory tools that are gone), the foundation cards found, and whether the page is older than the newest archive.
-2. **Nothing to draft** (no missing or stale notes, no unlisted or gone tools): run `build` and say in one line that the page is rebuilt. Ask nothing.
+1. **Scan:** `docs.mjs scan --dir . --json`. It lists notes that are missing or stale, notes without a first-time-reader intro (`notes.noIntro`: no `title:` or no In short), tools in `package.json` that the inventory doesn't cover (and inventory tools that are gone), the foundation cards found, and whether the page is older than the newest archive.
+2. **Nothing to draft** (no missing, stale or intro-less notes, no unlisted or gone tools): run `build` and say in one line that the page is rebuilt. Ask nothing.
 2b. **A big batch: one yes, drafted in parallel** (spec: living-docs "One yes for a big batch"). With more than 3 items to draft (typical on a project's first run, when it has history), don't ask per draft:
    - List the items in your message, one line each with its kind and the path it will be written to. Then ask **once** with **AskUserQuestion**: "Write all N (Recommended)", "One by one" (steps 3-6 as below), "Not now".
    - **Write all:** draft in parallel with the **Agent** tool, in two rounds, all agents of a round dispatched in one message:
@@ -29,8 +29,21 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/docs.mjs" build --dir .
    - Steps 5-6 (a question per draft) apply to "One by one" and to batches of 3 or fewer.
 3. **Read the sources** for each item: the capability's `openspec/specs/<path>/spec.md`, the archived changes that touched it (`openspec/changes/archive/*/specs/<path>/`, their `proposal.md` and `design.md`), and its existing note when stale.
 4. **Draft**, in these formats, written for the user, not for engineers:
-   - **Capability note** `knowledge/docs/<path>.md`:
+   - **Capability note** `knowledge/docs/<path>.md`. It opens with an intro for someone who sees the capability for the first time (spec: living-docs "Capability intro for a first-time reader"). For a note in `notes.noIntro`, draft only the missing intro parts and keep the rest of the note as it is:
      ```markdown
+     ---
+     title: <a plain name for what it does, e.g. "Checks before closing a change">
+     ---
+
+     ## In short
+     <one or two sentences: what it does for the user>
+
+     ## You use it when
+     - <the moment or the question that brings someone here>
+
+     ## Key points
+     - <2-4 things worth knowing: what blocks, what's automatic, a limit>
+
      ## How it works, roughly
      <2-4 lines, only when it matters: an approach, a size, a limit>
 

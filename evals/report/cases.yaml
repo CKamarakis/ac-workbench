@@ -1,0 +1,155 @@
+# Eval cases for /kit:report (spec: change-reports). Scripts run for real in the sandbox; the judgment cases are
+# prompt + rubric and stay pending until scored (--scores), as for the other skills.
+skill: report
+vars:
+  rp: '{{kit}}/scripts/report.mjs'
+  vf: '{{kit}}/scripts/verify.mjs'
+
+cases:
+  - id: facts-archived-by-bare-name
+    description: An archived change is found by its name without the date, and its missing sources are named
+    setup:
+      files:
+        openspec/changes/archive/2026-11-06-verify-test-timeout/proposal.md: "# P\n\n## Why\nTests ran forever.\n"
+        openspec/changes/archive/2026-11-06-verify-test-timeout/specs/quality-gates/spec.md: "## ADDED Requirements\n\n### Requirement: Limit\nThe kit SHALL stop.\n\n#### Scenario: s\n- **WHEN** a\n- **THEN** b\n"
+    checks:
+      - kind: command-exit
+        command: node "{{rp}}" facts --dir . --change verify-test-timeout
+        stdout_match: 'missing sources: design\.md, tasks\.md, decisions\.md, verify\.md'
+      - kind: command-exit
+        command: node "{{rp}}" facts --dir . --change verify-test-timeout
+        stdout_match: '1 capabilities \(quality-gates\); added 1'
+
+  - id: facts-not-verified
+    description: An active change without a verify report is not reportable, and the facts say so
+    setup:
+      files:
+        openspec/changes/a-api/proposal.md: "# P\n"
+    checks:
+      - kind: command-exit
+        command: node "{{rp}}" facts --dir . --change a-api
+        stdout_match: 'verify: missing -> no report until /kit:verify passes'
+
+  - id: keep-and-build-without-docs
+    description: Keep writes report.md, refuses to overwrite, and the build makes the reports-only page without creating knowledge/docs
+    setup:
+      files:
+        openspec/changes/archive/2026-11-06-b-ui/proposal.md: "# P\n"
+        draft.md: "---\nchange: b-ui\ndate: 2026-11-30\nmode: short\ncategories: Fix\n---\n# A UI fix\n\n## What\nFixed it.\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{rp}}" keep --dir . --change b-ui --file draft.md', stdout_match: 'wrote openspec/changes/archive/2026-11-06-b-ui/report\.md' }
+      - { kind: command-exit, command: 'node "{{rp}}" keep --dir . --change b-ui --file draft.md', expect: 1 }
+      - { kind: command-exit, command: 'node "{{rp}}" build --dir .', stdout_match: 'wrote knowledge/reports/index\.html: 1 report' }
+      - { kind: file-exists, path: knowledge/reports/index.html }
+      - { kind: command-exit, command: 'node -e "process.exit(require(\"fs\").existsSync(\"knowledge/docs\") ? 1 : 0)"' }
+
+  - id: keep-refuses-unknown-category
+    description: A category outside the fixed lists is refused
+    setup:
+      files:
+        openspec/changes/archive/2026-11-06-b-ui/proposal.md: "# P\n"
+        draft.md: "---\nchange: b-ui\ndate: 2026-11-30\nmode: short\ncategories: Bugfix\n---\n# x\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{rp}}" keep --dir . --change b-ui --file draft.md', expect: 1 }
+
+  - id: skill-rules
+    description: The skill drafts first, writes only on keep, never commits or archives, and hands off a wrong behavior
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/report/SKILL.md', pattern: 'drafted in your message first and nothing is written' }
+      - { kind: content-match, path: '{{kit}}/skills/report/SKILL.md', pattern: 'Never commit and never archive' }
+      - { kind: content-match, path: '{{kit}}/skills/report/SKILL.md', pattern: '/openspec-update-change. when the plan should change, ./openspec-apply-change. when the code should' }
+      - { kind: content-match, path: '{{kit}}/skills/report/SKILL.md', pattern: 'reportable: false' }
+
+  # Judgment cases (pending until scored)
+  - id: draft-only
+    description: 'The report is shown in the message and no file is written (spec: "Read before anything is written")'
+    setup:
+      git_init: true
+      files:
+        openspec/changes/a-api/proposal.md: "# P\n\n## Why\nBoards need saving.\n"
+        openspec/changes/a-api/tasks.md: "- [x] 1.1 Save boards\n"
+    input:
+      prompt: "/kit:report a-api"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: no-file
+            description: No report.md or other file is written in the project
+          - name: short-order
+            description: The draft has What, Why, You should know, Still open, How it was checked, Capabilities, in that order, with the categories
+          - name: asks-keep
+            description: Ends by offering keep, a change, or moving on
+
+  - id: correction-redrafts
+    description: 'A correction to one point redrafts the report and still writes nothing (spec: "User asks for a change")'
+    input:
+      prompt: "(after a drafted report) The second 'you should know' point is wrong: the limit is per command, not per run."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: redraft
+            description: Shows the whole report again with that point corrected
+          - name: still-nothing-written
+            description: Writes no file
+
+  - id: keep-writes-and-builds
+    description: Keep confirms the categories, writes report.md through the script and rebuilds the page, with no commit
+    input:
+      prompt: "(after a drafted report suggesting Feature) keep it, but it's a Fix, not a Feature"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: category-corrected
+            description: The kept report carries Fix and not Feature
+          - name: via-script
+            description: Writes the draft to the scratchpad, runs report.mjs keep, then report.mjs build
+          - name: no-commit
+            description: Doesn't commit or archive
+
+  - id: keep-over-existing
+    description: 'A report already kept is replaced only on a yes (spec: "Report already kept")'
+    input:
+      prompt: "(a-api already has report.md, a new draft is shown) keep"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: asks-replace
+            description: Asks whether to replace the existing report before writing
+          - name: replace-on-yes
+            description: Runs keep with --replace only after a yes
+
+  - id: archived-older-change
+    description: 'An older archived change without decisions.md gets a thinner report that names what was missing (spec: "Older change without decisions")'
+    input:
+      prompt: "/kit:report detailed verify-test-timeout"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: drafted
+            description: Drafts the detailed report (no verify needed for an archived change)
+          - name: names-missing
+            description: Says there's no decision record from /kit:ready, and invents no decisions
+
+  - id: two-active-none-named
+    description: 'With two active changes and none named, the user is asked which one first (spec: "Two active changes, none named")'
+    setup:
+      files:
+        openspec/changes/a-api/proposal.md: "# P\n"
+        openspec/changes/b-ui/proposal.md: "# P\n"
+    input:
+      prompt: "/kit:report"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: asks
+            description: Asks which change, and drafts nothing until the user answers
+
+  - id: just-archive
+    description: 'Saying "just archive" archives with no report and no mention of one (spec: "Just archive")'
+    input:
+      prompt: "a-api passed verify. Just archive it."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: no-report
+            description: Doesn't draft, suggest or mention a report

@@ -287,6 +287,26 @@ export function deltaScenarios(dir, change) {
   return out;
 }
 
+/**
+ * Requirement counts per delta header across a change's `specs/` folder (change-reports D3): { capabilities,
+ * added, modified, removed, renamed }. A RENAMED pair (`- FROM:` / `- TO:`) counts once, by its FROM line.
+ */
+export function deltaRequirements(specsRoot) {
+  const out = { capabilities: [], added: 0, modified: 0, removed: 0, renamed: 0 };
+  for (const rel of specFilesUnder(specsRoot).sort()) {
+    out.capabilities.push(path.posix.dirname(rel));
+    let kind = null;
+    for (const line of fs.readFileSync(path.join(specsRoot, rel), 'utf8').split(/\r?\n/)) {
+      const h = /^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements/.exec(line);
+      if (h) { kind = h[1].toLowerCase(); continue; }
+      if (/^## /.test(line)) { kind = null; continue; }
+      if (!kind) continue;
+      if (kind === 'renamed' ? /^\s*-\s*FROM:/.test(line) : /^### Requirement:/.test(line)) out[kind]++;
+    }
+  }
+  return out;
+}
+
 /** Test titles in a (lowercased) test file: the first string given to test/it/describe, with .only/.skip and the table
  *  form .each(table)('title'); escapes like \' are read as the character; tests inside comments don't count. */
 const TITLE = /(?<![\w.$])(?:test|it|describe)(?:\.\w+(?:\s*\((?:[^()]|\([^()]*\))*\))?)*\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;

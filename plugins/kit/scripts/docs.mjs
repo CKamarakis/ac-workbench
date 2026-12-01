@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { readDecisions } from './decisions.mjs';
 import { prdLink } from './knowledge.mjs';
 import { renderPage, PAGE_MARK } from './docs-page.mjs';
+import { parseReport } from './report-format.mjs';
+import { deltaRequirements } from './verify.mjs';
 
 export { PAGE_MARK };
 
@@ -157,9 +159,11 @@ export function lastChangedBy(archives, specPath, reqName) {
   return archives.find(a => (a.requirements?.[specPath] ?? []).includes(reqName)) ?? null;
 }
 
-/** Capability note: optional "How it works, roughly" and "Why" entries (`- **<requirement>**: text`, `[[card]]` links). */
+/** Capability note: optional "How it works, roughly" and "Why" entries (`- **<requirement>**: text`, `[[card]]` links), and the
+ *  first-time-reader intro (change-reports D8): a `title:` front field, "In short", "You use it when", "Key points". */
 export function parseNote(text) {
-  const s = sections(text);
+  const { fm, body } = frontmatter(text ?? '');
+  const s = sections(body);
   const why = [];
   for (const line of lines(s.Why ?? '')) {
     const m = /^\s*-\s+\*\*(.+?)\*\*:?\s*(.*)$/.exec(line);
@@ -167,7 +171,33 @@ export function parseNote(text) {
     else if (line.trim() && why.length) why.at(-1).text += ` ${line.trim()}`;
   }
   for (const e of why) e.cards = [...e.text.matchAll(/\[\[([^\]]+)\]\]/g)].map(m => m[1].trim());
-  return { how: s['How it works, roughly'] || null, why };
+  const intro = { title: fm.title || null, short: s['In short'] || null, when: s['You use it when'] || null, points: s['Key points'] || null };
+  return { how: s['How it works, roughly'] || null, why, intro: Object.values(intro).some(Boolean) ? intro : null };
+}
+
+/** Every kept report.md of active and archived changes, newest first (spec: living-docs "Reports tab"). */
+export function findReports(dir) {
+  const root = path.join(dir, 'openspec', 'changes');
+  const found = [
+    ...list(root).filter(e => e.isDirectory() && e.name !== 'archive').map(e => ({ folder: e.name, rel: e.name, archived: false })),
+    ...list(path.join(root, 'archive')).filter(e => e.isDirectory()).map(e => ({ folder: e.name, rel: `archive/${e.name}`, archived: true })),
+  ];
+  const out = [];
+  for (const f of found) {
+    const text = read(path.join(root, ...f.rel.split('/'), 'report.md'));
+    if (text == null) continue;
+    const r = parseReport(text);
+    const m = DATED.exec(f.folder);
+    const change = f.archived && m ? m[2] : f.folder;
+    const specsRoot = path.join(root, ...f.rel.split('/'), 'specs');
+    const delta = fs.existsSync(specsRoot) ? deltaRequirements(specsRoot) : null;
+    out.push({
+      ...r, change, folder: f.folder, archived: f.archived, date: r.date || (m ? m[1] : ''), file: `openspec/changes/${f.rel}/report.md`,
+      capabilities: delta?.capabilities ?? [],
+      counts: delta?.capabilities.length ? { Added: delta.added, Changed: delta.modified, Removed: delta.removed, Renamed: delta.renamed } : {},
+    });
+  }
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : cmp(a.change, b.change)));
 }
 
 /** Tools inventory: `## group`, `### tool`, bullets packages / for / used by / added by / dev. */
@@ -211,7 +241,7 @@ export function parseCard(text, rel) {
 
 /** Simple `key: value` frontmatter (cards, PRDs) and the body after it. */
 function frontmatter(text) {
-  const t = lines(text).join('\n');
+  const t = lines(text ?? '').join('\n');
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(t);
   const fm = {};
   if (m) for (const l of m[1].split('\n')) { const kv = /^([\w-]+):\s*(.*)$/.exec(l); if (kv) fm[kv[1]] = kv[2].trim().replace(/^["']|["']$/g, ''); }
@@ -250,11 +280,13 @@ export function readPackages(dir) {
 export function scan({ dir }) {
   const specs = findSpecs(dir);
   const archives = archivedChanges(dir);
-  const notes = { missing: [], stale: [] };
+  const notes = { missing: [], stale: [], noIntro: [] };
   for (const s of specs) {
     const file = path.join(dir, 'knowledge', 'docs', ...s.path.split('/')) + '.md';
     const date = fileDate(dir, file);
     if (!date) { notes.missing.push(s.path); continue; }
+    const intro = parseNote(read(file) ?? '').intro;
+    if (!intro?.title || !intro?.short) notes.noIntro.push(s.path);
     const newer = archives.find(a => a.date && a.specPaths.includes(s.path));
     if (newer && newer.date > date) notes.stale.push({ path: s.path, since: newer.folder });
   }
@@ -331,6 +363,8 @@ export function buildModel({ dir }) {
   const specs = findSpecs(dir);
   const archives = archivedChanges(dir);
   const und = undecided(dir, specs.map(s => s.path), warnings);
+  const reports = findReports(dir);
+  const reported = new Set(reports.filter(r => r.archived).map(r => r.folder));
   const pages = {};
   for (const s of specs) {
     const text = read(s.file);
@@ -342,14 +376,15 @@ export function buildModel({ dir }) {
     const names = new Set(spec.requirements.map(r => r.name));
     const touched = archives.filter(a => a.specPaths.includes(s.path));
     pages[s.path] = {
-      title: segmentName(s.path.split('/').at(-1)), crumb: s.path.split('/').map(segmentName), purpose: spec.purpose,
+      title: note.intro?.title || segmentName(s.path.split('/').at(-1)), specName: note.intro?.title ? s.path : null, intro: note.intro,
+      crumb: s.path.split('/').map(segmentName), purpose: spec.purpose,
       prd: prdFor(dir, archives, s.path), how: note.how,
       requirements: spec.requirements.map(r => {
         const a = lastChangedBy(archives, s.path, r.name);
         return { ...r, why: note.why.filter(w => w.requirement === r.name).map(({ text, cards }) => ({ text, cards })), change: a ? { folder: a.folder, date: a.date, change: a.change } : null };
       }),
       orphanWhy: note.why.filter(w => !names.has(w.requirement)).map(({ requirement, text }) => ({ requirement, text })),
-      history: touched.map(({ folder, date, change, why }) => ({ folder, date, change, why })),
+      history: touched.map(({ folder, date, change, why }) => ({ folder, date, change, why, ...(reported.has(folder) ? { report: change } : {}) })),
       undecided: und.filter(u => u.specPath === s.path).map(({ specPath, ...u }) => u),
       warnings: spec.warnings,
       created: touched.map(a => a.date).filter(Boolean).sort()[0] ?? null,
@@ -363,7 +398,7 @@ export function buildModel({ dir }) {
     const created = all.map(x => x.created).filter(Boolean).sort()[0] ?? null;
     const updated = all.map(x => x.updated).filter(Boolean).sort().at(-1) ?? null;
     const count = (own?.undecided.length ?? 0) + children.reduce((t, c) => t + c.undecided, 0);
-    return { ...n, created, updated, undecided: count, children };
+    return { ...n, ...(own?.specName ? { title: own.title } : {}), created, updated, undecided: count, children };
   });
   const tree = dated(specTree(specs));
   for (const pg of Object.values(pages)) { delete pg.created; delete pg.updated; }
@@ -378,28 +413,64 @@ export function buildModel({ dir }) {
     tools: pkgs ? parseTools(read(path.join(dir, 'knowledge', 'docs', 'tools.md')) ?? '') : null,
     toolsNote: pkgs ? null : 'No package.json in this project.',
     undecidedByChange,
+    reports,
     // Archived changes that touched no spec still belong in the history (spec: living-docs "Missing sources degrade").
     noSpecChanges: archives.filter(a => !a.specPaths.length).map(({ folder, date, change, why }) => ({ folder, date, change, why })),
   };
 }
 
-/** Writes knowledge/docs/index.html. Same sources -> same bytes. */
+export const REPORTS_PAGE = ['knowledge', 'reports', 'index.html'];
+
+/** Writes knowledge/docs/index.html. Same sources -> same bytes. A reports-only page from before is removed: the
+ *  reports now live in the Reports tab (change-reports D12). */
 export function build({ dir }) {
   const m = buildModel({ dir });
   const file = path.join(dir, ...PAGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, renderPage(m));
+  const old = path.join(dir, ...REPORTS_PAGE);
+  let removed = null;
+  if (fs.existsSync(old)) {
+    fs.rmSync(old);
+    try { fs.rmdirSync(path.dirname(old)); } catch { /* not empty: leave the folder */ }
+    removed = REPORTS_PAGE.join('/');
+  }
   const pages = Object.values(m.pages);
   return {
-    file,
+    file, removed, reports: m.reports.length,
     counts: { specs: pages.length, requirements: pages.reduce((t, p) => t + p.requirements.length, 0), cards: m.cards.length, tools: (m.tools ?? []).reduce((t, g) => t + g.tools.length, 0), undecided: pages.reduce((t, p) => t + p.undecided.length, 0) + Object.values(m.undecidedByChange).reduce((t, l) => t + l.length, 0) },
     warnings: [...m.warnings, ...Object.entries(m.pages).flatMap(([p, pg]) => pg.warnings.map(w => `${p}: ${w}`))],
   };
 }
 
+/** The page for /kit:report (spec: change-reports "Reports page without living docs"): the docs page when the project
+ *  uses the living docs (knowledge/docs/), else knowledge/reports/index.html with the Reports tab only. Never creates
+ *  knowledge/docs/. Returns { file, lines } for the CLI. */
+export function buildReports({ dir }) {
+  if (fs.existsSync(path.join(dir, 'knowledge', 'docs'))) {
+    const r = build({ dir });
+    return { file: r.file, lines: buildLines(dir, r) };
+  }
+  const reports = findReports(dir);
+  const pkgName = readPackages(dir)?.name ?? null;
+  const file = path.join(dir, ...REPORTS_PAGE);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, renderPage({ title: pkgName || path.basename(path.resolve(dir)), reportsOnly: true, reports, builtFrom: null }));
+  return { file, lines: [`wrote ${REPORTS_PAGE.join('/')}: ${reports.length} report${reports.length === 1 ? '' : 's'} (no living docs here, so the page has the Reports tab only)`] };
+}
+
+function buildLines(dir, r) {
+  return [
+    `wrote ${posix(path.relative(dir, r.file))}: ${r.counts.specs} specs, ${r.counts.requirements} requirements, ${r.counts.cards} cards, ${r.counts.tools} tools, ${r.counts.undecided} undecided, ${r.reports} report${r.reports === 1 ? '' : 's'}`,
+    ...(r.removed ? [`removed ${r.removed}: the reports are now in the docs page's Reports tab`] : []),
+    ...r.warnings.map(w => `warning: ${w}`),
+  ];
+}
+
 function scanSummary(s) {
   const L = [`specs: ${s.specs.length}`, `notes missing: ${s.notes.missing.length ? s.notes.missing.join(', ') : 'none'}`,
     `notes stale: ${s.notes.stale.length ? s.notes.stale.map(n => `${n.path} (since ${n.since})`).join(', ') : 'none'}`,
+    `notes without an intro (title, In short): ${s.notes.noIntro.length ? s.notes.noIntro.join(', ') : 'none'}`,
     s.tools ? `tools not in inventory: ${s.tools.unlisted.join(', ') || 'none'}; gone: ${s.tools.gone.join(', ') || 'none'}` : 'tools: no package.json',
     `cards: ${s.cards.length}`, `page: ${s.page.exists ? (s.page.stale ? `stale (built from ${s.page.builtFrom ?? 'unknown'})` : 'up to date') : 'not built'}`];
   return L.join('\n');
@@ -410,7 +481,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
   const dir = path.resolve(opt('--dir') ?? '.');
   try {
-    if (args[0] === 'build') { const r = build({ dir }); console.log(`wrote ${path.relative(dir, r.file)}: ${r.counts.specs} specs, ${r.counts.requirements} requirements, ${r.counts.cards} cards, ${r.counts.tools} tools, ${r.counts.undecided} undecided`); for (const w of r.warnings) console.log(`warning: ${w}`); }
+    if (args[0] === 'build') { for (const l of buildLines(dir, build({ dir }))) console.log(l); }
     else if (args[0] === 'scan') { const s = scan({ dir }); console.log(args.includes('--json') ? JSON.stringify(s, null, 2) : scanSummary(s)); }
     else throw new Error('usage: docs.mjs <scan|build> --dir <project> [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }

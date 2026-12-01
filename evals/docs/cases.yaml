@@ -105,3 +105,15 @@ cases:
       - { kind: content-match, path: '{{kit}}/skills/docs/SKILL.md', pattern: '"Write all N \(Recommended\)", "One by one"' }
       - { kind: content-match, path: '{{kit}}/skills/docs/SKILL.md', pattern: 'One agent per capability' }
       - { kind: content-match, path: '{{kit}}/skills/docs/SKILL.md', pattern: 'Nothing is committed\.' }
+
+  # change-reports 5.2 (spec: living-docs "Scan lists notes without an intro")
+  - id: scan-lists-notes-without-intro
+    description: A note with a Why section but no title or In short is listed as missing its intro, and the skill drafts the intro format
+    setup:
+      files:
+        openspec/specs/roadmap/spec.md: "# roadmap\n\n## Purpose\nP.\n\n## Requirements\n\n### Requirement: R\nThe kit SHALL r.\n\n#### Scenario: s\n- **WHEN** a\n- **THEN** b\n"
+        knowledge/docs/roadmap.md: "## Why\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{kit}}/scripts/docs.mjs" scan --dir .', stdout_match: 'notes without an intro \(title, In short\): roadmap' }
+      - { kind: content-match, path: '{{kit}}/skills/docs/SKILL.md', pattern: 'notes\.noIntro' }
+      - { kind: content-match, path: '{{kit}}/skills/docs/SKILL.md', pattern: '## You use it when' }

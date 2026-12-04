@@ -63,6 +63,8 @@ export function sectionParts(body) {
       i = j;
       continue;
     }
+    const sub = /^#{3,6}\s+(.*)$/.exec(line);
+    if (sub) { flush(); parts.push({ type: 'heading', text: sub[1].trim() }); continue; }
     if (line.includes('|') && SEP.test(L[i + 1] ?? '') && L[i + 1].includes('-')) {
       flush();
       const table = { type: 'table', headers: cells(line), rows: [] };

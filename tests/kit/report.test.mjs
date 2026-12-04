@@ -368,6 +368,12 @@ test('parseReport keeps text before the first section, as a section with no titl
   assert.deepEqual(parseReport('Before the title.\n# Title\n## What\nx\n').sections[0].text, 'Before the title.\n# Title');
 });
 
+test('parseReport: a ### subheading inside a section is its own part, also with a BOM and CRLF', () => {
+  const r = parseReport('﻿---\r\nchange: a\r\n---\r\n## Decisions\r\n### Storage\r\n| P | I | D |\r\n|---|---|---|\r\n| a | b | c |\r\n');
+  assert.equal(r.change, 'a');
+  assert.deepEqual(r.sections[0].parts.map(p => [p.type, p.text ?? p.headers.join()]), [['heading', 'Storage'], ['table', 'P,I,D']]);
+});
+
 test('parseReport: a heading inside a code block is text, and every table in a section is kept', () => {
   const r = parseReport('## What\nRun:\n```\n## not a heading\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nBetween.\n\nC | D\n--- | ---\n3 | 4\n');
   assert.equal(r.sections.length, 1);

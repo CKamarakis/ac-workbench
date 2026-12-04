@@ -98,6 +98,7 @@ button.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accen
 .tablewrap{overflow-x:auto}
 .report pre{background:var(--row);border-radius:6px;padding:8px 12px;margin:0 0 6px;overflow-x:auto}
 .report pre code{background:none;padding:0}
+.report .sub{font-size:14px;margin:10px 0 4px}
 @media (pointer:coarse){button.chip,.mode button{min-height:40px}}
 .report dl{margin:0;display:grid;grid-template-columns:160px minmax(0,1fr);gap:8px 16px}
 .report dt{font-size:14px;color:var(--mute);padding-top:2px}
@@ -368,7 +369,7 @@ ${m.noSpecChanges?.length ? `<section class="history"><h3>Other archived changes
 // ---------- Reports tab (spec: living-docs "Reports tab", "Search on each tab", "Reports and capabilities linked both ways") ----------
 
 const tableHtml = t => `<div class="tablewrap"><table><thead><tr>${t.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-const partHtml = p => (p.type === 'table' ? tableHtml(p) : p.type === 'code' ? `<pre><code>${esc(p.text)}</code></pre>` : inlineMd(p.text));
+const partHtml = p => (p.type === 'table' ? tableHtml(p) : p.type === 'code' ? `<pre><code>${esc(p.text)}</code></pre>` : p.type === 'heading' ? `<h5 class="sub">${esc(p.text)}</h5>` : inlineMd(p.text));
 /** A section's text, tables and code in file order (older parsed models without `parts` fall back to text + table). */
 function sectionBody(s) {
   const parts = s.parts ?? [...(s.text ? [{ type: 'text', text: s.text }] : []), ...(s.table ? [{ type: 'table', ...s.table }] : [])];

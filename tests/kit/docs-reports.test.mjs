@@ -310,6 +310,21 @@ test('a reports-only page older than the last archive is named by /kit:next', as
   assert.equal(docsLine(pageStatus(d), pageStatus(d, REPORTS_PAGE)), 'reports page is older than the last archive: ask /kit:report to rebuild the page');
 });
 
+// living-docs scenarios carried over by the "Docs page build" split (D13), now each with its own test
+test('PRD file no longer there: the sub-feature shows the path and an unknown status', () => {
+  const d = project();
+  w(d, 'openspec/changes/archive/2026-11-28-openspec-2-migration/proposal.md', '# P\n\nPRD: knowledge/prds/old.md @ abc1234\n\n## Why\nMove to OpenSpec 2.\n');
+  const html = renderPage(buildModel({ dir: d }));
+  const page = html.slice(html.indexOf('data-page="spec:skill-routing"'));
+  assert.match(page.slice(0, page.indexOf('</aside>')), /From PRD<\/h3><p>knowledge\/prds\/old\.md · unknown/);
+});
+
+test('No PRD named: the sub-feature shows no From PRD line', () => {
+  const html = renderPage(buildModel({ dir: project() }));
+  const page = html.slice(html.indexOf('data-page="spec:quality-gates"'));
+  assert.doesNotMatch(page.slice(0, page.indexOf('</aside>')), /From PRD/);
+});
+
 test('the reports page is the same bytes for the same sources', () => {
   const d = project();
   assert.equal(renderPage(buildModel({ dir: d })), renderPage(buildModel({ dir: d })));

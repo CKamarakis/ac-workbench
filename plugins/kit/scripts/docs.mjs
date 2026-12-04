@@ -308,8 +308,8 @@ export function scan({ dir }) {
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /** Cheap page check for /kit:next: the archive the page was built from vs the newest archive folder. No spec parsing. */
-export function pageStatus(dir) {
-  const html = read(path.join(dir, ...PAGE));
+export function pageStatus(dir, page = PAGE) {
+  const html = read(path.join(dir, ...page));
   const m = html ? new RegExp(`<meta name="${PAGE_MARK}" content="([^"]*)"`).exec(html) : null;
   const builtFrom = m && m[1] ? unesc(m[1]) : null;
   const newest = archiveFolders(dir)[0] ?? null;
@@ -384,7 +384,7 @@ export function buildModel({ dir }) {
         return { ...r, why: note.why.filter(w => w.requirement === r.name).map(({ text, cards }) => ({ text, cards })), change: a ? { folder: a.folder, date: a.date, change: a.change } : null };
       }),
       orphanWhy: note.why.filter(w => !names.has(w.requirement)).map(({ requirement, text }) => ({ requirement, text })),
-      history: touched.map(({ folder, date, change, why }) => ({ folder, date, change, why, ...(reported.has(folder) ? { report: change } : {}) })),
+      history: touched.map(({ folder, date, change, why }) => ({ folder, date, change, why, ...(reported.has(folder) ? { report: folder } : {}) })),
       undecided: und.filter(u => u.specPath === s.path).map(({ specPath, ...u }) => u),
       warnings: spec.warnings,
       created: touched.map(a => a.date).filter(Boolean).sort()[0] ?? null,
@@ -430,7 +430,9 @@ export function build({ dir }) {
   fs.writeFileSync(file, renderPage(m));
   const old = path.join(dir, ...REPORTS_PAGE);
   let removed = null;
-  if (fs.existsSync(old)) {
+  // Only a page the kit wrote (it carries the kit's meta tag) is removed. A file of the user's at that path stays.
+  const oldText = read(old);
+  if (oldText != null && oldText.includes(`<meta name="${PAGE_MARK}"`)) {
     fs.rmSync(old);
     try { fs.rmdirSync(path.dirname(old)); } catch { /* not empty: leave the folder */ }
     removed = REPORTS_PAGE.join('/');
@@ -455,7 +457,7 @@ export function buildReports({ dir }) {
   const pkgName = readPackages(dir)?.name ?? null;
   const file = path.join(dir, ...REPORTS_PAGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, renderPage({ title: pkgName || path.basename(path.resolve(dir)), reportsOnly: true, reports, builtFrom: null }));
+  fs.writeFileSync(file, renderPage({ title: pkgName || path.basename(path.resolve(dir)), reportsOnly: true, reports, builtFrom: archiveFolders(dir)[0] ?? null }));
   return { file, lines: [`wrote ${REPORTS_PAGE.join('/')}: ${reports.length} report${reports.length === 1 ? '' : 's'} (no living docs here, so the page has the Reports tab only)`] };
 }
 

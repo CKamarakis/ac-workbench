@@ -295,8 +295,12 @@ export function deltaRequirements(specsRoot) {
   const out = { capabilities: [], added: 0, modified: 0, removed: 0, renamed: 0 };
   for (const rel of specFilesUnder(specsRoot).sort()) {
     out.capabilities.push(path.posix.dirname(rel));
-    let kind = null;
+    let kind = null, fence = null;
     for (const line of fs.readFileSync(path.join(specsRoot, rel), 'utf8').split(/\r?\n/)) {
+      // A heading inside a fenced code block is an example, not a requirement.
+      const f = /^\s*(```|~~~)/.exec(line);
+      if (fence) { if (line.trim().startsWith(fence)) fence = null; continue; }
+      if (f) { fence = f[1]; continue; }
       const h = /^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements/.exec(line);
       if (h) { kind = h[1].toLowerCase(); continue; }
       if (/^## /.test(line)) { kind = null; continue; }

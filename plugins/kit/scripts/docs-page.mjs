@@ -56,7 +56,9 @@ body{font:16px/1.6 system-ui,"Segoe UI",sans-serif;color:var(--ink);background:v
 .view{display:none}.view.on{display:block}
 .view.caps.on{display:grid;grid-template-columns:290px 1fr;min-height:100vh}
 .top{display:flex;align-items:flex-end;gap:28px;padding:0 24px;border-bottom:1px solid var(--line);background:var(--nav)}
-.top .brand{font-weight:700;font-size:16px;color:var(--ink);text-decoration:none;padding:12px 0}
+.top .brand{font-weight:700;font-size:16px;margin:0;padding:12px 0}
+.top .brand a{color:var(--ink);text-decoration:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .tabs{display:flex;gap:4px}
 .tabs a{display:block;padding:12px 14px 10px;border-bottom:2px solid transparent;color:var(--mute);text-decoration:none;font-size:15px}
 .tabs a:hover{color:var(--ink)}
@@ -69,12 +71,13 @@ nav .nm small{font-size:12px;color:var(--mute);font-weight:400}
 .lead{font-size:18px;line-height:1.5;margin:0 0 12px}
 .lead p{margin:0 0 8px}
 .ih{font-size:15px;margin:16px 0 4px}
-.reports{max-width:920px;padding:32px 48px 64px}
+.reports{max-width:920px;margin:0 auto;padding:32px 48px 64px}
 .rbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 10px}
 .rbar input{flex:1 1 260px;font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 .chip{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;border:1px solid var(--accent-soft);background:var(--accent-soft);color:var(--accent);white-space:nowrap}
-.chip.judged{background:transparent;border-color:var(--mute);color:var(--ink)}
+.chip.counted{border-color:var(--accent)}
+.chip.judged{background:transparent;border:1px dashed var(--mute);color:var(--ink)}
 button.chip{font:inherit;font-size:13px;cursor:pointer;background:var(--bg);color:var(--ink);border-color:var(--line);padding:3px 12px}
 button.chip:hover{border-color:var(--accent)}
 button.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
@@ -86,7 +89,16 @@ button.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accen
 .meta{font-size:13px;color:var(--mute);margin:0}
 .mode{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;flex:none}
 .mode button{font:inherit;font-size:13px;background:none;border:0;padding:3px 12px;color:var(--mute);cursor:pointer}
-.mode button[aria-pressed=true]{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.mode button[aria-pressed=true]{background:var(--accent-soft);color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+.mode button+button{border-left:1px solid var(--line)}
+.mode button:hover{color:var(--ink)}
+.rbar .mode button{padding:6px 12px}
+.rlead{margin:4px 0 12px}
+.rlead p{margin:0 0 6px}
+.tablewrap{overflow-x:auto}
+.report pre{background:var(--row);border-radius:6px;padding:8px 12px;margin:0 0 6px;overflow-x:auto}
+.report pre code{background:none;padding:0}
+@media (pointer:coarse){button.chip,.mode button{min-height:40px}}
 .report dl{margin:0;display:grid;grid-template-columns:160px minmax(0,1fr);gap:8px 16px}
 .report dt{font-size:14px;color:var(--mute);padding-top:2px}
 .report dd{margin:0}
@@ -183,22 +195,42 @@ function setView(v){
   var vs=document.querySelectorAll('.view');for(var i=0;i<vs.length;i++)vs[i].classList.toggle('on',vs[i].getAttribute('data-view')===v);
   var ts=document.querySelectorAll('.tabs a');for(var j=0;j<ts.length;j++){if(ts[j].getAttribute('data-tab')===v)ts[j].setAttribute('aria-current','page');else ts[j].removeAttribute('aria-current');}
 }
-function applyReports(){
-  var q=document.getElementById('rq'),list=document.querySelectorAll('[data-report]'),shown=0;q=q?q.value.trim().toLowerCase():'';
-  for(var i=0;i<list.length;i++){var el=list[i],hit=(!q||el.getAttribute('data-text').indexOf(q)>=0)&&(!cat||('|'+el.getAttribute('data-cats')+'|').indexOf('|'+cat+'|')>=0);el.hidden=!hit;if(hit)shown++;}
+function applyReports(keepUrl){
+  var qi=document.getElementById('rq'),raw=qi?qi.value.trim():'',q=raw.toLowerCase(),list=document.querySelectorAll('[data-report]'),shown=0;
+  for(var i=0;i<list.length;i++){
+    var el=list[i],hit=(!q||el.getAttribute('data-text').indexOf(q)>=0)&&(!cat||('|'+el.getAttribute('data-cats')+'|').indexOf('|'+cat+'|')>=0);el.hidden=!hit;
+    if(!hit)continue;shown++;
+    // A match only in the detailed sections opens them, so what matched is on screen.
+    if(q&&el.getAttribute('data-text-short').indexOf(q)<0&&el.querySelector('[data-m]'))setMode(el,'detailed');
+  }
   var none=document.getElementById('rnone');if(none)none.hidden=!list.length||shown>0;
+  var count=document.getElementById('rcount');if(count)count.textContent=(q||cat?shown+' of ':'')+list.length+' report'+(list.length===1?'':'s')+(q||cat?' shown':'');
+  // The search and filter live in the address, so a link or a reload shows the same list.
+  if(!keepUrl){var s=[];if(cat)s.push('cat='+encodeURIComponent(cat));if(raw)s.push('q='+encodeURIComponent(raw));try{history.replaceState(null,'','#reports'+(s.length?'?'+s.join('&'):''));}catch(e){}}
 }
-function setCat(c){cat=c;var bs=document.querySelectorAll('[data-cat]');for(var i=0;i<bs.length;i++)bs[i].setAttribute('aria-pressed',bs[i].getAttribute('data-cat')===c?'true':'false');applyReports();}
+function setCat(c,keepUrl){cat=c;var bs=document.querySelectorAll('[data-cat]');for(var i=0;i<bs.length;i++)bs[i].setAttribute('aria-pressed',bs[i].getAttribute('data-cat')===c?'true':'false');applyReports(keepUrl);}
 function setMode(card,m){if(!card)return;card.classList.toggle('detailed',m==='detailed');var bs=card.querySelectorAll('[data-m]');for(var i=0;i<bs.length;i++)bs[i].setAttribute('aria-pressed',bs[i].getAttribute('data-m')===m?'true':'false');}
-function show(){
-  var raw=location.hash.slice(1),h;
+// After following a link: on a narrow screen the list sits above the page, so go to the page itself, and move the
+// keyboard focus to the new heading so a screen reader says where you are.
+function land(el,heading,moved){
+  if(el&&moved&&(el.hasAttribute('data-report')||window.innerWidth<=760))el.scrollIntoView();else window.scrollTo(0,0);
+  if(moved&&heading&&heading.focus){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}
+}
+function show(e){
+  var raw=location.hash.slice(1),h,moved=!!e||!!raw;
   try{h=decodeURIComponent(raw)}catch(e){h=raw}
-  if(!caps||h==='reports'||h.indexOf('report/')===0){
+  if(!caps||h==='reports'||h.indexOf('reports?')===0||h.indexOf('report/')===0){
     setView('reports');
+    if(h.indexOf('reports?')===0){
+      var ps=h.slice(8).split('&'),qv='',cv='';
+      for(var n=0;n<ps.length;n++){var kv=ps[n].split('=');if(kv[0]==='q')qv=kv.slice(1).join('=');if(kv[0]==='cat')cv=kv.slice(1).join('=');}
+      var qin=document.getElementById('rq');if(qin)qin.value=qv;setCat(cv,true);
+    }
     var t=h.indexOf('report/')===0?h.slice(7):null,el=null,rs=document.querySelectorAll('[data-report]');
     for(var r=0;r<rs.length;r++)if(rs[r].getAttribute('data-report')===t)el=rs[r];
     // A linked report is always shown, even when the search or a filter had hidden it.
-    if(el){if(el.hidden){var q=document.getElementById('rq');if(q)q.value='';setCat('');}el.scrollIntoView();}else window.scrollTo(0,0);
+    if(el&&el.hidden){var q=document.getElementById('rq');if(q)q.value='';setCat('',true);}
+    land(el,el?el.querySelector('h3'):document.querySelector('.reports h2'),!!e||!!el);
     return;
   }
   setView('caps');
@@ -211,7 +243,7 @@ function show(){
   var links=document.querySelectorAll('nav a[href]');
   for(var j=0;j<links.length;j++){if(links[j].getAttribute('href')==='#'+(view.indexOf('spec:')===0?'spec/'+view.slice(5):view)){links[j].setAttribute('aria-current','page');for(var p=links[j].parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}else links[j].removeAttribute('aria-current');}
   if(h.indexOf('foundations/')===0){var cards=document.querySelectorAll('[data-card]');var t=h.slice(12),hit=null;for(var k=0;k<cards.length;k++){var c=cards[k].getAttribute('data-card');if(c===t){hit=cards[k];break}if(!hit&&c.slice(-('/'+t).length)==='/'+t)hit=cards[k]}if(hit)hit.scrollIntoView();}
-  else window.scrollTo(0,0);
+  else{var pg=document.querySelector('.page.on');land(pg,pg?pg.querySelector('h2'):null,moved);}
 }
 function sort(){
   var key=document.getElementById('sort-by').value,btn=document.getElementById('sort-dir'),dir=btn.getAttribute('data-dir');
@@ -227,15 +259,24 @@ function sort(){
 function capSearch(){
   var q=this.value.trim().toLowerCase(),items=document.querySelectorAll('nav li[data-text]');
   for(var i=items.length-1;i>=0;i--){var li=items[i];li.hidden=!(!q||li.getAttribute('data-text').indexOf(q)>=0||li.querySelector('li[data-text]:not([hidden])'));}
-  var none=document.getElementById('cnone');if(none)none.hidden=!q||!!document.querySelector('nav li[data-text]:not([hidden])');
+  var left=document.querySelectorAll('nav li[data-text]:not([hidden])').length;
+  var none=document.getElementById('cnone');if(none)none.hidden=!q||left>0;
+  var count=document.getElementById('ccount');if(count)count.textContent=q?left+' match'+(left===1?'':'es'):'';
 }
+// "/" jumps to the search of the tab you're on, as on most docs sites.
+document.addEventListener('keydown',function(e){
+  if(e.key!=='/'||e.ctrlKey||e.metaKey||e.altKey)return;
+  var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;
+  var on=document.querySelector('.view.on'),box=on?on.querySelector('input[type=search]'):null;
+  if(box){e.preventDefault();box.focus();}
+});
 document.addEventListener('click',function(e){
   var b=e.target.closest?e.target.closest('button'):null;if(!b)return;
   if(b.hasAttribute('data-cat'))setCat(b.getAttribute('data-cat'));
   else if(b.hasAttribute('data-m'))setMode(b.closest('[data-report]'),b.getAttribute('data-m'));
   else if(b.hasAttribute('data-all')){var cs=document.querySelectorAll('[data-report]');for(var i=0;i<cs.length;i++)if(cs[i].querySelector('[data-m]'))setMode(cs[i],b.getAttribute('data-all'));}
 });
-var rq=document.getElementById('rq');if(rq)rq.addEventListener('input',applyReports);
+var rq=document.getElementById('rq');if(rq)rq.addEventListener('input',function(){applyReports();});
 var cq=document.getElementById('cq');if(cq)cq.addEventListener('input',capSearch);
 if(caps){
 document.getElementById('sort-by').addEventListener('change',sort);
@@ -287,7 +328,7 @@ function subPage(p, path) {
   // First-time-reader intro, above How it works and the requirements (spec: living-docs "Capability intro").
   const intro = p.intro ?? {};
   return `<section class="page" data-page="spec:${esc(path)}"><div class="main">
-<div class="crumb">${p.crumb.map(esc).join(' › ')}</div><h2>${esc(p.title)}</h2>${p.specName ? `<p class="specname">${esc(p.specName)}</p>` : ''}${p.purpose && !intro.short ? `<p class="purpose">${esc(p.purpose)}</p>` : ''}
+${p.crumb.length > 1 ? `<div class="crumb">${p.crumb.map(esc).join(' › ')}</div>` : ''}<h2>${esc(p.title)}</h2>${p.specName ? `<p class="specname">${esc(p.specName)}</p>` : ''}${p.purpose && !intro.short ? `<p class="purpose">${esc(p.purpose)}</p>` : ''}
 ${intro.short ? `<div class="lead">${inlineMd(intro.short)}</div>` : ''}${intro.when ? `<h3 class="ih">You use it when</h3>${inlineMd(intro.when)}` : ''}
 ${p.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('')}${p.how ? `<div class="how"><b>How it works, roughly</b>${linkCards(p.how)}</div>` : ''}
 ${intro.points ? `<h3 class="ih">Key points</h3>${inlineMd(intro.points)}` : ''}
@@ -326,55 +367,68 @@ ${m.noSpecChanges?.length ? `<section class="history"><h3>Other archived changes
 
 // ---------- Reports tab (spec: living-docs "Reports tab", "Search on each tab", "Reports and capabilities linked both ways") ----------
 
-const tableHtml = t => `<table><thead><tr>${t.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-const sectionBody = s => (s.text || s.table ? `${s.text ? inlineMd(s.text) : ''}${s.table ? tableHtml(s.table) : ''}` : '<p class="empty">None recorded.</p>');
+const tableHtml = t => `<div class="tablewrap"><table><thead><tr>${t.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const partHtml = p => (p.type === 'table' ? tableHtml(p) : p.type === 'code' ? `<pre><code>${esc(p.text)}</code></pre>` : inlineMd(p.text));
+/** A section's text, tables and code in file order (older parsed models without `parts` fall back to text + table). */
+function sectionBody(s) {
+  const parts = s.parts ?? [...(s.text ? [{ type: 'text', text: s.text }] : []), ...(s.table ? [{ type: 'table', ...s.table }] : [])];
+  return parts.length ? parts.map(partHtml).join('') : '<p class="empty">None recorded.</p>';
+}
+const partWords = s => (s.parts ?? []).flatMap(p => (p.type === 'table' ? [...p.headers, ...p.rows.flat()] : [p.text]));
+const words = list => list.filter(Boolean).join(' ').replace(/\s+/g, ' ').toLowerCase();
+const plainCount = (c, n) => `${n} requirement${n === 1 ? '' : 's'} ${{ Added: 'added', Changed: 'changed', Removed: 'removed', Renamed: 'renamed' }[c]}`;
 
-/** One report card. Sections keep their file order; a heading the page doesn't know sits with the section before it. */
+/**
+ * One report card. Known sections keep their file order, the detailed ones behind the switch. Text before the first
+ * section shows above them, and a heading the page doesn't know always shows in the short view (a hand edit is
+ * never hidden). The card is keyed by its folder, so two changes with the same name never share a link.
+ */
 function reportCard(r, pages) {
   const counted = r.categories.filter(c => COUNTED.includes(c)), judged = r.categories.filter(c => !COUNTED.includes(c));
-  const chips = [...counted.map(c => `<span class="chip">${esc(c)}${r.counts?.[c] ? ` ${r.counts[c]}` : ''}</span>`), ...judged.map(c => `<span class="chip judged">${esc(c)}</span>`)].join('');
-  // A capability links to its page in the Capabilities tab; on a reports-only page (pages null) it's plain text.
-  const caps = r.capabilities.map(p => (pages?.[p] ? `<a href="#spec/${esc(p)}">${esc(p)}</a>` : `<code>${esc(p)}</code>`)).join('');
-  const short = [], detail = [];
-  let inDetail = false;
+  const chips = [...counted.map(c => `<span class="chip counted"${r.counts?.[c] ? ` title="${esc(plainCount(c, r.counts[c]))}"` : ''}>${esc(c)}${r.counts?.[c] ? ` <b>${r.counts[c]}</b>` : ''}</span>`), ...judged.map(c => `<span class="chip judged">${esc(c)}</span>`)].join('');
+  // A capability shows its plain title and links to its page in the Capabilities tab (pages null: reports-only page).
+  const capTitle = p => pages?.[p]?.title || p;
+  const caps = r.capabilities.map(p => (pages?.[p] ? `<a href="#spec/${esc(p)}" title="${esc(p)}">${esc(capTitle(p))}</a>` : `<code>${esc(p)}</code>`)).join('');
+  const lead = [], short = [], detail = [];
   for (const s of r.sections) {
-    if (s.key) inDetail = s.detailed;
     const body = s.key === 'capabilities' && r.capabilities.length ? `<div class="caplinks">${caps}</div>` : sectionBody(s);
-    if (inDetail) detail.push(`<h4>${esc(s.title)}</h4>${body}`);
+    if (!s.title) lead.push(`<div class="rlead">${body}</div>`);
+    else if (s.key && s.detailed) detail.push(`<h4>${esc(s.title)}</h4>${body}`);
     else short.push(`<dt>${esc(s.title)}</dt><dd${s.key === 'know' ? ' class="know"' : ''}>${body}</dd>`);
   }
-  const text = [r.title, r.change, ...r.categories, ...r.capabilities, ...r.sections.flatMap(s => [s.title, s.text, ...(s.table ? [...s.table.headers, ...s.table.rows.flat()] : [])])]
-    .filter(Boolean).join(' ').replace(/\s+/g, ' ').toLowerCase();
+  const shortWords = words([r.title, r.change, ...r.categories, ...r.capabilities, ...r.capabilities.map(capTitle), ...r.sections.filter(s => !(s.key && s.detailed)).flatMap(s => [s.title, s.text, ...partWords(s)])]);
+  const allWords = words([shortWords, ...r.sections.filter(s => s.key && s.detailed).flatMap(s => [s.title, s.text, ...partWords(s)])]);
   const toggle = detail.length ? '<div class="mode" role="group" aria-label="How much to show"><button type="button" data-m="short" aria-pressed="true">Short</button><button type="button" data-m="detailed" aria-pressed="false">Detailed</button></div>' : '';
-  const meta = [r.date, `${r.archived ? 'archived' : 'active'} change ${r.change}`, r.capabilities.length ? `${r.capabilities.length} ${r.capabilities.length === 1 ? 'capability' : 'capabilities'}` : 'no spec changes'].filter(Boolean);
-  return `<article class="report" data-report="${esc(r.change)}" data-cats="${esc(r.categories.join('|'))}" data-text="${esc(text)}">
-<div class="rhead"><div><h3><a href="#report/${esc(r.change)}">${esc(r.title || r.change)}</a></h3><p class="meta">${meta.map(esc).join(' · ')}</p></div>${toggle}</div>
-${chips ? `<div class="chips">${chips}</div>` : ''}<dl>${short.join('')}</dl>${detail.length ? `<div class="detail">${detail.join('')}</div>` : ''}</article>`;
+  const meta = [r.date, `${r.archived ? 'archived' : 'active'} change ${r.change}`, r.capabilities.length ? `${r.capabilities.length} ${r.capabilities.length === 1 ? 'capability' : 'capabilities'}` : 'no spec changes', detail.length ? '' : 'short report'].filter(Boolean);
+  return `<article class="report" data-report="${esc(r.folder ?? r.change)}" data-cats="${esc(r.categories.join('|'))}" data-text="${esc(allWords)}" data-text-short="${esc(shortWords)}">
+<div class="rhead"><div><h3><a href="#report/${esc(r.folder ?? r.change)}">${esc(r.title || r.change)}</a></h3><p class="meta">${meta.map(esc).join(' · ')}</p></div>${toggle}</div>
+${chips ? `<div class="chips">${chips}</div>` : ''}${lead.join('')}<dl>${short.join('')}</dl>${detail.length ? `<div class="detail">${detail.join('')}</div>` : ''}</article>`;
 }
 
 function reportsView(m, on) {
   const reports = m.reports ?? [];
   const cats = [...COUNTED, ...JUDGED].filter(c => reports.some(r => r.categories.includes(c)));
   const filters = cats.length ? `<div class="rbar" role="group" aria-label="Filter by category"><button type="button" class="chip" data-cat="" aria-pressed="true">All</button>${cats.map(c => `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}</div>
-<p class="legend"><span class="chip">Solid</span> categories are counted from the change's specs. <span class="chip judged">Outlined</span> ones were suggested in the draft and confirmed by you.</p>` : '';
-  const body = reports.length ? `<div class="rbar"><input type="search" id="rq" placeholder="Search reports, decisions and findings" aria-label="Search reports"><button type="button" class="chip" data-all="short">All short</button><button type="button" class="chip" data-all="detailed">All detailed</button></div>
-${filters}${reports.map(r => reportCard(r, m.reportsOnly ? null : m.pages)).join('\n')}<p class="empty" id="rnone" hidden>No report matches. Clear the search or pick All.</p>`
+<p class="legend"><span class="chip counted">Solid</span> categories are counted from the change's specs, with the number of requirements. <span class="chip judged">Dashed</span> ones were suggested in the draft and confirmed when the report was kept.</p>` : '';
+  const body = reports.length ? `<div class="rbar"><input type="search" id="rq" placeholder="Search reports, decisions and findings (press /)" aria-label="Search reports"><div class="mode" role="group" aria-label="Show every report"><button type="button" data-all="short">All short</button><button type="button" data-all="detailed">All detailed</button></div></div>
+${filters}<p class="legend" id="rcount" role="status" aria-live="polite">${reports.length} report${reports.length === 1 ? '' : 's'}</p>${reports.map(r => reportCard(r, m.reportsOnly ? null : m.pages)).join('\n')}<p class="empty" id="rnone" hidden>No report matches. Clear the search or pick All.</p>`
     : '<p class="empty">No reports kept yet. Run <code>/kit:report</code> on a change, read the draft, then say keep to add it here.</p>';
   return `<div class="view${on ? ' on' : ''}" data-view="reports"><main class="reports"><h2>Reports</h2>
 <p class="purpose">One report per change, newest first. Each opens short. Switch to Detailed for the decisions, review findings and loose ends.</p>
 ${body}</main></div>`;
 }
 
+
 export function renderPage(m) {
   const only = !!m.reportsOnly;
-  const tabs = `<header class="top"><a class="brand" href="${only ? '#reports' : '#overview'}">${esc(m.title)}</a><div class="tabs" role="navigation" aria-label="Views">${only ? '' : '<a href="#overview" data-tab="caps">Capabilities</a>'}<a href="#reports" data-tab="reports">Reports<span class="n">${(m.reports ?? []).length}</span></a></div></header>`;
+  const tabs = `<header class="top"><h1 class="brand"><a href="${only ? '#reports' : '#overview'}">${esc(m.title)}</a></h1><div class="tabs" role="navigation" aria-label="Views">${only ? '' : '<a href="#overview" data-tab="caps">Capabilities</a>'}<a href="#reports" data-tab="reports">Reports<span class="n">${(m.reports ?? []).length}</span></a></div></header>`;
   let caps = '';
   if (!only) {
     const tree = sortTree(m.tree ?? []);
     const pages = Object.keys(m.pages).sort().map(p => subPage(m.pages[p], p)).join('\n');
     caps = `<div class="view caps on" data-view="caps">
 <nav aria-label="Docs"><p class="built">Living docs${m.builtFrom ? ` · built from ${esc(m.builtFrom)}` : ''}</p>
-<input type="search" id="cq" class="search" placeholder="Search capabilities" aria-label="Search capabilities">
+<input type="search" id="cq" class="search" placeholder="Search capabilities (press /)" aria-label="Search capabilities"><p class="sr" id="ccount" role="status" aria-live="polite"></p>
 <div class="sort"><label for="sort-by">Sort</label><select id="sort-by"><option value="updated" selected>Last updated</option><option value="created">Created</option><option value="name">Name</option></select><button type="button" id="sort-dir" data-dir="desc">Newest first</button></div>
 <div class="grp">App</div><ul><li><a href="#foundations">Foundations</a></li><li><a href="#tools">Tools</a></li></ul>
 <div class="grp">Products</div>${tree.length ? `<ul data-tree>${treeItems(tree, m.pages)}</ul>` : '<p class="empty" style="margin-left:10px">No specs yet.</p>'}

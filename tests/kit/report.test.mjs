@@ -24,9 +24,13 @@ function change(d, rel, { specs = {}, files = ['proposal.md', 'design.md', 'task
   w(d, `${rel}/.openspec.yaml`, meta);
   for (const [cap, text] of Object.entries(specs)) w(d, `${rel}/specs/${cap}/spec.md`, text);
 }
-const draft = (d, body, front = {}) => {
+const REST = '\n## Why\nW.\n\n## You should know\n- K.\n\n## Still open\nNothing.\n\n## How it was checked\nnpm test.\n\n## Capabilities\n- api\n';
+const DETAIL = '\n## Decisions\nNone.\n\n## Different from the plan\nNone.\n\n## Review findings\nNone recorded.\n\n## Loose ends\nNone.\n';
+/** A complete draft: `body` is the What section (or the whole body when `whole`), the rest of the mode is added. */
+const draft = (d, body, front = {}, whole = false) => {
   const f = { change: 'a-api', date: '2026-11-30', mode: 'short', categories: 'Feature, Added', ...front };
-  const text = `---\n${Object.entries(f).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n# Report: ${f.change}\n\n${body ?? '## What\nAn API.\n'}`;
+  const rest = whole ? '' : REST + (f.mode === 'detailed' ? DETAIL : '');
+  const text = `---\n${Object.entries(f).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n# Report: ${f.change}\n\n${body ?? '## What\nAn API.\n'}${rest}`;
   w(d, 'draft.md', text);
   return 'draft.md';
 };
@@ -47,7 +51,7 @@ test('a missing change and an ambiguous name are errors', () => {
   change(d, 'openspec/changes/archive/2026-10-05-b-ui');
   change(d, 'openspec/changes/archive/2026-11-01-b-ui');
   assert.throws(() => findChange(d, 'nope'), /change not found: nope/);
-  assert.throws(() => findChange(d, 'b-ui'), /more than one change matches "b-ui".*Name it with its date/);
+  assert.throws(() => findChange(d, 'b-ui'), /more than one archived change is called "b-ui".*Name it with its date/);
   assert.equal(findChange(d, '2026-11-01-b-ui').date, '2026-11-01');
   assert.throws(() => findChange(d, '../x'), /kebab-case/);
 });
@@ -145,10 +149,16 @@ test('the same files give the same facts twice, and commits come from both folde
   assert.deepEqual(one.commits.map(c => c.subject), ['plan a-api', 'archive a-api']);
 });
 
-// 2.1 keep (spec: change-reports "Keep writes the report file", "Report categories")
+// 2.1 keep (spec: change-reports "Keep writes the report file", "Report categories", "Reports describe verified work")
+/** An active change with one ADDED requirement (so Added is counted) and a passing verify report. */
+function verified(d, name = 'a-api') {
+  change(d, `openspec/changes/${name}`, { specs: { api: `## ADDED Requirements\n\n${REQ('x')}` } });
+  runVerify({ dir: d, change: name, registry: reg, run: pass });
+}
+
 test('Keep on an active change writes report.md and nothing else', () => {
   const d = project();
-  change(d, 'openspec/changes/a-api');
+  verified(d);
   const before = fs.readdirSync(path.join(d, 'openspec/changes/a-api')).sort();
   const r = keep({ dir: d, change: 'a-api', file: draft(d) });
   assert.equal(r.rel, 'openspec/changes/a-api/report.md');
@@ -159,7 +169,7 @@ test('Keep on an active change writes report.md and nothing else', () => {
 
 test('Report already kept: refused without --replace, replaced with it', () => {
   const d = project();
-  change(d, 'openspec/changes/a-api');
+  verified(d);
   keep({ dir: d, change: 'a-api', file: draft(d) });
   assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, '## What\nSecond.\n') }), /already exists: ask the user, then re-run with --replace/);
   assert.match(fs.readFileSync(path.join(d, 'openspec/changes/a-api/report.md'), 'utf8'), /An API/);
@@ -169,15 +179,67 @@ test('Report already kept: refused without --replace, replaced with it', () => {
 
 test('Suggested category corrected: only the fixed list is kept, an unknown category is refused', () => {
   const d = project();
-  change(d, 'openspec/changes/a-api');
+  verified(d);
   assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { categories: 'Bugfix, Added' }) }), /unknown category: Bugfix/);
   keep({ dir: d, change: 'a-api', file: draft(d, null, { categories: '[Fix, Added]' }) });
   assert.deepEqual(parseReport(fs.readFileSync(path.join(d, 'openspec/changes/a-api/report.md'), 'utf8')).categories, ['Fix', 'Added']);
 });
 
-test('keep checks the front block: change name, date, mode', () => {
+test('keep refuses counted categories that differ from the counts', () => {
+  const d = project();
+  verified(d);
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { categories: 'Fix' }) }), /counted categories must be exactly what the specs count: Added \(the draft has none\)/);
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { categories: 'Fix, Added, Removed' }) }), /the draft has Added, Removed/);
+});
+
+test('keep refuses a draft missing a section of its mode, or with the sections out of order; a section of your own may sit anywhere', () => {
+  const d = project();
+  verified(d);
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, '## What\nx\n', {}, true) }), /missing sections for a short report: Why, You should know, Still open, How it was checked, Capabilities/);
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, `## What\nx\n${REST}`, { mode: 'detailed' }, true) }), /missing sections for a detailed report: Decisions, Different from the plan, Review findings, Loose ends/);
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, `${REST}\n## What\nx\n`, {}, true) }), /the sections must be in this order: What, Why/);
+  keep({ dir: d, change: 'a-api', file: draft(d, `## My notes\nmine\n\n## What\nx\n${REST}${DETAIL}`, { mode: 'detailed' }, true) });
+  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/a-api/report.md'), 'utf8'), /## My notes/);
+});
+
+test('keep refuses a category in the wrong case', () => {
+  const d = project();
+  verified(d);
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { categories: 'fix, Added' }) }), /unknown category: fix/);
+});
+
+test('a requirement heading inside a fenced code block is not counted', () => {
+  const d = project();
+  change(d, 'openspec/changes/a-api', { specs: { api: `## ADDED Requirements\n\n${REQ('x')}\nExample:\n\`\`\`\n### Requirement: not real\n\`\`\`\n` } });
+  assert.deepEqual(facts({ dir: d, change: 'a-api' }).counts, { added: 1, changed: 0, removed: 0, renamed: 0 });
+});
+
+test('keep refuses an active change that is not verified yet', () => {
   const d = project();
   change(d, 'openspec/changes/a-api');
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { categories: 'Fix' }) }), /isn't verified yet \(verify: missing\): run \/kit:verify first/);
+  runVerify({ dir: d, change: 'a-api', registry: reg, run: () => ({ status: 1, out: 'boom' }) });
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { categories: 'Fix' }) }), /verify: fail/);
+});
+
+test('keep refuses a report.md that is a link or a folder', () => {
+  const d = project();
+  verified(d);
+  fs.mkdirSync(path.join(d, 'openspec/changes/a-api/report.md'));
+  assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d), replace: true }), /is not a plain file \(a link or a folder\)/);
+  fs.rmdirSync(path.join(d, 'openspec/changes/a-api/report.md'));
+  w(d, 'elsewhere.txt', 'keep me');
+  let linked = true;
+  try { fs.symlinkSync(path.join(d, 'elsewhere.txt'), path.join(d, 'openspec/changes/a-api/report.md')); } catch { linked = false; /* no symlink rights on this machine */ }
+  if (linked) {
+    assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d), replace: true }), /is not a plain file/);
+    assert.equal(fs.readFileSync(path.join(d, 'elsewhere.txt'), 'utf8'), 'keep me');
+  }
+});
+
+test('keep checks the front block: change name, date, mode', () => {
+  const d = project();
+  verified(d);
   assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { change: 'other' }) }), /names change "other"/);
   assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { mode: 'long' }) }), /mode must be short or detailed/);
   assert.throws(() => keep({ dir: d, change: 'a-api', file: draft(d, null, { date: 'today' }) }), /date must be YYYY-MM-DD/);
@@ -185,11 +247,48 @@ test('keep checks the front block: change name, date, mode', () => {
   assert.throws(() => keep({ dir: d, change: 'a-api', file: 'bare.md' }), /no front block/);
 });
 
-test('keep into an archived folder', () => {
+test('keep into an archived folder (no verify needed)', () => {
   const d = project();
   change(d, 'openspec/changes/archive/2026-11-06-verify-test-timeout');
-  const r = keep({ dir: d, change: 'verify-test-timeout', file: draft(d, null, { change: 'verify-test-timeout' }) });
+  const r = keep({ dir: d, change: 'verify-test-timeout', file: draft(d, null, { change: 'verify-test-timeout', categories: 'Fix' }) });
   assert.equal(r.rel, 'openspec/changes/archive/2026-11-06-verify-test-timeout/report.md');
+});
+
+// Review fixes (verify 2026-12-04)
+test('an active change wins over an archived one with the same name; the dated name reaches the archive', () => {
+  const d = project();
+  change(d, 'openspec/changes/foo');
+  change(d, 'openspec/changes/archive/2026-11-01-foo');
+  assert.equal(findChange(d, 'foo').archived, false);
+  assert.equal(findChange(d, '2026-11-01-foo').archived, true);
+});
+
+test('a verify.md whose data lacks items is unreadable, never a crash', () => {
+  const d = project();
+  change(d, 'openspec/changes/a-api');
+  w(d, 'openspec/changes/a-api/verify.md', '# Verify\n<!-- kit-verify-data {"change":"a-api"} -->\n');
+  const f = facts({ dir: d, change: 'a-api' });
+  assert.equal(f.verify.result, 'unreadable');
+  assert.equal(f.reportable, false);
+  assert.ok(f.missing.some(m => m.startsWith('verify.md (not the kit')));
+  assert.ok(!f.sources.some(s => s.endsWith('verify.md')));
+});
+
+test('commits: only this change, not an earlier change with the same name', () => {
+  const d = project();
+  const git = (...a) => spawnSync('git', a, { cwd: d, encoding: 'utf8' });
+  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't'); git('config', 'commit.gpgsign', 'false');
+  const at = date => ({ ...process.env, GIT_AUTHOR_DATE: `${date}T12:00:00`, GIT_COMMITTER_DATE: `${date}T12:00:00` });
+  const commit = (msg, date) => spawnSync('git', ['commit', '-qm', msg], { cwd: d, env: at(date) });
+  const archive = (from, to) => { fs.mkdirSync(path.join(d, 'openspec/changes/archive'), { recursive: true }); fs.renameSync(path.join(d, from), path.join(d, to)); };
+  change(d, 'openspec/changes/foo', { meta: 'created: 2026-10-01\n' });
+  git('add', '.'); commit('plan old foo', '2026-10-01');
+  archive('openspec/changes/foo', 'openspec/changes/archive/2026-10-02-foo');
+  git('add', '-A'); commit('archive old foo', '2026-10-02');
+  change(d, 'openspec/changes/foo', { meta: 'created: 2026-11-01\n' });
+  git('add', '.'); commit('plan new foo', '2026-11-01');
+  assert.deepEqual(facts({ dir: d, change: 'foo' }).commits.map(c => c.subject), ['plan new foo']);
+  assert.deepEqual(facts({ dir: d, change: '2026-10-02-foo' }).commits.map(c => c.subject), ['plan old foo', 'archive old foo']);
 });
 
 // 2.2 parseReport (spec: change-reports "Report file format")
@@ -260,4 +359,20 @@ test('parseReport: a short report, CRLF, and no front block do not throw', () =>
   assert.equal(r.mode, 'short');
   assert.deepEqual(r.sections.map(s => s.key), ['what', 'why', 'know', 'open', 'checked', 'capabilities']);
   assert.equal(parseReport('## What\nx\n').mode, 'short');
+});
+
+test('parseReport keeps text before the first section, as a section with no title', () => {
+  const r = parseReport('---\nchange: a\n---\n# Title\n\nA line I added.\n\n## What\nx\n');
+  assert.equal(r.title, 'Title');
+  assert.deepEqual(r.sections.map(s => [s.key, s.title, s.text]), [[null, '', 'A line I added.'], ['what', 'What', 'x']]);
+  assert.deepEqual(parseReport('Before the title.\n# Title\n## What\nx\n').sections[0].text, 'Before the title.\n# Title');
+});
+
+test('parseReport: a heading inside a code block is text, and every table in a section is kept', () => {
+  const r = parseReport('## What\nRun:\n```\n## not a heading\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nBetween.\n\nC | D\n--- | ---\n3 | 4\n');
+  assert.equal(r.sections.length, 1);
+  assert.deepEqual(r.sections[0].parts.map(p => p.type), ['text', 'code', 'table', 'text', 'table']);
+  assert.equal(r.sections[0].parts[1].text, '## not a heading');
+  assert.deepEqual(r.sections[0].parts[4], { type: 'table', headers: ['C', 'D'], rows: [['3', '4']] });
+  assert.deepEqual(r.sections[0].table.rows, [['1', '2']]);
 });

@@ -10,7 +10,7 @@ import { laneMap } from './lanes.mjs';
 import { loadRegistry } from './setup.mjs';
 import { locate, pathWith } from './locate.mjs';
 import { knowledgeDir, listKnowledge, prdLink, withoutSection } from './knowledge.mjs';
-import { pageStatus } from './docs.mjs';
+import { pageStatus, REPORTS_PAGE } from './docs.mjs';
 import { verifyStatus } from './verify.mjs';
 import { decisionStatus, openLine, archivedOpen, archivedLine } from './decisions.mjs';
 import { readLooseEnds, isOpen as looseOpen } from './loose-ends.mjs';
@@ -140,8 +140,10 @@ export function worktreeState(dir) {
 
 /** kit-docs: a one-line reminder when the docs page is older than the newest archive (spec: skill-routing
  *  "Stale docs page suggested"). Never the next step itself. `page` is docs.mjs scan().page. */
-export function docsLine(page) {
-  return page?.exists && page.stale ? 'docs page is older than the last archive; run /kit:docs' : null;
+export function docsLine(page, reportsPage = null) {
+  if (page?.exists) return page.stale ? 'docs page is older than the last archive; run /kit:docs' : null;
+  // change-reports: a reports-only page (no living docs) goes stale the same way, e.g. a report still says "active".
+  return reportsPage?.exists && reportsPage.stale ? 'reports page is older than the last archive: ask /kit:report to rebuild the page' : null;
 }
 
 /** openspec-2-migration D8: the project's OpenSpec skills as files on disk (no CLI call). */
@@ -448,7 +450,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const registry = loadRegistry(ri >= 0 ? args[ri + 1] : undefined);
   const openspec = fs.existsSync(path.join(dir, 'openspec')) ? openspecJson('list --json', dir) : { root: null, changes: [] };
   let docs = null;
-  try { docs = docsLine(pageStatus(dir)); } catch { /* no docs reminder */ }
+  try { docs = docsLine(pageStatus(dir), pageStatus(dir, REPORTS_PAGE)); } catch { /* no docs reminder */ }
   const wts = worktreeState(dir);
   const wt = worktreeLine(wts);
   const s = suggest({ worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {

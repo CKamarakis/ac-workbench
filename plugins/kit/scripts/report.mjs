@@ -10,30 +10,33 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readState, result, deltaRequirements } from './verify.mjs';
 import { readDecisions } from './decisions.mjs';
-import { COUNTED, JUDGED, CATEGORIES, MODES, frontBlock, listValue } from './report-format.mjs';
+import { COUNTED, JUDGED, CATEGORIES, MODES, SECTIONS, frontBlock, listValue, parseReport } from './report-format.mjs';
 
-const posix = p => p.split(path.sep).join('/');
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 const NAME = /^(\d{4}-\d{2}-\d{2}-)?[a-z0-9][a-z0-9-]*$/;
 const dirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
 
 /**
- * The change by name, active or archived; an archived one by its name with or without the date prefix.
- * Errors when none or more than one matches. { change, folder, rel, path, archived, date }.
+ * The change by name: an active change by its folder name first (it wins over an archived one with the same name),
+ * else an archived one by its name with or without the date prefix. Errors when none matches, or when a bare name
+ * matches more than one archived change. { change, folder, rel, path, archived, date }.
  */
 export function findChange(dir, name) {
   if (!name || !NAME.test(name)) throw new Error('--change <name> is required (kebab-case, with or without the date)');
   const root = path.join(dir, 'openspec', 'changes');
-  const bare = DATED.exec(name)?.[2] ?? name;
+  const at = rel => path.join(dir, ...rel.split('/'));
+  if (name !== 'archive' && dirs(root).includes(name)) {
+    const rel = `openspec/changes/${name}`;
+    return { change: name, folder: name, rel, archived: false, date: null, path: at(rel) };
+  }
   const hits = [];
-  for (const n of dirs(root)) if (n !== 'archive' && n === name) hits.push({ change: n, folder: n, rel: `openspec/changes/${n}`, archived: false, date: null });
   for (const n of dirs(path.join(root, 'archive'))) {
     const m = DATED.exec(n);
-    if (n === name || (m && m[2] === bare && !DATED.test(name))) hits.push({ change: m ? m[2] : n, folder: n, rel: `openspec/changes/archive/${n}`, archived: true, date: m ? m[1] : null });
+    if (n === name || (m && m[2] === name)) hits.push({ change: m ? m[2] : n, folder: n, rel: `openspec/changes/archive/${n}`, archived: true, date: m ? m[1] : null });
   }
   if (!hits.length) throw new Error(`change not found: ${name} (looked in openspec/changes/ and openspec/changes/archive/)`);
-  if (hits.length > 1) throw new Error(`more than one change matches "${name}": ${hits.map(h => h.rel).join(', ')}. Name it with its date.`);
-  return { ...hits[0], path: path.join(dir, ...hits[0].rel.split('/')) };
+  if (hits.length > 1) throw new Error(`more than one archived change is called "${name}": ${hits.map(h => h.folder).join(', ')}. Name it with its date.`);
+  return { ...hits[0], path: at(hits[0].rel) };
 }
 
 const read = f => { try { return fs.readFileSync(f, 'utf8').replace(/^﻿/, ''); } catch { return null; } };
@@ -45,12 +48,24 @@ function tasksDone(text) {
   return { done: boxes.filter(b => b[1] !== ' ').length, total: boxes.length };
 }
 
-/** The change's commits, oldest first, from both its active and its archived folder paths. */
-function commits(dir, c) {
+const git = (dir, args) => { const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8' }); return r.status === 0 ? r.stdout : null; };
+
+/**
+ * The change's commits, oldest first, from its active and its archived folder paths. Only this change's: from its
+ * `created:` date on, and for an archived one up to the commit that archived it, so another change that once had
+ * the same name doesn't count.
+ */
+function commits(dir, c, created) {
   const paths = [`openspec/changes/${c.change}`, ...(c.archived ? [c.rel] : [])];
-  const r = spawnSync('git', ['log', '--reverse', '--format=%h%x09%cs%x09%s', '--', ...paths], { cwd: dir, encoding: 'utf8' });
-  if (r.status !== 0) return [];
-  return r.stdout.split(/\r?\n/).filter(Boolean).map(l => { const [hash, date, ...s] = l.split('\t'); return { hash, date, subject: s.join('\t') }; });
+  const range = [];
+  if (c.archived) {
+    const added = (git(dir, ['log', '--diff-filter=A', '--format=%H', '--', c.rel]) ?? '').split(/\r?\n/).filter(Boolean);
+    if (added.length) range.push(added.at(-1));
+  }
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(created ?? '') ? [`--since=${created}T00:00:00`] : [];
+  const out = git(dir, ['log', '--reverse', '--format=%h%x09%cs%x09%s', ...since, ...range, '--', ...paths]);
+  if (out == null) return [];
+  return out.split(/\r?\n/).filter(Boolean).map(l => { const [hash, date, ...s] = l.split('\t'); return { hash, date, subject: s.join('\t') }; });
 }
 
 const FINDING_SOURCES = ['security', 'code', 'spec', 'probe', 'ui', 'browser'];
@@ -68,7 +83,9 @@ export function facts({ dir, change }) {
   const counts = specs ? { added: specs.added, changed: specs.modified, removed: specs.removed, renamed: specs.renamed } : null;
   const counted = counts ? COUNTED.filter(k => counts[k.toLowerCase()] > 0) : [];
 
-  const vState = readState(file('verify.md'));
+  // A report whose data lacks the parts every kit report has (a hand edit, an older or foreign format) is unreadable.
+  const raw = readState(file('verify.md'));
+  const vState = raw && Array.isArray(raw.items) ? { ...raw, overrides: Array.isArray(raw.overrides) ? raw.overrides : [] } : null;
   const verify = vState ? {
     result: result(vState), date: vState.date ?? null, commit: vState.commit ?? null,
     tests: (vState.tests ?? []).map(t => ({ script: t.script, result: t.result })),
@@ -80,7 +97,9 @@ export function facts({ dir, change }) {
     overrides: vState.overrides ?? [],
     ok: vState.ok ?? null,
   } : { result: fs.existsSync(file('verify.md')) ? 'unreadable' : 'missing' };
-  if (vState === null && fs.existsSync(file('verify.md')) && !missing.includes('verify.md')) missing.push('verify.md (not the kit\'s, or unreadable)');
+  const sources = SOURCES.filter(f => !missing.includes(f) && !(f === 'verify.md' && !vState));
+  if (!vState && fs.existsSync(file('verify.md'))) missing.push('verify.md (not the kit\'s, or unreadable)');
+  const created = /^\s*created:\s*(\S+)/m.exec(meta)?.[1] ?? null;
 
   const dState = readDecisions(file('decisions.md'));
   const decisions = dState ? (dState.items ?? []).map(i => ({ id: i.id, kind: i.kind, text: i.text, status: i.status, answer: i.answer ?? null, written: i.written ?? null })) : null;
@@ -88,7 +107,7 @@ export function facts({ dir, change }) {
   return {
     change: c.change, folder: c.folder, rel: c.rel, archived: c.archived, date: c.date,
     report: fs.existsSync(file('report.md')) ? `${c.rel}/report.md` : null,
-    sources: SOURCES.filter(f => !missing.includes(f)).map(f => `${c.rel}/${f}`),
+    sources: sources.map(f => `${c.rel}/${f}`),
     missing,
     tasks: tasksDone(read(file('tasks.md'))),
     skipSpecs,
@@ -99,7 +118,7 @@ export function facts({ dir, change }) {
     reportable: c.archived || verify.result === 'pass' || verify.result === 'overridden',
     verify,
     decisions,
-    commits: commits(dir, c),
+    commits: commits(dir, c, created),
   };
 }
 
@@ -117,8 +136,24 @@ export function keep({ dir, change, file: draft, replace = false }) {
   const cats = listValue(fields.categories);
   const unknown = cats.filter(x => !CATEGORIES.includes(x));
   if (unknown.length) throw new Error(`unknown categor${unknown.length === 1 ? 'y' : 'ies'}: ${unknown.join(', ')}. Use ${JUDGED.join(', ')} (confirmed) or ${COUNTED.join(', ')} (counted).`);
+  // Counted categories come from the facts, never from the draft (spec: change-reports "Report categories"), and an
+  // active change needs a passing or overridden verify (D10).
+  const f = facts({ dir, change: c.folder });
+  if (!f.reportable) throw new Error(`${c.change} isn't verified yet (verify: ${f.verify.result}): run /kit:verify first`);
+  const counted = cats.filter(x => COUNTED.includes(x));
+  if (counted.join() !== f.counted.join()) throw new Error(`counted categories must be exactly what the specs count: ${f.counted.join(', ') || 'none'} (the draft has ${counted.join(', ') || 'none'})`);
+  // The page reads fixed headings: every section of the mode, in its order. A heading of the user's own may sit anywhere.
+  const known = parseReport(text).sections.filter(s => s.key).map(s => s.key);
+  const want = SECTIONS.filter(s => fields.mode === 'detailed' || !s.detailed);
+  const missing = want.filter(s => !known.includes(s.key)).map(s => s.title);
+  if (missing.length) throw new Error(`the draft is missing ${missing.length === 1 ? 'a section' : 'sections'} for a ${fields.mode} report: ${missing.join(', ')}`);
+  const order = known.filter(k => want.some(s => s.key === k));
+  if (order.join() !== want.map(s => s.key).join()) throw new Error(`the sections must be in this order: ${want.map(s => s.title).join(', ')}`);
   const out = path.join(c.path, 'report.md');
-  const existed = fs.existsSync(out);
+  let st = null;
+  try { st = fs.lstatSync(out); } catch { /* none yet */ }
+  if (st && !st.isFile()) throw new Error(`${c.rel}/report.md is not a plain file (a link or a folder): remove it by hand first`);
+  const existed = !!st;
   if (existed && !replace) throw new Error(`${c.rel}/report.md already exists: ask the user, then re-run with --replace`);
   fs.writeFileSync(out, text.replace(/\r\n?/g, '\n'));
   return { file: out, rel: `${c.rel}/report.md`, replaced: existed };

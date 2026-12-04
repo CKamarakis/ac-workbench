@@ -78,8 +78,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" build --dir .
    1. Confirm the suggested categories first, unless the user already did. Only confirmed ones are written. If the user corrects one (e.g. "it's a Fix, not a Feature"), use theirs.
    2. Write the final draft, front block included, to a file in your scratchpad (never in the project).
    3. If `facts.report` is set, a report is already kept: ask with **AskUserQuestion** whether to replace it ("Replace it", "Keep the old one"). Run `keep` with `--replace` only on a yes.
-   4. `report.mjs keep --dir . --change <name> --file <scratchpad file> [--replace]`. If it refuses a category or the front block, fix the draft and run it again.
+   4. `report.mjs keep --dir . --change <name> --file <scratchpad file> [--replace]`. It checks the draft the way the page will read it: the front block, every section of the mode in order, the counted categories exactly as `facts.counted`, and for an active change a passing or overridden verify. If it refuses, fix the draft (or say why the change can't be reported yet) and run it again.
    5. `report.mjs build --dir .` and pass on what it prints in one line: the docs page when the project has `knowledge/docs/`, else `knowledge/reports/index.html`.
+
+**Rebuild the page only.** When the user asks to rebuild the reports page (for example `/kit:next` says it's older than the last archive), run `report.mjs build --dir .` and pass on its line. Draft nothing.
 
 ## Rules
 

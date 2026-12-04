@@ -21,6 +21,9 @@ evals/**/sandbox/
 # Impeccable decision-page scratch (session-local)
 .impeccable/questions/
 
+# Impeccable critique snapshots: they record the target's full local path (repo-privacy), so they stay local
+.impeccable/critique/
+
 # Last passing smoke run (npm run smoke; read by npm run smoke:check)
 .smoke-pass.json
 

@@ -35,7 +35,7 @@
 
 - [x] 6.1 Add smoke steps to `tools/smoke.mjs`: facts, keep and build in the throwaway project without docs (reports-only page), then with docs (Reports tab). Verify that `npm run smoke` passes.
 - [x] 6.2 Bump the kit to 2.1.0 in `plugin.json`, and add a CHANGELOG entry and a README section for `/kit:report` and the new tabs. Verify that `npm test` passes (the version tests).
-- [ ] 6.3 In this repo, draft the capability intros with `/kit:docs` and rebuild the page. Write the files only after the user says yes. Verify by opening `knowledge/docs/index.html` and checking it against the mock-up.
+- [x] 6.3 In this repo, draft the capability intros with `/kit:docs` and rebuild the page. Write the files only after the user says yes. Verify by opening `knowledge/docs/index.html` and checking it against the mock-up.
 
 ## Workflow follow-up
 

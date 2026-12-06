@@ -84,9 +84,9 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.0.0: openspec-2-migration archived and merged 2026-11-28 (OpenSpec 2.2.0, /openspec-* skill names, skills per project).
-Now: github-issue-fixes (issues #2, #3, #4, kit 2.0.1) verified and archived 2026-12-01, merged into main; change-reports (/kit:report, Reports tab, capability intros) planned and ready 2026-11-29, build in a worktree.
-Next: README refresh for 2.0. M14 T4 (verify spike) waits.
+Kit 2.1.0 is the next release (2.0.0, 2.0.1 and 2.1.0 published together; no more bumps before it). Merged on main: github-issue-fixes (2.0.1) and change-reports (/kit:report) 2026-12-06; tool review 2026-12-05 (OpenSpec 2.3.0).
+Now: kit-close (/kit:close after archive, report visibility) planned 2026-12-06, part of 2.1.0.
+Next: README rewrite (copy, cold-read test), smoke, push main, tag v2.1.0, GitHub release, close issues #2-#4. M14 T4 (verify spike) waits.
 Open: L37 clear an old resume note when a track becomes active again.
 
 ## Waiting on you

@@ -79,8 +79,8 @@ tools:
       trust: Active open-source project (Fission-AI)
       reversibility: Delete openspec/, .agents/skills/ and the .claude/ generated files
       license: MIT
-    reviewed_version: 2.2.0
-    reviewed_on: 2026-11-27
+    reviewed_version: 2.3.0
+    reviewed_on: 2026-12-05
     phases: [brainstorm, artifacts, plan, build, verify, close]
     skills:
       brainstorm: /openspec-explore
@@ -164,7 +164,7 @@ tools:
       reversibility: Remove from the project's enabledPlugins
       license: MIT
     reviewed_version: 7.0.2
-    reviewed_on: 2026-11-27
+    reviewed_on: 2026-12-05
     # No phases of its own: the kit calls subagent-driven-development (subagent build, with tasks.md as the plan) and
     # test-driven-development (test-first) during /openspec-apply-change when design.md's Safeguards choose them.
     overlaps: [openspec]
@@ -200,7 +200,7 @@ tools:
       reversibility: Unset core.hooksPath
       license: MIT
     reviewed_version: 8.30.1
-    reviewed_on: 2026-10-01
+    reviewed_on: 2026-12-05
     verdicts:
       - date: 2026-09-29
         status: adopted
@@ -257,8 +257,8 @@ tools:
       trust: Official GitHub tool
       reversibility: Uninstall via winget
       license: MIT
-    reviewed_version: 2.102.0
-    reviewed_on: 2026-10-19
+    reviewed_version: 2.106.1
+    reviewed_on: 2026-12-05
     verdicts:
       - date: 2026-10-01
         status: adopted
@@ -359,7 +359,7 @@ tools:
       reversibility: Nothing installed
       license: Part of Claude Code
     reviewed_version: Claude Code 2026-10
-    reviewed_on: 2026-10-07
+    reviewed_on: 2026-12-05
     phases: [review]
     skills:
       review: /code-review
@@ -389,7 +389,7 @@ tools:
       reversibility: claude plugin marketplace remove ac-workbench (also uninstalls the kit everywhere)
       license: Own work
     reviewed_version: none
-    reviewed_on: 2026-10-14
+    reviewed_on: 2026-12-05
     verdicts:
       - date: 2026-10-14
         status: adopted
@@ -445,8 +445,8 @@ tools:
       trust: Microsoft project
       reversibility: npm uninstall -g @playwright/cli; remove the skills folder
       license: Apache-2.0
-    reviewed_version: 0.1.22
-    reviewed_on: 2026-10-19
+    reviewed_version: 0.1.25
+    reviewed_on: 2026-12-05
     verdicts:
       - date: 2026-10-01
         status: later
@@ -479,7 +479,7 @@ tools:
       reversibility: npx ctx7 remove
       license: MIT
     reviewed_version: readme 2026-10-01
-    reviewed_on: 2026-10-19
+    reviewed_on: 2026-12-05
     verdicts:
       - date: 2026-10-01
         status: later
@@ -641,7 +641,7 @@ tools:
       reversibility: Remove the skill folders
       license: MIT
     reviewed_version: 2d22863
-    reviewed_on: 2026-10-19
+    reviewed_on: 2026-12-05
     phases: [ui-polish]
     skills:
       ui-polish: /review-animations, /improve-animations (motion only)

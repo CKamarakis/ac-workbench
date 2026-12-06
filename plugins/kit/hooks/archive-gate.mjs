@@ -159,6 +159,16 @@ function archived(event, projectDir) {
   return null;
 }
 
+/** Does the project's OpenSpec config hold the kit's after-archive close action (kit-close D2)? A line check, no YAML parser. */
+export function hasCloseAction(projectDir) {
+  for (const f of ['config.yaml', 'config.yml']) {
+    let t;
+    try { t = fs.readFileSync(path.join(projectDir, 'openspec', f), 'utf8'); } catch { continue; }
+    return /^lifecycle:/m.test(t) && /^\s+kit-close:\s*$/m.test(t) && /^\s+action:\s*kit-close\s*$/m.test(t);
+  }
+  return false;
+}
+
 /** On an allowed archive: reminders about open decisions (build-readiness D6) and the docs page (kit-docs D5), or null.
  *  Never a block. */
 export function reminder(event, projectDir) {
@@ -171,10 +181,14 @@ export function reminder(event, projectDir) {
   if (line) parts.push(`Kit reminder for "${change}": ${line} (openspec/changes/${change}/decisions.md). Tell the user; the archive is not blocked.`);
   // High-risk change without the user's OK before merge: shown like an open decision, never a block (build-safeguards D7).
   if (verifyStatus({ dir: projectDir, change }).okPending) parts.push(`Kit reminder for "${change}": this is a high-risk change and the user's OK before merge isn't recorded yet (verify.mjs ok). Tell the user; the archive is not blocked.`);
-  if (fs.existsSync(path.join(projectDir, 'knowledge', 'docs'))) {
-    const kit = process.env.CLAUDE_PLUGIN_ROOT || '${CLAUDE_PLUGIN_ROOT}';
-    parts.push(`Kit reminder: this project uses the living docs. After the archive (spec sync), ask the user whether to rebuild the docs page (node "${kit}/scripts/docs.mjs" build --dir .) and include knowledge/docs/index.html in the archive commit.`);
-  }
+  // kit-close D3 (spec: quality-gates "Docs page rebuild at archive"): suggest /kit:close, which rebuilds the docs page.
+  // With the kit's lifecycle action in the OpenSpec config, the archive workflow offers it itself; a plain
+  // `openspec archive` doesn't, and the hook can't tell the two apart, so the line says when to skip it.
+  const docs = fs.existsSync(path.join(projectDir, 'knowledge', 'docs')) ? ' It rebuilds the docs page (this project uses the living docs),' : ' It';
+  const what = `${docs} updates the roadmap, offers a report, commits, then asks once before merging back, pushing and removing the worktree.`;
+  parts.push(hasCloseAction(projectDir)
+    ? `Kit reminder: after the archive (spec sync), if OpenSpec's archive workflow didn't already offer the kit's close action, suggest /kit:close ${change} to the user.${what}`
+    : `Kit reminder: after the archive (spec sync), suggest /kit:close ${change} to the user.${what}`);
   return parts.length ? parts.join(' ') : null;
 }
 

@@ -145,22 +145,22 @@ function openspecVersions(registry, dir, deps) {
     warnings.push(`Couldn't read the OpenSpec version (\`openspec --version\` printed "${firstLine(r.stdout)}"); this kit version needs OpenSpec ${OPENSPEC_NEEDS} or newer: ${install}`);
     return { warnings, tools, tooOld: true };
   }
-  if (!cli) return { warnings, tools };
+  if (!cli) return { warnings, tools, cli };
   const older = tested && compareVersions(cli, tested) < 0;
   const tooOld = compareVersions(cli, OPENSPEC_NEEDS) < 0;
   if (tooOld) warnings.push(`This kit version needs OpenSpec ${OPENSPEC_NEEDS} or newer (tested ${tested ?? OPENSPEC_NEEDS}); this machine has ${cli}. Finish any open OpenSpec changes first, then update: ${install}`);
   else if (older) warnings.push(`OpenSpec ${cli} is older than the kit tested (${tested}); update it: ${install}`);
   if (tooOld) return { warnings, tools, tooOld };
   // D9: below the tested CLI (or before 2.x) the dry run isn't run; the warning above already says what to do.
-  if (!fs.existsSync(path.join(dir, 'openspec')) || older || compareVersions(cli, DRY_RUN_SINCE) < 0) return { warnings, tools };
+  if (!fs.existsSync(path.join(dir, 'openspec')) || older || compareVersions(cli, DRY_RUN_SINCE) < 0) return { warnings, tools, cli };
   // A config set to another scope is a conflict (configAction): no update that could write skills outside the project.
   const cf = configFile(dir);
   const scope = cf ? configScope(read(path.join(dir, cf))) : null;
-  if (scope && scope !== 'project') return { warnings, tools };
+  if (scope && scope !== 'project') return { warnings, tools, cli };
   const c = openspecSkillsCheck(dir, deps);
   if (c.error) warnings.push(skillsCheckWarning(c.error));
   else if (c.stale) tools.push({ name: OPENSPEC_SKILLS, tier: 'global', status: entry?.status ?? 'adopted', action: 'update', from: `${c.files} file(s) out of date`, tested: cli, to: cli, command: 'openspec update', note: OPENSPEC_UPDATE_NOTE, why: "this project's OpenSpec skills" });
-  return { warnings, tools };
+  return { warnings, tools, cli };
 }
 
 function toolAction(entry, dir, deps) {
@@ -296,12 +296,14 @@ export function planProject({ dir, type = null, optIn = [], registry = loadRegis
     : { id: 'openspec', kind: 'run', action: 'run', command: OPENSPEC_INIT });
   const cfgId = configFile(abs);
   const cfg = cfgId ? norm(read(path.join(abs, cfgId))) : null;
+  // kit-close D2: the after-archive close action needs OpenSpec 2.3 or newer.
+  const lifecycle = !!os_.cli && compareVersions(os_.cli, LIFECYCLE_SINCE) >= 0;
   if (!hasOpenspec && os_.tooOld) { /* no init, so no config to point yet */ }
-  else if (!hasOpenspec) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'after-init', reason: 'point context at docs/project-context.md after openspec init' });
+  else if (!hasOpenspec) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'after-init', lifecycle, reason: `point context at docs/project-context.md${lifecycle ? ' and add the kit\'s after-archive close action' : ''} after openspec init` });
   // openspec-2-migration D12: openspec/ without a config gets one now (an AFTER step would find no file to edit).
-  else if (cfg == null) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'create', content: configAction('schema: spec-driven\n', { scope: !os_.tooOld }).content });
+  else if (cfg == null) actions.push({ id: 'openspec/config.yaml', kind: 'file', action: 'create', content: configAction('schema: spec-driven\n', { scope: !os_.tooOld, lifecycle }).content });
   // OpenSpec reads config.yml when there's no config.yaml: that file is the one to change (verify, code review).
-  else actions.push(configAction(cfg, { scope: !os_.tooOld, id: cfgId }));
+  else actions.push(configAction(cfg, { scope: !os_.tooOld, lifecycle, id: cfgId }));
 
   // tools by tier
   const { chosen, offered } = selectTools(registry, { type, optIn });
@@ -341,7 +343,7 @@ export function configFile(dir) {
   return null;
 }
 
-export function configAction(cfg, { scope = true, id = 'openspec/config.yaml' } = {}) {
+export function configAction(cfg, { scope = true, lifecycle = false, id = 'openspec/config.yaml' } = {}) {
   cfg = cfg.replace(/\r\n/g, '\n');
   const missing = [];
   let result = cfg;
@@ -360,6 +362,12 @@ export function configAction(cfg, { scope = true, id = 'openspec/config.yaml' } 
   const sc = scope ? withSkillsScope(result) : result;
   if (sc == null) missing.push(`the config has "skillsScope: ${configScope(result)}"; the kit keeps OpenSpec skills per project: change it to ${SKILLS_SCOPE_LINE} yourself`);
   else result = sc;
+  // lifecycle: only with OpenSpec 2.3 or newer, which knows the key (kit-close D2).
+  if (lifecycle) {
+    const lc = withCloseAction(result);
+    if (typeof lc === 'string') result = lc;
+    else missing.push(lc.conflict);
+  }
   if (missing.length) return { id, kind: 'file', action: 'conflict', reason: missing.join('; ') };
   if (result === cfg) return { id, kind: 'file', action: 'same' };
   return { id, kind: 'file', action: 'differs', content: result, diff: lineDiff(cfg, result) };
@@ -414,6 +422,67 @@ export function withTasksRule(cfg) {
   const itemIndent = item && item[1].length >= indent.length ? item[1] : indent + indent;
   lines.splice(tasks + 1, 0, `${itemIndent}${TASKS_ITEM}`);
   return lines.join('\n');
+}
+
+// kit-close D2 (spec: project-starter "Close starts after an archive"): OpenSpec 2.3 lifecycle actions. The wording is
+// the one checked in kit-close task 1.1; mode suggest is the user's choice (decision D1).
+export const LIFECYCLE_SINCE = '2.3.0';
+export const CLOSE_ACTION = [
+  '    kit-close:',
+  '      title: Finish the change with the kit',
+  '      instructions: |',
+  '        Run /kit:close for the archived change (use the Skill tool with skill kit:close), passing the change name.',
+  "        If the kit isn't installed in this project, skip this action.",
+];
+export const CLOSE_TRIGGER = ['    - on: change.archive.completed', '      action: kit-close', '      mode: suggest'];
+const CLOSE_BY_HAND = `add the kit's close action under lifecycle yourself: actions.kit-close (instructions: run /kit:close for the archived change) and a trigger on change.archive.completed, mode suggest`;
+
+/**
+ * Adds the kit's `kit-close` action and its trigger to the config's `lifecycle:` block (creating the block when there
+ * is none), keeping every other action and trigger. Returns the config, or { conflict } when the block can't be safely
+ * extended (flow style, other indents) or already holds a different `kit-close` (spec: "Existing lifecycle actions kept").
+ */
+export function withCloseAction(cfg) {
+  const lines = cfg.split('\n');
+  const start = lines.findIndex(l => /^lifecycle:/.test(l));
+  if (start < 0) return cfg.replace(/\s*$/, '\n') + ['', 'lifecycle:', '  actions:', ...CLOSE_ACTION, '  triggers:', ...CLOSE_TRIGGER, ''].join('\n');
+  if (!/^lifecycle:\s*(#.*)?$/.test(lines[start])) return { conflict: CLOSE_BY_HAND };
+  let end = start + 1;
+  while (end < lines.length && (!lines[end].trim() || /^\s/.test(lines[end]))) end++;
+  while (end > start + 1 && !lines[end - 1].trim()) end--; // trailing blank lines belong after the block
+  const body = lines.slice(start + 1, end);
+  if (body.some(l => l.trim() && !/^\s*#/.test(l) && /^\S|^ (?! )/.test(l))) return { conflict: CLOSE_BY_HAND };
+  const keyAt = k => body.findIndex(l => new RegExp(`^  ${k}:`).test(l));
+  const section = k => {
+    const i = keyAt(k);
+    if (i < 0) return null;
+    if (!new RegExp(`^  ${k}:\\s*(#.*)?$`).test(body[i])) return { bad: true };
+    let j = i + 1;
+    while (j < body.length && (!body[j].trim() || /^ {3,}/.test(body[j]))) j++;
+    return { i, j };
+  };
+  const acts = section('actions'), trigs = section('triggers');
+  if (acts?.bad || trigs?.bad) return { conflict: CLOSE_BY_HAND };
+  // The kit's action already there: the same text is fine, a different one is the user's to sort out.
+  const at = acts ? body.slice(acts.i + 1, acts.j).findIndex(l => /^    kit-close:\s*$/.test(l)) : -1;
+  let hasAction = false;
+  if (at >= 0) {
+    const from = acts.i + 1 + at;
+    let to = from + 1;
+    while (to < acts.j && (!body[to].trim() || /^ {5,}/.test(body[to]))) to++;
+    while (to > from + 1 && !body[to - 1].trim()) to--;
+    if (body.slice(from, to).join('\n') !== CLOSE_ACTION.join('\n')) return { conflict: `the config already has a different kit-close action; ${CLOSE_BY_HAND}` };
+    hasAction = true;
+  }
+  const hasTrigger = trigs ? body.slice(trigs.i + 1, trigs.j).some(l => /^\s+action:\s*kit-close\s*$/.test(l)) : false;
+  if (hasAction && hasTrigger) return cfg;
+  // Each insert at the end of its section (or of the block), applied from the bottom up so earlier indexes stay right.
+  const ops = [];
+  if (!hasAction) ops.push(acts ? { at: acts.j, add: CLOSE_ACTION } : { at: 0, add: ['  actions:', ...CLOSE_ACTION] });
+  if (!hasTrigger) ops.push(trigs ? { at: trigs.j, add: CLOSE_TRIGGER } : { at: body.length, add: ['  triggers:', ...CLOSE_TRIGGER] });
+  const out = [...body];
+  for (const op of ops.sort((a, b) => b.at - a.at)) out.splice(op.at, 0, ...op.add);
+  return [...lines.slice(0, start + 1), ...out, ...lines.slice(end)].join('\n');
 }
 
 /** Appends the pointer as the last line of an existing `context: |` block; null when context isn't a block. */

@@ -18,8 +18,8 @@ Build after change-reports is archived and merged into main (design Risks).
 
 ## 4. Starting close
 
-- [ ] 4.1 In `start-plan.mjs`, plan the `kit-close` lifecycle action for OpenSpec ≥ 2.3, add it to an existing `lifecycle:` block, or show a conflict (design D2, risks). Verify with `tests/kit/start-plan.test.mjs` cases for "New project on OpenSpec 2.3", "OpenSpec 2.2", "User has their own action" and "Re-sync with the action already there", and that the planned config passes `openspec lifecycle actions` in the smoke test.
-- [ ] 4.2 In `archive-gate.mjs` `reminder()`, suggest `/kit:close` instead of the docs rebuild, and stay silent when the config holds the `kit-close` action (design D3). Verify with hooks tests for "Project with a docs page", "Project without docs" and "Close action configured".
+- [x] 4.1 In `start-plan.mjs`, plan the `kit-close` lifecycle action for OpenSpec ≥ 2.3, add it to an existing `lifecycle:` block, or show a conflict (design D2, risks). Verify with `tests/kit/start-plan.test.mjs` cases for "New project on OpenSpec 2.3", "OpenSpec 2.2", "User has their own action" and "Re-sync with the action already there", and that the planned config passes `openspec lifecycle actions` in the smoke test.
+- [x] 4.2 In `archive-gate.mjs` `reminder()`, suggest `/kit:close` instead of the docs rebuild, and stay silent when the config holds the `kit-close` action (design D3). Verify with hooks tests for "Project with a docs page", "Project without docs" and "Close action configured".
 
 ## 5. Report visibility
 

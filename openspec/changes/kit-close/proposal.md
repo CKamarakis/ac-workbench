@@ -50,6 +50,6 @@ archive ──► lifecycle action (OpenSpec ≥ 2.3)  ─┐
 ## Impact
 
 - New: `plugins/kit/skills/close/SKILL.md`, `plugins/kit/scripts/close.mjs`, tests, evals, smoke steps.
-- Changed: `hooks/archive-gate.mjs` (reminder), `scripts/start-plan.mjs` (lifecycle action in the config), `scripts/report.mjs` and `scripts/docs.mjs` / `docs-page.mjs` (visibility), `scripts/lanes.mjs` (routing line, close lane), `toolkit.yaml` (new phase `finish` after `close`, owned by `/kit:close`; `close` stays OpenSpec's archive).
+- Changed: `hooks/archive-gate.mjs` (reminder), `scripts/start-plan.mjs` (lifecycle action in the config), `scripts/report.mjs` and `scripts/docs.mjs` / `docs-page.mjs` (visibility), `scripts/lanes.mjs` (routing line, close lane), `toolkit.yaml` (new phase `finish` after `docs`, owned by `/kit:close`; `close` stays OpenSpec's archive).
 - No new dependencies. Push uses git, visibility uses `gh` when present (without `gh` or a GitHub remote: "unknown", still asked).
 - Ships in kit 2.1.0, no extra version bump.

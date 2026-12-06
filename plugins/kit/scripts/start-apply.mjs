@@ -80,7 +80,8 @@ export function applyProject(opts) {
       if (!run(a.command, a.id)) continue;
       if (a.id === 'openspec') {
         const cfgPath = path.join(dir, 'openspec', 'config.yaml');
-        const c = configAction(read(cfgPath) ?? 'schema: spec-driven\n');
+        const lifecycle = !!plan.actions.find(x => x.id === 'openspec/config.yaml' && x.action === 'after-init')?.lifecycle;
+        const c = configAction(read(cfgPath) ?? 'schema: spec-driven\n', { lifecycle });
         if (c.action === 'differs') { fs.writeFileSync(cfgPath, c.content); out.written.push('openspec/config.yaml'); }
       }
       continue;
@@ -92,7 +93,7 @@ export function applyProject(opts) {
     else if (a.action === 'after-init' && !out.written.includes('openspec/config.yaml')) {
       const cfgPath = path.join(dir, 'openspec', 'config.yaml');
       const cfg = read(cfgPath);
-      const c = cfg == null ? null : configAction(cfg);
+      const c = cfg == null ? null : configAction(cfg, { lifecycle: !!a.lifecycle });
       if (c?.action === 'differs') { fs.writeFileSync(cfgPath, c.content); out.written.push('openspec/config.yaml'); }
     }
   }

@@ -193,7 +193,7 @@ test('pass + 2 open decisions -> allowed, with a reminder; pass + 0 open -> no o
   assert.equal(reminder(bash('openspec archive add-x'), d), null, 'denied archives get no reminder');
   runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
   assert.equal(gate(bash('openspec archive add-x'), d), null);
-  assert.equal(reminder(bash('openspec archive add-x'), d), null);
+  assert.doesNotMatch(reminder(bash('openspec archive add-x'), d), /decisions still open/); // only the close suggestion (kit-close D3)
   for (const t of ['a', 'b']) addDecision({ dir: d, change: 'add-x', kind: 'confirm', text: t, from: 'x' });
   later({ dir: d, change: 'add-x', id: 'D1' });
   assert.equal(gate(bash('openspec archive add-x'), d), null, 'open decisions never block');
@@ -205,20 +205,28 @@ test('pass + 2 open decisions -> allowed, with a reminder; pass + 0 open -> no o
   assert.match(j.hookSpecificOutput.additionalContext, /2 decisions still open/);
 });
 
-// kit-docs 5.1: docs page rebuild reminder at archive
+// kit-docs 5.1, kit-close 4.2 (spec: quality-gates "Docs page rebuild at archive"): the archive suggests /kit:close
 const passing = () => { const d = kitProject(); runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) }); return d; };
-test('kit-docs: pass + knowledge/docs present -> reminder names the docs page rebuild', () => {
+test('quality-gates: Project with a docs page - the agent is told to suggest /kit:close, which rebuilds the docs page', () => {
   const d = passing();
   w(d, 'knowledge/docs/index.html', '<html></html>');
   const r = reminder(bash('openspec archive add-x'), d);
-  assert.match(r, /docs page/);
-  assert.match(r, /docs\.mjs" build --dir \./);
-  assert.match(r, /knowledge\/docs\/index\.html in the archive commit/);
+  assert.match(r, /suggest \/kit:close add-x to the user\. It rebuilds the docs page/);
+  assert.doesNotMatch(r, /docs\.mjs" build/);
 });
 
-test('kit-docs: pass + no knowledge/docs -> no docs text', () => {
+test('quality-gates: Project without docs - /kit:close is suggested, with no docs page step', () => {
   const d = passing();
-  assert.equal(reminder(bash('openspec archive add-x'), d), null);
+  const r = reminder(bash('openspec archive add-x'), d);
+  assert.match(r, /suggest \/kit:close add-x to the user\. It updates the roadmap/);
+  assert.doesNotMatch(r, /docs page/);
+});
+
+test('quality-gates: Close action configured - suggest /kit:close only if the archive workflow did not offer it', () => {
+  const d = passing();
+  w(d, 'openspec/config.yaml', 'schema: spec-driven\nlifecycle:\n  actions:\n    kit-close:\n      instructions: |\n        Run /kit:close.\n  triggers:\n    - on: change.archive.completed\n      action: kit-close\n      mode: suggest\n');
+  const r = reminder(bash('openspec archive add-x'), d);
+  assert.match(r, /if OpenSpec's archive workflow didn't already offer the kit's close action, suggest \/kit:close add-x/);
 });
 
 test('kit-docs: pass + 2 open decisions + knowledge/docs -> both texts', () => {
@@ -350,7 +358,7 @@ test('archive of a high-risk change without the OK: allowed, with an OK reminder
   assert.equal(gate(bash('openspec archive add-x'), d), null);
   assert.match(reminder(bash('openspec archive add-x'), d), /OK before merge isn't recorded yet .*the archive is not blocked/);
   setOk({ dir: d, change: 'add-x' });
-  assert.equal(reminder(bash('openspec archive add-x'), d), null);
+  assert.doesNotMatch(reminder(bash('openspec archive add-x'), d), /OK before merge/);
 });
 
 // build-safeguards 4.3 (spec: tool-review "Review reminder at session start")

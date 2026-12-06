@@ -42,8 +42,8 @@
   - Checked in task 1.1 (see Risks): the archive skill offers the action after the move and, on a yes, starts the named skill with the change name.
 - **D3 The archive gate's message becomes the fallback.**
   - The message after an archive now suggests `/kit:close` instead of the docs rebuild.
-  - It stays silent when the config holds the `kit-close` action, so the user isn't told twice.
   - It also covers a plain `openspec archive` from the CLI, which runs no actions.
+  - When the config holds the `kit-close` action, the message says to suggest close only if the archive workflow didn't already offer it. The hook sees only the command: it can't tell an `openspec archive` run inside the archive skill (which offers the action) from one run alone. Changed at build; the plan had the message silent then, which would have missed the plain CLI archive.
 - **D4 Order: write locally, then one question.**
   - Order: roadmap, docs, report, one commit, then the question, merge (`--ff-only`), push, `git worktree remove` + `git branch -d`.
   - The roadmap and docs go into the archive's commit (this repo's rule: roadmap and OpenSpec in one commit).
@@ -60,7 +60,7 @@
     - The docs page is built without the Reports tab.
     - The reports-only page (from change-reports) holds them.
   - Alternative: keep reports in the committed docs page but out of git as files. Rejected: the page would leak them.
-- **D8 New phase `finish`** after `close` in `toolkit.yaml`, owned by `/kit:close`. `close` stays OpenSpec's archive (one owner per phase, spec: skill-routing).
+- **D8 New phase `finish`** in `toolkit.yaml`, owned by `/kit:close`. `close` stays OpenSpec's archive (one owner per phase, spec: skill-routing). It sits after `docs` (`close, docs, finish`), because skill-routing places `docs` right after `close` and a test holds that order.
 - **D9 Ships in kit 2.1.0.** No version bump. It lands before the 2.1.0 release, with its CHANGELOG lines under 2.1.0.
 
 ## Risks / Trade-offs

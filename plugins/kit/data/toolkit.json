@@ -128,8 +128,8 @@
         "reversibility": "Delete openspec/, .agents/skills/ and the .claude/ generated files",
         "license": "MIT"
       },
-      "reviewed_version": "2.2.0",
-      "reviewed_on": "2026-11-27",
+      "reviewed_version": "2.3.0",
+      "reviewed_on": "2026-12-05",
       "phases": [
         "brainstorm",
         "artifacts",
@@ -241,7 +241,7 @@
         "license": "MIT"
       },
       "reviewed_version": "7.0.2",
-      "reviewed_on": "2026-11-27",
+      "reviewed_on": "2026-12-05",
       "overlaps": [
         "openspec"
       ],
@@ -289,7 +289,7 @@
         "license": "MIT"
       },
       "reviewed_version": "8.30.1",
-      "reviewed_on": "2026-10-01",
+      "reviewed_on": "2026-12-05",
       "verdicts": [
         {
           "date": "2026-09-29",
@@ -356,8 +356,8 @@
         "reversibility": "Uninstall via winget",
         "license": "MIT"
       },
-      "reviewed_version": "2.102.0",
-      "reviewed_on": "2026-10-19",
+      "reviewed_version": "2.106.1",
+      "reviewed_on": "2026-12-05",
       "verdicts": [
         {
           "date": "2026-10-01",
@@ -485,7 +485,7 @@
         "license": "Part of Claude Code"
       },
       "reviewed_version": "Claude Code 2026-10",
-      "reviewed_on": "2026-10-07",
+      "reviewed_on": "2026-12-05",
       "phases": [
         "review"
       ],
@@ -524,7 +524,7 @@
         "license": "Own work"
       },
       "reviewed_version": "none",
-      "reviewed_on": "2026-10-14",
+      "reviewed_on": "2026-12-05",
       "verdicts": [
         {
           "date": "2026-10-14",
@@ -594,8 +594,8 @@
         "reversibility": "npm uninstall -g @playwright/cli; remove the skills folder",
         "license": "Apache-2.0"
       },
-      "reviewed_version": "0.1.22",
-      "reviewed_on": "2026-10-19",
+      "reviewed_version": "0.1.25",
+      "reviewed_on": "2026-12-05",
       "verdicts": [
         {
           "date": "2026-10-01",
@@ -637,7 +637,7 @@
         "license": "MIT"
       },
       "reviewed_version": "readme 2026-10-01",
-      "reviewed_on": "2026-10-19",
+      "reviewed_on": "2026-12-05",
       "verdicts": [
         {
           "date": "2026-10-01",
@@ -840,7 +840,7 @@
         "license": "MIT"
       },
       "reviewed_version": "2d22863",
-      "reviewed_on": "2026-10-19",
+      "reviewed_on": "2026-12-05",
       "phases": [
         "ui-polish"
       ],

@@ -27,3 +27,8 @@ With `reports: local`, the kit SHALL add `openspec/changes/**/report.md` and the
 - **GIVEN** `"reports": "local"` and a project with `knowledge/docs/`
 - **WHEN** a report is kept and the pages are rebuilt
 - **THEN** `git status` doesn't list the report, `knowledge/docs/index.html` has no Reports tab, and `knowledge/reports/index.html` shows the report and is gitignored
+
+#### Scenario: Reports already in git
+- **GIVEN** two reports are committed, and the user answers "keep them local"
+- **WHEN** the kit saves the setting
+- **THEN** it names the two reports, says they stay in the git history and on the remote, and offers to stop tracking them (`git rm --cached`); on a yes they are untracked and kept on disk, on a no they stay tracked

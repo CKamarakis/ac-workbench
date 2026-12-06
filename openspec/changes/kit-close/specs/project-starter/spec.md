@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Close starts after an archive
-With OpenSpec 2.3 or newer, the starter SHALL plan a lifecycle action in `openspec/config.yaml` that runs `/kit:close` for the change after OpenSpec's archive workflow finishes (`change.archive.completed`, mode `auto`). It SHALL show it as part of the config diff, on the user's yes like any other config change. With an older OpenSpec it SHALL plan no action.
+With OpenSpec 2.3 or newer, the starter SHALL plan a lifecycle action in `openspec/config.yaml` that runs `/kit:close` for the change after OpenSpec's archive workflow finishes (`change.archive.completed`, mode `suggest`: OpenSpec offers it and runs it on a yes). It SHALL show it as part of the config diff, on the user's yes like any other config change. With an older OpenSpec it SHALL plan no action.
 
 #### Scenario: New project on OpenSpec 2.3
 - **GIVEN** an empty folder and OpenSpec 2.3.0 on the machine

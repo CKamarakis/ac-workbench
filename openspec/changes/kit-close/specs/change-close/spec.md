@@ -14,6 +14,11 @@ Finishes an archived change in one step: roadmap, docs page, report, one commit,
 - **WHEN** the user runs `/kit:close add-x`
 - **THEN** close says "add-x isn't archived yet: run /openspec-archive-change first" and changes nothing
 
+#### Scenario: Close run again
+- **GIVEN** `add-x` was closed before, and the user said no to the push then
+- **WHEN** the user runs `/kit:close add-x` again
+- **THEN** close says the roadmap, docs, report and commit are done, and offers only what's left: the push and the worktree removal
+
 #### Scenario: Last archived change by default
 - **GIVEN** `add-x` was archived last
 - **WHEN** the user runs `/kit:close` with no name
@@ -47,6 +52,11 @@ Close SHALL push to the branch the user names in the request, else to `close.pus
 - **WHEN** the user says "close and push to dev"
 - **THEN** the question names `dev`, and a yes pushes `dev`
 
+#### Scenario: Push fails
+- **GIVEN** the merge back succeeded and the remote rejects the push
+- **WHEN** close pushes
+- **THEN** it names the error, never forces or retries, keeps the worktree and its branch, and the summary gives the push and removal commands to run later
+
 #### Scenario: No remote
 - **GIVEN** the repo has no remote
 - **WHEN** close runs
@@ -66,7 +76,7 @@ Close SHALL check that the change's verify result is `pass` or `overridden`, tha
 - **THEN** it says the merge can't fast-forward, offers no merge or worktree removal, and suggests merging `main` into `wt/add-x` first
 
 ### Requirement: Worktree removal never forced
-Close SHALL remove the change's worktree and its `wt/<change>` branch only after the merge back succeeded, with `git worktree remove` and `git branch -d`. When git refuses, it SHALL name what is left and remove nothing.
+Close SHALL remove the change's worktree and its `wt/<change>` branch only after the merge back and the push (when one was offered) succeeded, with `git worktree remove` and `git branch -d`. When git refuses, it SHALL name what is left and remove nothing.
 
 #### Scenario: Untracked file in the worktree
 - **GIVEN** the worktree holds an untracked file

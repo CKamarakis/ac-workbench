@@ -37,8 +37,8 @@
   - The lifecycle action only starts it.
   - Alternative: put all the steps in the action's instructions. Rejected: untested, unversioned prose in each project's config, and one mistake there disables every action.
 - **D2 Action text and mode.**
-  - Action id `kit-close`, trigger `change.archive.completed`, mode `auto`. The instructions say: run `/kit:close <change>`; if the kit isn't installed, skip.
-  - `auto`, because close asks its own one question before anything outward. With `suggest` the user would be asked twice.
+  - Action id `kit-close`, trigger `change.archive.completed`, mode `suggest`. The instructions say: run `/kit:close <change>`; if the kit isn't installed, skip.
+  - `suggest` (user's choice at ready, decision D1): OpenSpec asks "run close?" after each archive, then close asks its one question before anything outward. Two questions per archive, in exchange for never starting close unasked. `auto` was the alternative.
   - Task 1.1 checks in a throwaway project that the archive skill really starts `/kit:close` from that text. If it doesn't, the fallback is spelling out "use the Skill tool with skill kit:close". If that fails too, the archive gate's message (D3) is the only trigger, and we tell the user.
 - **D3 The archive gate's message becomes the fallback.**
   - The message after an archive now suggests `/kit:close` instead of the docs rebuild.
@@ -70,3 +70,18 @@
 - [A `lifecycle:` block the kit writes badly disables the user's own actions] → The planned config is checked with `openspec lifecycle actions` before writing. A block it can't safely extend is a conflict, never rewritten.
 - [Merge back in a worktree needs the main checkout's branch free of edits that the merge would overwrite] → `--ff-only` refuses. Close names the files and stops before the push.
 - [This change MODIFIES change-reports, which isn't archived yet] → Build and archive this change only after change-reports is archived and merged.
+
+## Safeguards
+
+Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-12-06. Re-run the readiness check to change it.
+
+| Dimension | Rating | Why |
+|---|---|---|
+| Reach | high | changes the archive-gate hook's message, /kit:start's OpenSpec config output, the .claude/kit.json format and /kit:report's keep step |
+| Undo | low | reverting the commits undoes it fully; the build writes nothing outside the repo |
+| Safety | high | touches the blocking archive-gate hook and adds git pushes (network writes) |
+
+- **Recommended:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge
+- **Chosen:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge
+
+<!-- kit-safeguards-data {"date":"2026-12-06","ratings":{"reach":{"level":"high","why":"changes the archive-gate hook's message, /kit:start's OpenSpec config output, the .claude/kit.json format and /kit:report's keep step"},"undo":{"level":"low","why":"reverting the commits undoes it fully; the build writes nothing outside the repo"},"safety":{"level":"high","why":"touches the blocking archive-gate hook and adds git pushes (network writes)"}},"recommended":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok"],"chosen":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok"]} -->

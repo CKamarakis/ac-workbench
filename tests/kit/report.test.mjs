@@ -17,6 +17,8 @@ const REQ = n => `### Requirement: ${n}\nThe app SHALL ${n}.\n\n#### Scenario: s
 function project() {
   const d = tmpDir('kit-report-');
   w(d, 'package.json', '{"scripts":{"test":"node -e 0"}}');
+  // The visibility question was answered (kit-close D7); its own tests start without this.
+  w(d, '.claude/kit.json', '{"reports":"commit"}\n');
   return d;
 }
 function change(d, rel, { specs = {}, files = ['proposal.md', 'design.md', 'tasks.md'], meta = 'schema: spec-driven\n' } = {}) {

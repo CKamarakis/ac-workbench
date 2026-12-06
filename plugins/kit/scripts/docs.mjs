@@ -175,6 +175,11 @@ export function parseNote(text) {
   return { how: s['How it works, roughly'] || null, why, intro: Object.values(intro).some(Boolean) ? intro : null };
 }
 
+/** `reports` in `.claude/kit.json`: 'commit', 'local', or null when not asked yet (kit-close D7). */
+export function reportsSetting(dir) {
+  try { const v = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'kit.json'), 'utf8')).reports; return v === 'commit' || v === 'local' ? v : null; } catch { return null; }
+}
+
 /** Every kept report.md of active and archived changes, newest first (spec: living-docs "Reports tab"). */
 export function findReports(dir) {
   const root = path.join(dir, 'openspec', 'changes');
@@ -363,7 +368,9 @@ export function buildModel({ dir }) {
   const specs = findSpecs(dir);
   const archives = archivedChanges(dir);
   const und = undecided(dir, specs.map(s => s.path), warnings);
-  const reports = findReports(dir);
+  // reports: local keeps report text out of the committed docs page; they go to the local reports page (kit-close D7).
+  const reportsLocal = reportsSetting(dir) === 'local';
+  const reports = reportsLocal ? [] : findReports(dir);
   const reported = new Set(reports.filter(r => r.archived).map(r => r.folder));
   const pages = {};
   for (const s of specs) {
@@ -414,6 +421,7 @@ export function buildModel({ dir }) {
     toolsNote: pkgs ? null : 'No package.json in this project.',
     undecidedByChange,
     reports,
+    reportsLocal,
     // Archived changes that touched no spec still belong in the history (spec: living-docs "Missing sources degrade").
     noSpecChanges: archives.filter(a => !a.specPaths.length).map(({ folder, date, change, why }) => ({ folder, date, change, why })),
   };
@@ -429,9 +437,11 @@ export function build({ dir }) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, renderPage(m));
   const old = path.join(dir, ...REPORTS_PAGE);
-  let removed = null;
+  let removed = null, local = null;
+  // reports: local -> the reports go to the gitignored reports-only page instead (kit-close D7).
+  if (m.reportsLocal) local = writeReportsOnly(dir).rel;
   // Only a page the kit wrote (it carries the kit's meta tag) is removed. A file of the user's at that path stays.
-  const oldText = read(old);
+  const oldText = m.reportsLocal ? null : read(old);
   if (oldText != null && oldText.includes(`<meta name="${PAGE_MARK}"`)) {
     fs.rmSync(old);
     try { fs.rmdirSync(path.dirname(old)); } catch { /* not empty: leave the folder */ }
@@ -439,7 +449,7 @@ export function build({ dir }) {
   }
   const pages = Object.values(m.pages);
   return {
-    file, removed, reports: m.reports.length,
+    file, removed, local, reports: m.reports.length,
     counts: { specs: pages.length, requirements: pages.reduce((t, p) => t + p.requirements.length, 0), cards: m.cards.length, tools: (m.tools ?? []).reduce((t, g) => t + g.tools.length, 0), undecided: pages.reduce((t, p) => t + p.undecided.length, 0) + Object.values(m.undecidedByChange).reduce((t, l) => t + l.length, 0) },
     warnings: [...m.warnings, ...Object.entries(m.pages).flatMap(([p, pg]) => pg.warnings.map(w => `${p}: ${w}`))],
   };
@@ -453,18 +463,25 @@ export function buildReports({ dir }) {
     const r = build({ dir });
     return { file: r.file, lines: buildLines(dir, r) };
   }
+  const r = writeReportsOnly(dir);
+  return { file: r.file, lines: [`wrote ${r.rel}: ${r.reports} report${r.reports === 1 ? '' : 's'} (no living docs here, so the page has the Reports tab only)`] };
+}
+
+/** knowledge/reports/index.html with the Reports tab only: a project without the living docs, or reports kept local. */
+function writeReportsOnly(dir) {
   const reports = findReports(dir);
   const pkgName = readPackages(dir)?.name ?? null;
   const file = path.join(dir, ...REPORTS_PAGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, renderPage({ title: pkgName || path.basename(path.resolve(dir)), reportsOnly: true, reports, builtFrom: archiveFolders(dir)[0] ?? null }));
-  return { file, lines: [`wrote ${REPORTS_PAGE.join('/')}: ${reports.length} report${reports.length === 1 ? '' : 's'} (no living docs here, so the page has the Reports tab only)`] };
+  return { file, rel: REPORTS_PAGE.join('/'), reports: reports.length };
 }
 
 function buildLines(dir, r) {
   return [
     `wrote ${posix(path.relative(dir, r.file))}: ${r.counts.specs} specs, ${r.counts.requirements} requirements, ${r.counts.cards} cards, ${r.counts.tools} tools, ${r.counts.undecided} undecided, ${r.reports} report${r.reports === 1 ? '' : 's'}`,
     ...(r.removed ? [`removed ${r.removed}: the reports are now in the docs page's Reports tab`] : []),
+    ...(r.local ? [`wrote ${r.local}: reports are kept local here (reports: local), so the docs page has no Reports tab`] : []),
     ...r.warnings.map(w => `warning: ${w}`),
   ];
 }

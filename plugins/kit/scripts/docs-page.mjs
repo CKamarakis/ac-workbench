@@ -422,7 +422,9 @@ ${body}</main></div>`;
 
 export function renderPage(m) {
   const only = !!m.reportsOnly;
-  const tabs = `<header class="top"><h1 class="brand"><a href="${only ? '#reports' : '#overview'}">${esc(m.title)}</a></h1><div class="tabs" role="navigation" aria-label="Views">${only ? '' : '<a href="#overview" data-tab="caps">Capabilities</a>'}<a href="#reports" data-tab="reports">Reports<span class="n">${(m.reports ?? []).length}</span></a></div></header>`;
+  // reports: local -> the committed docs page carries no Reports tab and no report text (kit-close D7).
+  const noReports = !only && !!m.reportsLocal;
+  const tabs = `<header class="top"><h1 class="brand"><a href="${only ? '#reports' : '#overview'}">${esc(m.title)}</a></h1><div class="tabs" role="navigation" aria-label="Views">${only ? '' : '<a href="#overview" data-tab="caps">Capabilities</a>'}${noReports ? '' : `<a href="#reports" data-tab="reports">Reports<span class="n">${(m.reports ?? []).length}</span></a>`}</div></header>`;
   let caps = '';
   if (!only) {
     const tree = sortTree(m.tree ?? []);
@@ -447,7 +449,7 @@ ${toolsPage(m.tools, m.toolsNote)}
 <title>${esc(m.title)} · ${only ? 'reports' : 'docs'}</title><style>${CSS}</style></head><body>
 ${tabs}
 ${caps}
-${reportsView(m, only)}
+${noReports ? '' : reportsView(m, only)}
 <script>${SCRIPT(compareNodes.toString())}</script></body></html>
 `;
 }

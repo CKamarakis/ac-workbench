@@ -21,7 +21,7 @@ A report of one change, for the user to read and push back on. **It is drafted i
 Script, run from the project folder. If it prints `error:`, show it and stop.
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" facts --dir . --change <name> --json
-node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" keep --dir . --change <name> --file <draft.md> [--replace]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" keep --dir . --change <name> --file <draft.md> [--replace] [--reports commit|local]
 node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" build --dir .
 ```
 
@@ -79,7 +79,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" build --dir .
    2. Write the final draft, front block included, to a file in your scratchpad (never in the project).
    3. If `facts.report` is set, a report is already kept: ask with **AskUserQuestion** whether to replace it ("Replace it", "Keep the old one"). Run `keep` with `--replace` only on a yes.
    4. `report.mjs keep --dir . --change <name> --file <scratchpad file> [--replace]`. It checks the draft the way the page will read it: the front block, every section of the mode in order, the counted categories exactly as `facts.counted`, and for an active change a passing or overridden verify. If it refuses, fix the draft (or say why the change can't be reported yet) and run it again.
-   5. `report.mjs build --dir .` and pass on what it prints in one line: the docs page when the project has `knowledge/docs/`, else `knowledge/reports/index.html`.
+      - **First report in the project** (keep refuses with "first report in this project: the repo is public|private|unknown"): ask once with **AskUserQuestion**: "This repo is <public / private / of unknown visibility>. Commit reports with the project, or keep them local?" Say what public means: anyone can read a committed report. Options "Commit them" and "Keep them local" (local: gitignored, and the docs page shows no Reports tab; they go to `knowledge/reports/index.html` on this machine only). Then run keep again with `--reports commit|local`. It saves the answer in `.claude/kit.json`; never ask again.
+      - **Local, with reports already in git** (keep prints "already in git"): name them, say they stay in the git history and on the remote, and offer once to stop tracking them. On a yes: `git rm --cached <each file>` (the files stay on disk). On a no, leave them.
+      - **The user changes their mind later:** `report.mjs reports --dir . --set commit|local`, on their word.
+   5. `report.mjs build --dir .` and pass on what it prints in one line: the docs page when the project has `knowledge/docs/`, else `knowledge/reports/index.html` (with local reports: both).
 
 **Rebuild the page only.** When the user asks to rebuild the reports page (for example `/kit:next` says it's older than the last archive), run `report.mjs build --dir .` and pass on its line. Draft nothing.
 

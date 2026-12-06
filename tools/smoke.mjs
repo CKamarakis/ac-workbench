@@ -100,6 +100,8 @@ function main() {
     // its fix, never written into the settings as if installed (kit-per-project verify C2). Exit 1 for that reason only.
     { name: 'start: apply', ...node('scripts/start-apply.mjs', [...d, '--type', 'none', '--accept', 'all', '--home', home]), expect: { code: 1, line: /^(?=[\s\S]*ran\s+openspec init)(?=[\s\S]*FAILED\s+kit:[^\n]*\n[^\n]*fix: run it yourself in the project: claude plugin install kit@ac-workbench --scope project)/, noLine: /ERROR|FAILED\s+(?!\s|kit:)/, file: '.claude/kit.json' } },
     { name: 'start: files', ...local('check files', () => { for (const f of ['CLAUDE.md', 'knowledge/notes', 'openspec/config.yaml']) if (!fs.existsSync(path.join(proj, f))) throw new Error(`missing ${f}`); }) },
+    // kit-close 6.1: the after-archive close action /kit:start wrote is one OpenSpec 2.3 accepts (spec: project-starter)
+    { name: 'start: close action valid', ...openspec(['lifecycle', 'actions']), expect: { line: /change\.archive\.completed[\s\S]*kit-close \(suggest\)/ } },
     { name: 'capture: note', ...node('scripts/knowledge.mjs', ['new-note', ...d, '--title', 'Sticky notes on a board', '--body', 'Users want sticky notes they can drag.', '--date', '2026-01-01']), expect: { line: /created notes\/2026-01-01-sticky-notes-on-a-board\.md/ } },
     { name: 'prd: new', ...node('scripts/knowledge.mjs', ['new-prd', ...d, '--title', 'Canvas stickies', '--sources', 'notes/2026-01-01-sticky-notes-on-a-board.md']), expect: { line: /status Draft/, file: 'knowledge/prds/canvas-stickies.md' } },
     { name: 'prd: ready', ...node('scripts/knowledge.mjs', ['set-field', ...d, '--file', 'prds/canvas-stickies.md', '--key', 'status', '--value', 'Ready']), expect: { line: /Draft -> Ready/ } },
@@ -129,7 +131,8 @@ function main() {
     { name: 'verify: code review', ...node('scripts/verify.mjs', ['reviewed', ...c, '--source', 'code', '--how', 'skipped', '--note', 'smoke test']), expect: { line: /code: skipped/ } },
     { name: 'verify: status', ...node('scripts/verify.mjs', ['status', ...c]), expect: { line: /smoke-change: pass/ } },
     { name: 'report: facts (verified)', ...node('scripts/report.mjs', ['facts', ...c]), expect: { line: /verify: pass$/m, noLine: /no report until/ } },
-    { name: 'report: keep', ...node('scripts/report.mjs', ['keep', ...c, '--file', 'report-draft.md']), expect: { line: /wrote openspec\/changes\/smoke-change\/report\.md/ } },
+    { name: 'report: first keep asks commit or local', ...node('scripts/report.mjs', ['keep', ...c, '--file', 'report-draft.md']), expect: { code: 1, line: /first report in this project: the repo is unknown .*commit reports with the project, or keep them local\?/ } },
+    { name: 'report: keep', ...node('scripts/report.mjs', ['keep', ...c, '--file', 'report-draft.md', '--reports', 'commit']), expect: { line: /wrote openspec\/changes\/smoke-change\/report\.md/ } },
     { name: 'report: build (no docs)', ...node('scripts/report.mjs', ['build', ...d]), expect: { line: /wrote knowledge\/reports\/index\.html: 1 report/, file: 'knowledge/reports/index.html' } },
     { name: 'report: no docs folder made', ...local('check knowledge/docs', () => { if (fs.existsSync(path.join(proj, 'knowledge', 'docs'))) throw new Error('knowledge/docs was created'); }) },
     { name: 'docs: page with an open decision', ...local('mkdir knowledge/docs', () => fs.mkdirSync(path.join(proj, 'knowledge', 'docs'), { recursive: true })) },
@@ -137,6 +140,8 @@ function main() {
     { name: 'gate: allows after verify', ...hook(), expect: { line: /decision still open/, noLine: /"deny"/ } },
     { name: 'openspec: archive', ...openspec(['archive', CHANGE, '-y']), expect: { line: /archived as/, file: 'openspec/specs/canvas/stickies/spec.md' } },
     { name: 'archive: flat spec', ...local('check flat spec', () => { if (!fs.existsSync(path.join(proj, 'openspec/specs/board/spec.md'))) throw new Error('missing openspec/specs/board/spec.md'); }) },
+    // kit-close 6.1: close facts on the archived change (spec: change-close); no remote here, so nothing to push
+    { name: 'close: facts', ...node('scripts/close.mjs', ['facts', ...c]), expect: { line: /^(?=[\s\S]*change: smoke-change \(\d{4}-\d{2}-\d{2}-smoke-change\))(?=[\s\S]*verify: pass)(?=[\s\S]*push: none \(no remote\))(?=[\s\S]*left: commit)/ } },
     { name: 'report: moved with the archive', ...node('scripts/report.mjs', ['facts', ...c]), expect: { line: /^(?=[\s\S]*\(archived )(?=[\s\S]*report\.md: openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-smoke-change\/report\.md)/ } },
     { name: 'next: status', ...node('scripts/next.mjs', d), expect: { line: /Next: \/kit:status/ } },
     { name: 'status: report', ...node('scripts/status.mjs', d), expect: { line: /Built {5}2 capabilities/ } },

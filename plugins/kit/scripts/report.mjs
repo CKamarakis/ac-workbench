@@ -2,7 +2,10 @@
 // spec: change-reports). The facts are collected here at no token cost; the skill writes only the prose. Zero dependencies.
 // Usage: node report.mjs <command> --dir <project> [--json]
 //   facts --change <name>                          the change (active or archived, with or without its date) and its facts
-//   keep --change <name> --file <draft.md> [--replace]   write <change folder>/report.md (refuses to overwrite without --replace)
+//   keep --change <name> --file <draft.md> [--replace] [--reports commit|local]   write <change folder>/report.md (refuses to
+//        overwrite without --replace; the first keep in a project needs --reports, the user's answer, kit-close D7)
+//   visibility                                     is the GitHub repo public, and the project's reports setting
+//   reports --set commit|local                     change the setting later (local adds .gitignore lines, commit removes them)
 //   build                                          the page: docs page when knowledge/docs/ exists, else knowledge/reports/index.html
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { readState, result, deltaRequirements } from './verify.mjs';
 import { readDecisions } from './decisions.mjs';
 import { COUNTED, JUDGED, CATEGORIES, MODES, SECTIONS, frontBlock, listValue, parseReport } from './report-format.mjs';
+import { reportsSetting } from './docs.mjs';
+import { locate } from './locate.mjs';
 
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 const NAME = /^(\d{4}-\d{2}-\d{2}-)?[a-z0-9][a-z0-9-]*$/;
@@ -122,8 +127,53 @@ export function facts({ dir, change }) {
   };
 }
 
+// ---------- visibility (kit-close D7; spec: change-reports "Report visibility asked once", "Local reports stay out of git")
+
+export const LOCAL_IGNORE = ['# kit: reports kept local (.claude/kit.json "reports": "local")', 'openspec/changes/**/report.md', 'knowledge/reports/'];
+
+/** Is the GitHub repo behind `origin` public? 'public', 'private' or 'unknown' (no gh, no GitHub remote, an error). */
+export function repoVisibility(dir, run = (cmd, args) => spawnSync(cmd, args, { cwd: dir, encoding: 'utf8', timeout: 20000 })) {
+  if (git(dir, ['remote', 'get-url', 'origin']) == null) return { visibility: 'unknown', why: 'no origin remote' };
+  let gh = 'gh';
+  try { gh = locate('gh')?.path ?? 'gh'; } catch { /* PATH */ }
+  const r = run(gh, ['repo', 'view', '--json', 'visibility', '-q', '.visibility']);
+  if (!r || r.status !== 0) return { visibility: 'unknown', why: r?.error ? 'gh not found' : (String(r?.stderr ?? '').split(/\r?\n/)[0] || 'gh failed') };
+  const v = String(r.stdout ?? '').trim().toLowerCase();
+  return v === 'public' || v === 'private' || v === 'internal' ? { visibility: v === 'internal' ? 'private' : v, why: null } : { visibility: 'unknown', why: `gh said "${v}"` };
+}
+
+/** Reports git tracks now: what stays in the history when the user picks local (decision D3). */
+export function trackedReports(dir) {
+  return (git(dir, ['ls-files', '--', 'openspec/changes/*/report.md', 'openspec/changes/archive/*/report.md']) ?? '').split(/\r?\n/).filter(Boolean);
+}
+
+/** Saves `reports` in .claude/kit.json and keeps .gitignore in step: local adds LOCAL_IGNORE, commit removes it. */
+export function saveReportsSetting(dir, value) {
+  if (value !== 'commit' && value !== 'local') throw new Error('--reports must be commit or local');
+  const stampFile = path.join(dir, '.claude', 'kit.json');
+  let stamp = {};
+  try { stamp = JSON.parse(fs.readFileSync(stampFile, 'utf8')); } catch { /* none yet */ }
+  stamp.reports = value;
+  fs.mkdirSync(path.dirname(stampFile), { recursive: true });
+  fs.writeFileSync(stampFile, JSON.stringify(stamp, null, 2) + '\n');
+  const ignFile = path.join(dir, '.gitignore');
+  const ign = read(ignFile) ?? '';
+  const lines = ign.replace(/\r\n/g, '\n').split('\n');
+  let changed = false, next = ign;
+  if (value === 'local' && !LOCAL_IGNORE.slice(1).every(l => lines.includes(l))) {
+    next = ign.replace(/\s*$/, ign.trim() ? '\n\n' : '') + LOCAL_IGNORE.filter(l => !lines.includes(l)).join('\n') + '\n';
+    changed = true;
+  } else if (value === 'commit' && LOCAL_IGNORE.some(l => lines.includes(l))) {
+    next = lines.filter(l => !LOCAL_IGNORE.includes(l)).join('\n').replace(/\n{3,}/g, '\n\n');
+    changed = true;
+  }
+  if (changed) fs.writeFileSync(ignFile, next);
+  return { reports: value, gitignore: changed, tracked: value === 'local' ? trackedReports(dir) : [] };
+}
+
 /** Checks a draft's front block and writes <change folder>/report.md (spec: change-reports "Keep writes the report file"). */
-export function keep({ dir, change, file: draft, replace = false }) {
+export function keep({ dir, change, file: draft, replace = false, reports, run }) {
+  if (reports && reports !== 'commit' && reports !== 'local') throw new Error('--reports must be commit or local');
   const c = findChange(dir, change);
   const text = read(path.resolve(dir, draft ?? ''));
   if (text == null) throw new Error(`--file <draft.md> is required and must exist (${draft ?? 'none given'})`);
@@ -155,6 +205,13 @@ export function keep({ dir, change, file: draft, replace = false }) {
   if (st && !st.isFile()) throw new Error(`${c.rel}/report.md is not a plain file (a link or a folder): remove it by hand first`);
   const existed = !!st;
   if (existed && !replace) throw new Error(`${c.rel}/report.md already exists: ask the user, then re-run with --replace`);
+  // Asked once per project, after every other check and before the first report is written (spec: change-reports
+  // "Report visibility asked once"; kit-close D7).
+  if (reports) saveReportsSetting(dir, reports);
+  else if (!reportsSetting(dir)) {
+    const v = run ? repoVisibility(dir, run) : repoVisibility(dir);
+    throw new Error(`first report in this project: the repo is ${v.visibility}${v.why ? ` (${v.why})` : ''}. Ask the user once: commit reports with the project, or keep them local? Then re-run keep with --reports commit|local`);
+  }
   fs.writeFileSync(out, text.replace(/\r\n?/g, '\n'));
   return { file: out, rel: `${c.rel}/report.md`, replaced: existed };
 }
@@ -180,8 +237,23 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const json = args.includes('--json');
   try {
     if (args[0] === 'facts') { const f = facts({ dir, change: opt('--change') }); console.log(json ? JSON.stringify(f, null, 2) : factsText(f)); }
-    else if (args[0] === 'keep') { const r = keep({ dir, change: opt('--change'), file: opt('--file'), replace: args.includes('--replace') }); console.log(`${r.replaced ? 'replaced' : 'wrote'} ${r.rel}`); }
+    else if (args[0] === 'keep') {
+      const reports = opt('--reports');
+      const r = keep({ dir, change: opt('--change'), file: opt('--file'), replace: args.includes('--replace'), reports });
+      if (reports) {
+        console.log(`saved "reports": "${reports}" in .claude/kit.json${reports === 'local' ? ' and the local-report lines in .gitignore' : ''}`);
+        const t = reports === 'local' ? trackedReports(dir) : [];
+        if (t.length) console.log(`already in git (they stay in its history and on the remote): ${t.join(', ')}; offer to stop tracking them (git rm --cached), on a yes`);
+      }
+      console.log(`${r.replaced ? 'replaced' : 'wrote'} ${r.rel}`);
+    }
+    else if (args[0] === 'visibility') {
+      const v = repoVisibility(dir);
+      const s = reportsSetting(dir);
+      console.log(json ? JSON.stringify({ ...v, reports: s, tracked: trackedReports(dir) }) : `repo: ${v.visibility}${v.why ? ` (${v.why})` : ''}\nreports setting: ${s ?? 'not asked yet'}`);
+    }
+    else if (args[0] === 'reports') { const r = saveReportsSetting(dir, opt('--set')); console.log(`saved "reports": "${r.reports}"${r.gitignore ? '; .gitignore updated' : ''}${r.tracked.length ? `\nalready in git: ${r.tracked.join(', ')}` : ''}`); }
     else if (args[0] === 'build') { const { buildReports } = await import('./docs.mjs'); const r = buildReports({ dir }); for (const l of r.lines) console.log(l); }
-    else throw new Error('usage: report.mjs <facts|keep|build> --dir <project> [--change <name>] [--file <draft.md>] [--replace] [--json]');
+    else throw new Error('usage: report.mjs <facts|keep|build|visibility|reports> --dir <project> [--change <name>] [--file <draft.md>] [--replace] [--reports commit|local] [--set commit|local] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

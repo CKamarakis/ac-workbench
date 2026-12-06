@@ -23,10 +23,10 @@ Build after change-reports is archived and merged into main (design Risks).
 
 ## 5. Report visibility
 
-- [ ] 5.1 In `report.mjs keep`, read `reports` from `.claude/kit.json`. Without it, return a `visibility` fact (public, private or unknown, via `gh repo view --json visibility`) and refuse to write until a `--reports commit|local` answer is given and saved. Update the report skill to ask once. Verify with report tests for "Public repo, first keep", "Setting already saved" and "No GitHub remote".
-- [ ] 5.2 With `reports: local`: add the `.gitignore` lines, build the docs page without the Reports tab, and build `knowledge/reports/index.html` with them (design D7). Verify with a test for "Local reports in a project with living docs".
+- [x] 5.1 In `report.mjs keep`, read `reports` from `.claude/kit.json`. Without it, return a `visibility` fact (public, private or unknown, via `gh repo view --json visibility`) and refuse to write until a `--reports commit|local` answer is given and saved. Update the report skill to ask once. Verify with report tests for "Public repo, first keep", "Setting already saved" and "No GitHub remote".
+- [x] 5.2 With `reports: local`: add the `.gitignore` lines, build the docs page without the Reports tab, and build `knowledge/reports/index.html` with them (design D7). Verify with a test for "Local reports in a project with living docs".
 
 ## 6. Release
 
-- [ ] 6.1 Add smoke steps: close facts on an archived change, and the start plan's lifecycle block passing `openspec lifecycle actions`. Run `npm test` and `npm run smoke`.
-- [ ] 6.2 Add the `/kit:close` and report-visibility lines to the 2.1.0 CHANGELOG entry (no version bump, design D9), and mention `/kit:close` in the README's happy path.
+- [x] 6.1 Add smoke steps: close facts on an archived change, and the start plan's lifecycle block passing `openspec lifecycle actions`. Run `npm test` and `npm run smoke`.
+- [x] 6.2 Add the `/kit:close` and report-visibility lines to the 2.1.0 CHANGELOG entry (no version bump, design D9), and mention `/kit:close` in the README's happy path.

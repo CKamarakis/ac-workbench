@@ -29,6 +29,11 @@ Lets the user read what one change built, why, and what they should know, in a s
 - **WHEN** the user runs `/kit:report`
 - **THEN** the user is asked which change, and no report is drafted until they answer
 
+#### Scenario: Active and archived change with the same name
+- **GIVEN** an active change `foo` and an archived `2026-11-01-foo`
+- **WHEN** the user runs `/kit:report foo`
+- **THEN** the report is about the active `foo`, and `/kit:report 2026-11-01-foo` reports on the archived one
+
 ### Requirement: Reports describe verified work
 For an active change, `/kit:report` SHALL draft a report only when its verify report passes or is overridden. Otherwise it SHALL say why (no verify report, or the verify result) and name `/kit:verify`, and draft nothing. An archived change SHALL always get a report, with or without a verify report.
 
@@ -46,6 +51,11 @@ For an active change, `/kit:report` SHALL draft a report only when its verify re
 - **GIVEN** an archived change with no `verify.md`
 - **WHEN** the user runs `/kit:report` on it
 - **THEN** the report is drafted and lists `verify.md` among the missing sources
+
+#### Scenario: Keep refused before verify
+- **GIVEN** an active change without a passing or overridden verify report
+- **WHEN** a draft is kept
+- **THEN** nothing is written, and the message names `/kit:verify`
 
 ### Requirement: Keep writes the report file
 When the user says keep, the report SHALL be written to `report.md` in that change's folder, active or archived, and the page SHALL be rebuilt. A `report.md` that already exists SHALL be replaced only after the user says yes to replacing it. `/kit:report` SHALL NOT commit and SHALL NOT edit any other file of the change.
@@ -125,13 +135,28 @@ Each report SHALL carry two kinds of category. Added, Changed, Removed and Renam
 - **WHEN** the user says it is a Fix
 - **THEN** the kept report carries Fix and not Feature
 
+#### Scenario: Counted category that doesn't match the specs
+- **GIVEN** a change whose delta specs add requirements and change none
+- **WHEN** a draft lists Changed, or leaves out Added
+- **THEN** keep refuses it and names the counted categories, Added
+
 ### Requirement: Report file format
 `report.md` SHALL use fixed headings for each section, in the order of its mode, with a short front block naming the change, date, mode and categories, so the page can show it without the AI. A heading the page doesn't know SHALL be shown as plain text in place, never dropped.
 
 #### Scenario: Hand edit kept
 - **GIVEN** a kept `report.md` where the user added a section `## My notes`
 - **WHEN** the page is rebuilt
-- **THEN** the report on the page shows "My notes" with its text
+- **THEN** the report on the page shows "My notes" with its text in the short view, even after a detailed section
+
+#### Scenario: Section missing or out of order
+- **GIVEN** a detailed draft without Review findings
+- **WHEN** the user says keep
+- **THEN** nothing is written, and the message names the missing section
+
+#### Scenario: Text above the first section
+- **GIVEN** a kept report with a line between the title and What, and a code block, a `###` subheading and two tables in one section
+- **WHEN** the page is built
+- **THEN** all of them show in place, with no Markdown symbols
 
 ### Requirement: Reports page without living docs
 In a project that doesn't use the living docs, keeping a report SHALL build a reports-only page at `knowledge/reports/index.html` from the same template, with the Reports tab only, and SHALL NOT create `knowledge/docs/`. In a project that uses them, reports SHALL appear in the docs page's Reports tab.
@@ -150,3 +175,13 @@ In a project that doesn't use the living docs, keeping a report SHALL build a re
 - **GIVEN** a project with `knowledge/reports/index.html` that now has `knowledge/docs/`
 - **WHEN** the docs page is built
 - **THEN** the reports are in its Reports tab, `knowledge/reports/index.html` is removed, and the build output says so
+
+#### Scenario: A file of the user's at the reports page path
+- **GIVEN** a `knowledge/reports/index.html` the kit didn't write
+- **WHEN** the docs page is built
+- **THEN** the file stays
+
+#### Scenario: Reports page after an archive
+- **GIVEN** a reports-only page built before the latest archive
+- **WHEN** the user runs `/kit:next`
+- **THEN** it says the reports page is older than the last archive and to ask `/kit:report` to rebuild it

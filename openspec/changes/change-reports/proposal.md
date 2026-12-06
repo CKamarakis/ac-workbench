@@ -40,6 +40,7 @@ Not in this change: overviews of a whole feature or project (later, built on the
 
 ### Modified Capabilities
 - `living-docs`: capability notes gain optional first-time-reader sections (and the scan lists notes without them); the page gains the Reports tab, a search on each tab, and history links to reports. "Docs page build" drops its "search is deferred" line and is split into one requirement per behavior, with no change in meaning (ready D2).
+- `kit-self-test`: "End-to-end smoke test without AI" names the test area (`../temp` when it exists) instead of the system temp folder, as the smoke test has worked since kit-followups D6 (found at verify, 2026-12-04).
 
 ## Impact
 

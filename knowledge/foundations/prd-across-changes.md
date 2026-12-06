@@ -9,7 +9,7 @@ A PRD names one change at a time. When that change is archived, the kit asks whe
 
 ## Why (evidence)
 
-Acme's Canvas v1 was built across three changes (canvas, clipboard, sticky-style). After the first was archived, `/kit:status` said "mark it Shipped" while more work was planned (loose end L1, 2026-10-17).
+Acme's first PRD was built across three changes. After the first was archived, `/kit:status` said "mark it Shipped" while more work was planned (loose end L1, 2026-10-17).
 
 ## Gives you
 

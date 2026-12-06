@@ -143,6 +143,20 @@ Each tab SHALL have its own search, run in the page with no network request. The
 - **WHEN** the user types "archive" in the Capabilities search
 - **THEN** the tree shows only capabilities whose name, title, intro or requirement names contain "archive"
 
+#### Scenario: Match only in the detailed part
+- **GIVEN** a report shown short whose decisions mention "dry run"
+- **WHEN** the user searches "dry run"
+- **THEN** the report opens in Detailed, so the match is on screen
+
+#### Scenario: Search and filter in the address
+- **GIVEN** the Fix filter and the search "timeout"
+- **WHEN** the user reloads the page or shares its address
+- **THEN** the same filter and search are applied
+
+#### Scenario: Keyboard shortcut
+- **WHEN** the user presses / outside a text box
+- **THEN** the search box of the open tab gets the focus
+
 ### Requirement: Reports and capabilities linked both ways
 A report SHALL link to the page of each capability its change touched. A capability's history SHALL link each archived change that has a kept report to that report. Following either link SHALL switch to the right tab and show the target.
 
@@ -160,3 +174,8 @@ A report SHALL link to the page of each capability its change touched. A capabil
 - **GIVEN** a history entry for an archived change with no `report.md`
 - **WHEN** the page is built
 - **THEN** that entry shows as today, with no report link
+
+#### Scenario: Following a link on a phone or with the keyboard
+- **GIVEN** a narrow screen, or a keyboard user
+- **WHEN** the user follows a link to a capability or a report
+- **THEN** the page scrolls to it, past the capability list, and the focus moves to its heading

@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T00:00:00Z",
+  "title": "Design System: ac-workbench docs page",
+  "extensions": {
+    "colorMeta": {
+      "record-blue": { "role": "primary", "displayName": "Record Blue", "canonical": "#1d4ed8", "dark": "#93b4ff", "tonalRamp": ["#0b1d52", "#122c7a", "#183ba3", "#1d4ed8", "#4f74e3", "#8aa6ee", "#c2d1f7", "#eef2fd"] },
+      "record-blue-wash": { "role": "primary", "displayName": "Record Blue Wash", "canonical": "#e6eefc", "dark": "#22304d", "tonalRamp": ["#1c2740", "#2c3d63", "#45598a", "#6e84b3", "#9fb1d6", "#c7d4ef", "#e6eefc", "#f6f9fe"] },
+      "undecided-amber-bg": { "role": "secondary", "displayName": "Undecided Amber", "canonical": "#fff4d6", "dark": "#3a2e10", "tonalRamp": ["#3a2e10", "#6b4100", "#9a6a10", "#c99a2e", "#e9c46a", "#f5dc9b", "#fff4d6", "#fffbef"] },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#ffffff", "dark": "#14171c" },
+      "shelf-grey": { "role": "neutral", "displayName": "Shelf Grey", "canonical": "#f5f6f8", "dark": "#1a1e25" },
+      "side-grey": { "role": "neutral", "displayName": "Side Grey", "canonical": "#eef2f8", "dark": "#1a2130" },
+      "row-grey": { "role": "neutral", "displayName": "Row Grey", "canonical": "#f6f8fb", "dark": "#1d222b" },
+      "rule-grey": { "role": "neutral", "displayName": "Rule Grey", "canonical": "#e1e5eb", "dark": "#2b313b" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#1f2430", "dark": "#e6e8ec" },
+      "muted-ink": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#5b6271", "dark": "#a6aebb" },
+      "warning-rust": { "role": "neutral", "displayName": "Warning Rust", "canonical": "#9a3412", "dark": "#fdba74" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Page and capability titles." },
+      "title": { "displayName": "Title", "purpose": "Requirements and report titles." },
+      "body": { "displayName": "Body", "purpose": "Requirement text, report sections, notes." },
+      "label": { "displayName": "Label", "purpose": "Uppercase group labels and detailed section names." },
+      "code": { "displayName": "Code", "purpose": "Commands, file names and spec names." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "chevron-turn", "value": "transform .15s ease-out", "purpose": "The product chevron in the tree when a product opens or closes." }
+    ],
+    "breakpoints": [
+      { "name": "aside-below", "value": "1100px" },
+      { "name": "nav-stacks", "value": "760px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Capabilities and Reports in the top bar. The current tab is underlined in the accent.",
+      "html": "<div class=\"ds-tabs\"><a href=\"#\" class=\"ds-tab\" aria-current=\"page\">Capabilities</a><a href=\"#\" class=\"ds-tab\">Reports<span class=\"ds-tab-n\">2</span></a></div>",
+      "css": ".ds-tabs{display:flex;gap:4px;border-bottom:1px solid #e1e5eb;font:15px system-ui,sans-serif} .ds-tab{padding:12px 14px 10px;border-bottom:2px solid transparent;color:#5b6271;text-decoration:none} .ds-tab:hover{color:#1f2430} .ds-tab[aria-current=page]{color:#1f2430;border-color:#1d4ed8;font-weight:600} .ds-tab:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px} .ds-tab-n{font-size:12px;color:#5b6271;margin-left:6px;font-weight:400}"
+    },
+    {
+      "name": "Filter chip",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Category filters on the Reports tab. Quiet at rest, filled when pressed.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"true\">All</button><button class=\"ds-chip\" aria-pressed=\"false\">Fix</button>",
+      "css": ".ds-chip{font:13px system-ui,sans-serif;padding:3px 12px;border-radius:999px;border:1px solid #e1e5eb;background:#fff;color:#1f2430;cursor:pointer;margin-right:6px} .ds-chip:hover{border-color:#1d4ed8} .ds-chip:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px} .ds-chip[aria-pressed=true]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}"
+    },
+    {
+      "name": "Category chips",
+      "kind": "chip",
+      "refersTo": "chip-counted",
+      "description": "Solid chips are counted by the script, dashed ones were chosen by a person.",
+      "html": "<span class=\"ds-cat ds-cat-counted\">Added <b>20</b></span><span class=\"ds-cat ds-cat-confirmed\">Migration</span>",
+      "css": ".ds-cat{display:inline-block;padding:1px 10px;border-radius:999px;font:12px system-ui,sans-serif;margin-right:6px} .ds-cat-counted{background:#e6eefc;color:#1d4ed8;border:1px solid #1d4ed8} .ds-cat-confirmed{background:transparent;color:#1f2430;border:1px dashed #5b6271}"
+    },
+    {
+      "name": "Short and Detailed switch",
+      "kind": "custom",
+      "refersTo": "chip-filter",
+      "description": "A two-part segmented control. The pressed half gets the wash, bold text and an inset accent ring.",
+      "html": "<div class=\"ds-mode\"><button aria-pressed=\"true\">Short</button><button aria-pressed=\"false\">Detailed</button></div>",
+      "css": ".ds-mode{display:inline-flex;border:1px solid #e1e5eb;border-radius:6px;overflow:hidden} .ds-mode button{font:13px system-ui,sans-serif;background:none;border:0;padding:3px 12px;color:#5b6271;cursor:pointer} .ds-mode button+button{border-left:1px solid #e1e5eb} .ds-mode button:hover{color:#1f2430} .ds-mode button:focus-visible{outline:2px solid #1d4ed8;outline-offset:-2px} .ds-mode button[aria-pressed=true]{background:#e6eefc;color:#1f2430;font-weight:600;box-shadow:inset 0 0 0 1px #1d4ed8}"
+    },
+    {
+      "name": "Report card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "One report: title, meta, chips, then label and text rows. You should know sits in amber.",
+      "html": "<article class=\"ds-card\"><h3 class=\"ds-card-t\">Test runs stop after 15 minutes</h3><p class=\"ds-meta\">2026-11-06 · archived change verify-test-timeout</p><dl class=\"ds-dl\"><dt>What</dt><dd>Verify stops a test command after 15 minutes.</dd><dt>You should know</dt><dd class=\"ds-know\">A test that runs out is not a failure.</dd></dl></article>",
+      "css": ".ds-card{border:1px solid #e1e5eb;border-radius:10px;padding:18px 20px;background:#fff;font:16px/1.6 system-ui,sans-serif;color:#1f2430} .ds-card-t{font-size:18px;margin:0} .ds-meta{font-size:13px;color:#5b6271;margin:0 0 12px} .ds-dl{display:grid;grid-template-columns:160px 1fr;gap:8px 16px;margin:0} .ds-dl dt{font-size:14px;color:#5b6271} .ds-dl dd{margin:0} .ds-know{background:#fff4d6;color:#6b4100;border-radius:6px;padding:8px 12px}"
+    },
+    {
+      "name": "Undecided note",
+      "kind": "custom",
+      "refersTo": "undecided-note",
+      "description": "An open decision. The one loud thing on the page.",
+      "html": "<div class=\"ds-und\">Should a corrupt board load as empty?<small>a-api · open since 2026-11-30</small></div>",
+      "css": ".ds-und{background:#fff4d6;border:1px solid #e9c46a;color:#6b4100;border-radius:8px;padding:8px 12px;font:15px system-ui,sans-serif} .ds-und small{display:block;font-size:13px}"
+    },
+    {
+      "name": "Search",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "One search per tab. Press / to focus it.",
+      "html": "<input class=\"ds-search\" type=\"search\" placeholder=\"Search reports, decisions and findings (press /)\">",
+      "css": ".ds-search{width:100%;font:15px system-ui,sans-serif;padding:7px 10px;border:1px solid #e1e5eb;border-radius:6px;background:#fff;color:#1f2430} .ds-search:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Plain Record",
+    "overview": "The docs page is a quiet, factual record of what a project built and why. It is rebuilt from the project's own planning record, so it reads like a well-kept ledger rather than a product site. Nothing on it is decorative. The reader comes to find one behavior and its reason, or to read what one change did, and the page gets out of the way.\n\nIt is calm and readable: generous line height, soft grey panels for navigation and side notes, white for the content being read, and a single blue accent for links and the current place. The one loud thing on the page is what is still undecided, in amber, because PRODUCT.md promises it can't be missed.\n\nControls are quiet until used. Tabs, chips, the Short and Detailed switch and the search box sit in thin borders and muted text at rest, and fill with the accent only when chosen.",
+    "keyCharacteristics": [
+      "One self-contained offline file, system fonts, no images.",
+      "White for reading, soft greys for navigation and asides, one blue accent.",
+      "Amber only for undecided items and the \"You should know\" box.",
+      "Flat surfaces separated by thin rules and tonal panels, never shadows.",
+      "Light and dark from the same tokens."
+    ],
+    "rules": [
+      { "name": "The One Loud Thing Rule", "body": "Amber marks only what is undecided or what the reader should know. If everything is highlighted, nothing is undecided.", "section": "colors" },
+      { "name": "The One Accent Rule", "body": "Blue is the only interactive color. A second accent would make the reader guess which one is clickable.", "section": "colors" },
+      { "name": "The Plain Title Rule", "body": "A capability shows its plain title first and its spec name under it, smaller and in mono. The reader learns the words before the ids.", "section": "typography" },
+      { "name": "The Flat Record Rule", "body": "Surfaces are flat at rest and when used. A border or a tone change separates things, never a shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use Record Blue (#1d4ed8) only for links, the current place and pressed controls.",
+      "Do keep amber for undecided items and \"You should know\" only.",
+      "Do show a capability's plain title first and its spec name under it in mono.",
+      "Do keep every new color a token with a dark-mode value."
+    ],
+    "donts": [
+      "Don't add shadows, gradients or images. The page is one offline file of text.",
+      "Don't load web fonts or anything from the network.",
+      "Don't style an action like a filter chip. Actions use the segmented control or a button.",
+      "Don't hide a section a person added by hand behind a switch."
+    ]
+  }
+}

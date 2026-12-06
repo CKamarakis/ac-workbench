@@ -4,12 +4,12 @@ Build after change-reports is archived and merged into main (design Risks).
 
 ## 1. Check the trigger first
 
-- [ ] 1.1 In a throwaway kit project in `../temp` with OpenSpec 2.3, add the `kit-close` lifecycle action (design D2) and archive a verified change with `/openspec-archive-change`. Verify whether the agent starts `/kit:close`; if not, try the "use the Skill tool with skill kit:close" wording. Record the result in `design.md` Risks, and if neither works, drop the action part (tasks 4.x) and tell the user before going on.
+- [x] 1.1 In a throwaway kit project in `../temp` with OpenSpec 2.3, add the `kit-close` lifecycle action (design D2) and archive a verified change with `/openspec-archive-change`. Verify whether the agent starts `/kit:close`; if not, try the "use the Skill tool with skill kit:close" wording. Record the result in `design.md` Risks, and if neither works, drop the action part (tasks 4.x) and tell the user before going on.
 
 ## 2. Close facts and git checks
 
-- [ ] 2.1 Add `plugins/kit/scripts/close.mjs` with `facts --dir . [--change <name>] [--push-to <branch>] --json`: the change (named, or archived last), archived or not, verify result, uncommitted files split into the close's own and others, worktree and its branch, base branch, fast-forward possible, push target by precedence and its remote, docs page, roadmap link, report kept. Verify with `tests/kit/close.test.mjs` cases for the scenarios "Change not archived yet", "Last archived change by default", "Nothing to merge", "Target named in the prompt", "No remote", "Other uncommitted files" and "Base branch moved on" (temp git repos in `../temp`-style fixtures).
-- [ ] 2.2 Add `close.mjs summary` input/format for the end summary. Verify with a test for "Summary after a full close".
+- [x] 2.1 Add `plugins/kit/scripts/close.mjs` with `facts --dir . [--change <name>] [--push-to <branch>] --json`: the change (named, or archived last), archived or not, verify result, uncommitted files split into the close's own and others, worktree and its branch, base branch, fast-forward possible, push target by precedence and its remote, docs page, roadmap link, report kept. Verify with `tests/kit/close.test.mjs` cases for the scenarios "Change not archived yet", "Last archived change by default", "Nothing to merge", "Target named in the prompt", "No remote", "Other uncommitted files" and "Base branch moved on" (temp git repos in `../temp`-style fixtures).
+- [x] 2.2 Add `close.mjs summary` input/format for the end summary. Verify with a test for "Summary after a full close".
 
 ## 3. The /kit:close skill
 

@@ -15,7 +15,7 @@
   - The agent receives them through `openspec instructions archive --json`, which the archive skill reads. The plain CLI `openspec archive` runs no actions.
   - They are agent instructions only: not enforced, not tracked.
   - Validation is strict: one bad entry disables the whole `lifecycle:` block.
-  - Whether an action's instructions can start a skill by name is **unverified**.
+  - An action's instructions can start a skill by name: checked 2026-12-06 (task 1.1, see Risks).
 
 ## Goals / Non-Goals
 
@@ -37,9 +37,9 @@
   - The lifecycle action only starts it.
   - Alternative: put all the steps in the action's instructions. Rejected: untested, unversioned prose in each project's config, and one mistake there disables every action.
 - **D2 Action text and mode.**
-  - Action id `kit-close`, trigger `change.archive.completed`, mode `suggest`. The instructions say: run `/kit:close <change>`; if the kit isn't installed, skip.
+  - Action id `kit-close`, trigger `change.archive.completed`, mode `suggest`. The instructions say: run `/kit:close` for the archived change (use the Skill tool with skill `kit:close`), passing the change name; if the kit isn't installed, skip. Both names are in the text because that's the wording task 1.1 tested.
   - `suggest` (user's choice at ready, decision D1): OpenSpec asks "run close?" after each archive, then close asks its one question before anything outward. Two questions per archive, in exchange for never starting close unasked. `auto` was the alternative.
-  - Task 1.1 checks in a throwaway project that the archive skill really starts `/kit:close` from that text. If it doesn't, the fallback is spelling out "use the Skill tool with skill kit:close". If that fails too, the archive gate's message (D3) is the only trigger, and we tell the user.
+  - Checked in task 1.1 (see Risks): the archive skill offers the action after the move and, on a yes, starts the named skill with the change name.
 - **D3 The archive gate's message becomes the fallback.**
   - The message after an archive now suggests `/kit:close` instead of the docs rebuild.
   - It stays silent when the config holds the `kit-close` action, so the user isn't told twice.
@@ -65,6 +65,11 @@
 
 ## Risks / Trade-offs
 
+- [The action might not start a skill] → Checked 2026-12-06 (task 1.1) with OpenSpec 2.3.0 in a throwaway project in `../temp`:
+  - The config had a `change.archive.completed` action in `suggest` mode: "Run /close-probe for the archived change (use the Skill tool with skill close-probe), passing the change name".
+  - A headless `claude -p "/openspec-archive-change add-x"` archived the change, then offered "Finish the change with the kit".
+  - On "yes, run it" the agent ran the probe skill, which wrote `close-probe-ran.txt` containing `add-x`.
+  - The kit's action uses the same wording with `kit:close`. Not checked: a plugin skill (`kit:close`) rather than a project skill; it goes through the same Skill tool.
 - [Lifecycle actions are agent instructions, not guaranteed] → The archive gate's message (D3) is the safety net for a plain CLI archive.
 - [The `kit-close` action needs OpenSpec 2.3] → Older 2.x projects keep the D3 message; nothing breaks.
 - [A `lifecycle:` block the kit writes badly disables the user's own actions] → The planned config is checked with `openspec lifecycle actions` before writing. A block it can't safely extend is a conflict, never rewritten.

@@ -319,8 +319,8 @@ tools:
       trust: Own code, public repo, gitleaks-checked
       reversibility: claude plugin uninstall kit@ac-workbench --scope project
       license: Own work
-    reviewed_version: 0.1.0
-    reviewed_on: 2026-10-01
+    reviewed_version: 2.1.0
+    reviewed_on: 2026-12-06
     phases: [capture, prd, ready, verify, report, docs, roadmap, status, loose-ends, assess, kit-issues]
     skills:
       capture: /kit:capture
@@ -594,7 +594,7 @@ tools:
       pattern: '^version: ([0-9.]+)'
     update: npx -y impeccable update -y --project
     first_use: When you first do UI polish or a design review, run /impeccable init once (it writes PRODUCT.md)
-    install_note: Verified 2026-10-01 (sandbox) - skill in .claude/skills/impeccable, 4 agents in .claude/agents, hooks in .claude/settings.local.json (personal, gitignored by the kit block), engine binary inside the skill folder. Then run /impeccable init once (writes PRODUCT.md). Its hooks use bash syntax; that they run on Windows is unverified.
+    install_note: Verified 2026-10-01 (sandbox) - skill in .claude/skills/impeccable, 4 agents in .claude/agents, hooks in .claude/settings.local.json (personal, gitignored by the kit block). Then run /impeccable init once (writes PRODUCT.md). Its hooks use bash syntax; that they run on Windows is unverified. Checked 2026-12-05 on 4.13.2 (sandbox in ../temp) - the engine binary is now cached per machine in ~/.impeccable/bin, not in the skill folder; `impeccable setup status` says "on" by default, also signed out, so the machine reports where Impeccable is installed once a day (whether it sends while signed out is unverified). The off switch is per machine and the user's choice (`impeccable setup off`); the kit never runs it. Uploads of scans and critiques need `impeccable login`; /impeccable init asks you to sign in once per run.
     rubric:
       problem_fit: Avoids generic AI-looking UI; gives a shared design vocabulary
       overlap: Emil's skills on polish and animation; Impeccable owns ui-polish
@@ -603,8 +603,8 @@ tools:
       trust: Widely used (73k stars), active
       reversibility: Remove the skill folder and hook manifest
       license: Apache-2.0
-    reviewed_version: skill-v4.6.0
-    reviewed_on: 2026-10-19
+    reviewed_version: skill-v4.13.2
+    reviewed_on: 2026-12-06
     phases: [ui-polish]
     skills:
       ui-polish: /impeccable critique, /impeccable audit, /impeccable polish

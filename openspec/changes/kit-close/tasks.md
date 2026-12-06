@@ -13,8 +13,8 @@ Build after change-reports is archived and merged into main (design Risks).
 
 ## 3. The /kit:close skill
 
-- [ ] 3.1 Write `plugins/kit/skills/close/SKILL.md`. Steps follow design D4: facts first, the roadmap (existing `roadmap.mjs` commands), the docs page (`docs.mjs build`), `/kit:report` when none is kept, one commit, then the ONE question, then the merge (`ExitWorktree` first in a worktree), push, and worktree removal (never forced), then the summary and `/kit:next`. Verify with `evals/close/cases.yaml` cases for "Steps in a fixed order", "User says no" and "Untracked file in the worktree", run with `npm run evals`.
-- [ ] 3.2 `toolkit.yaml`: phase `finish` after `close`, owned by `/kit:close` (design D8), then `npm run registry`. Update the routing line in `lanes.mjs` (merge back and worktree removal now point to `/kit:close`), and the golden fixture. Verify with `tests/kit/lanes.test.mjs`.
+- [x] 3.1 Write `plugins/kit/skills/close/SKILL.md`. Steps follow design D4: facts first, the roadmap (existing `roadmap.mjs` commands), the docs page (`docs.mjs build`), `/kit:report` when none is kept, one commit, then the ONE question, then the merge (`ExitWorktree` first in a worktree), push, and worktree removal (never forced), then the summary and `/kit:next`. Verify with `evals/close/cases.yaml` cases for "Steps in a fixed order", "User says no" and "Untracked file in the worktree", run with `npm run evals`.
+- [x] 3.2 `toolkit.yaml`: phase `finish` after `close`, owned by `/kit:close` (design D8), then `npm run registry`. Update the routing line in `lanes.mjs` (merge back and worktree removal now point to `/kit:close`), and the golden fixture. Verify with `tests/kit/lanes.test.mjs`.
 
 ## 4. Starting close
 

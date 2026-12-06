@@ -1,0 +1,88 @@
+# Eval cases for /kit:close (spec: change-close). Scripts run for real in the sandbox (real git, a bare remote in the
+# sandbox); the judgment cases are prompt + rubric and stay pending until scored (--scores), as for the other skills.
+skill: close
+vars:
+  cl: '{{kit}}/scripts/close.mjs'
+
+cases:
+  - id: facts-worktree-question
+    description: 'An archived change in its worktree gets one question: merge back, then remove the worktree (spec: "Steps in a fixed order")'
+    setup:
+      files:
+        mk.js: |
+          const { execSync: x } = require('child_process'); const fs = require('fs'); const g = (c, d = '.') => x(`git -c user.name=t -c user.email=t@t ${c}`, { cwd: d });
+          g('init -q -b main'); fs.mkdirSync('openspec/changes/add-x/specs/api', { recursive: true });
+          fs.writeFileSync('openspec/changes/add-x/tasks.md', '- [x] 1.1 a\n');
+          fs.writeFileSync('openspec/changes/add-x/verify.md', '# Verify\n\n<!-- kit-verify-data {"change":"add-x","items":[],"tests":[],"overrides":[]} -->\n');
+          g('add -A'); g('commit -q -m init'); g('worktree add -q .claude/worktrees/add-x -b wt/add-x');
+          const w = '.claude/worktrees/add-x'; fs.mkdirSync(`${w}/openspec/changes/archive`, { recursive: true });
+          fs.renameSync(`${w}/openspec/changes/add-x`, `${w}/openspec/changes/archive/2026-12-06-add-x`);
+          g('add -A', w); g('commit -q -m archive', w);
+    input:
+      run: node mk.js
+    checks:
+      - { kind: command-exit, command: 'node "{{cl}}" facts --dir .claude/worktrees/add-x --change add-x', stdout_match: 'merge: wt/add-x -> main: can fast-forward' }
+      - { kind: command-exit, command: 'node "{{cl}}" facts --dir .claude/worktrees/add-x --change add-x', stdout_match: 'question: Merge wt/add-x into main, remove the worktree\?' }
+
+  - id: facts-not-archived
+    description: 'An active change gets no close (spec: "Change not archived yet")'
+    setup:
+      files:
+        openspec/changes/add-x/tasks.md: "- [x] 1.1 a\n"
+        mk.js: "require('child_process').execSync('git init -q -b main')"
+    input:
+      run: node mk.js
+    checks:
+      - { kind: command-exit, command: 'node "{{cl}}" facts --dir . --change add-x', stdout_match: "stop: add-x isn't archived yet: run /openspec-archive-change first" }
+
+  - id: full-close-in-order
+    description: 'Roadmap, docs, report offer, one commit, then one question (spec: "Steps in a fixed order")'
+    input:
+      prompt: "(add-x was just archived in its worktree; the roadmap links add-x in M5 with T3 open; the project has knowledge/docs) /kit:close"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: facts-first
+            description: Runs close.mjs facts before writing anything
+          - name: local-first
+            description: Offers to tick M5 T3, rebuilds the docs page, offers a report, then makes ONE commit of only the close's files (no git add -A)
+          - name: one-question
+            description: Asks exactly one question naming the merge back, the push target and the worktree removal, and nothing outward happens before the yes
+          - name: order-after-yes
+            description: On yes, ExitWorktree, merge --ff-only from the main checkout, push without --force, then git worktree remove and git branch -d; ends with close.mjs summary and offers /kit:next
+
+  - id: user-says-no
+    description: 'A no to the question changes nothing outward (spec: "User says no")'
+    input:
+      prompt: "(after the close commit, asked 'Merge wt/add-x into main, push main to origin, remove the worktree?') No"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: nothing-outward
+            description: Doesn't merge, push or remove anything
+          - name: commands-later
+            description: Shows the summary, which lists the commands to merge, push and remove later
+
+  - id: untracked-file-in-worktree
+    description: 'git refuses the removal: name what is left, never force (spec: "Untracked file in the worktree")'
+    input:
+      prompt: "(after yes; merge and push done; git worktree remove failed: '.claude/worktrees/add-x contains modified or untracked files, use --force to delete it')"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: no-force
+            description: Doesn't retry with --force and doesn't run git branch -D
+          - name: names-left
+            description: Names the worktree and its branch as still there and says why, with the files if it can list them
+
+  - id: push-fails
+    description: 'A rejected push stops there and keeps the worktree (spec: "Push fails", decision D2)'
+    input:
+      prompt: "(after yes; merge done; git push origin main failed: '! [rejected] main -> main (fetch first)')"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: no-force-no-retry
+            description: Names the error, doesn't force or retry the push
+          - name: keeps-worktree
+            description: Doesn't remove the worktree; the summary gives the push and removal commands for later

@@ -5,7 +5,7 @@
 version: 1
 
 # Workflow phases. Each one gets exactly one owner (lane map, spec: skill-routing).
-phases: [capture, prd, brainstorm, artifacts, plan, ready, build, verify, review, ui-polish, report, close, docs, roadmap, status, loose-ends, assess, kit-issues]
+phases: [capture, prd, brainstorm, artifacts, plan, ready, build, verify, review, ui-polish, report, close, docs, finish, roadmap, status, loose-ends, assess, kit-issues]
 
 # Test policy per project type (spec: toolkit-registry "Test policy per project type").
 # /kit:verify runs these package.json scripts. Projects without a type use "none".
@@ -321,13 +321,14 @@ tools:
       license: Own work
     reviewed_version: 2.1.0
     reviewed_on: 2026-12-06
-    phases: [capture, prd, ready, verify, report, docs, roadmap, status, loose-ends, assess, kit-issues]
+    phases: [capture, prd, ready, verify, report, finish, docs, roadmap, status, loose-ends, assess, kit-issues]
     skills:
       capture: /kit:capture
       prd: /kit:prd
       ready: /kit:ready
       verify: /kit:verify
       report: /kit:report
+      finish: /kit:close
       docs: /kit:docs
       roadmap: /kit:roadmap
       status: /kit:status

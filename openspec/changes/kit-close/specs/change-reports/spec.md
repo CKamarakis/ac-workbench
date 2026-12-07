@@ -20,6 +20,11 @@ At the first "keep" of a report in a project without a `reports` setting in `.cl
 - **WHEN** the user keeps the first report
 - **THEN** the kit says the visibility is unknown and asks the same question
 
+#### Scenario: Draft refused first
+- **GIVEN** a project with no `reports` setting and a draft with a category outside the fixed list
+- **WHEN** the user says keep
+- **THEN** the kit refuses the draft and names the category, and asks nothing about visibility until a draft it can keep comes back
+
 ### Requirement: Local reports stay out of git
 With `reports: local`, the kit SHALL add `openspec/changes/**/report.md` and the local reports page to `.gitignore`, and the committed docs page SHALL carry no report text. The reports SHALL be shown on a local reports page (`knowledge/reports/index.html`), which is gitignored. Switching to `commit` later SHALL remove those `.gitignore` lines on the user's yes.
 

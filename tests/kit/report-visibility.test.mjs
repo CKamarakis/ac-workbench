@@ -78,3 +78,37 @@ test('change-reports: Reports already in git - named when the user picks local; 
   const ign = fs.readFileSync(path.join(d, '.gitignore'), 'utf8');
   for (const l of LOCAL_IGNORE) assert.ok(!ign.includes(l), l);
 });
+
+test('change-reports: switching to commit keeps a user line that matches a kit line, and CRLF endings', () => {
+  const d = project();
+  w(d, '.gitignore', 'node_modules/\r\nknowledge/reports/\r\n');
+  saveReportsSetting(d, 'local');
+  saveReportsSetting(d, 'commit');
+  assert.equal(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), 'node_modules/\r\nknowledge/reports/\r\n');
+});
+
+test('change-reports: Draft refused first - a bad draft is refused before the visibility question', () => {
+  const d = project();
+  w(d, 'draft.md', DRAFT.replace('categories: Fix', 'categories: Bugfix'));
+  assert.throws(() => keep({ dir: d, change: 'b-ui', file: 'draft.md', run: gh('PUBLIC') }), /unknown category: Bugfix/);
+});
+
+test('change-reports: a worktree reads the main checkout\'s reports setting', () => {
+  const d = project();
+  w(d, 'a.txt', 'a\n');
+  git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'init');
+  git(d, 'worktree', 'add', '-q', '.claude/worktrees/x', '-b', 'wt/x');
+  w(d, '.claude/kit.json', '{"reports":"local"}\n'); // answered in the main checkout, not committed
+  const wt = path.join(d, '.claude/worktrees/x');
+  assert.equal(reportsSetting(wt), 'local');
+  let asked = false;
+  keep({ dir: wt, change: 'b-ui', file: 'draft.md', run: () => { asked = true; return { status: 0, stdout: 'PUBLIC' }; } });
+  assert.equal(asked, false);
+});
+
+test('change-reports: a gh timeout is reported as a timeout, not as gh missing', () => {
+  const d = project();
+  const err = code => () => ({ status: null, error: Object.assign(new Error(code), { code }) });
+  assert.equal(repoVisibility(d, err('ETIMEDOUT')).why, 'gh timed out');
+  assert.equal(repoVisibility(d, err('ENOENT')).why, 'gh not found');
+});

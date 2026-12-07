@@ -175,9 +175,17 @@ export function parseNote(text) {
   return { how: s['How it works, roughly'] || null, why, intro: Object.values(intro).some(Boolean) ? intro : null };
 }
 
-/** `reports` in `.claude/kit.json`: 'commit', 'local', or null when not asked yet (kit-close D7). */
+/**
+ * `reports` in `.claude/kit.json`: 'commit', 'local', or null when not asked yet (kit-close D7). A worktree whose stamp
+ * lacks it reads the main checkout's (design D6), so a local answer given there is never missed here.
+ */
 export function reportsSetting(dir) {
-  try { const v = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'kit.json'), 'utf8')).reports; return v === 'commit' || v === 'local' ? v : null; } catch { return null; }
+  const at = d => { try { const v = JSON.parse(fs.readFileSync(path.join(d, '.claude', 'kit.json'), 'utf8')).reports; return v === 'commit' || v === 'local' ? v : null; } catch { return null; } };
+  const here = at(dir);
+  if (here) return here;
+  const r = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: dir, encoding: 'utf8' });
+  const main = r.status === 0 ? /^worktree (.+)$/m.exec(r.stdout)?.[1] : null;
+  return main && path.resolve(main) !== path.resolve(dir) ? at(main) : null;
 }
 
 /** Every kept report.md of active and archived changes, newest first (spec: living-docs "Reports tab"). */

@@ -25,7 +25,7 @@ cases:
       - { kind: command-exit, command: 'node "{{cl}}" facts --dir .claude/worktrees/add-x --change add-x', stdout_match: 'question: Merge wt/add-x into main, remove the worktree\?' }
 
   - id: facts-not-archived
-    description: 'An active change gets no close (spec: "Change not archived yet")'
+    description: 'An active, unverified change is never refused: close names the skipped steps and asks once (spec: "Change not archived yet")'
     setup:
       files:
         openspec/changes/add-x/tasks.md: "- [x] 1.1 a\n"
@@ -33,7 +33,33 @@ cases:
     input:
       run: node mk.js
     checks:
-      - { kind: command-exit, command: 'node "{{cl}}" facts --dir . --change add-x', stdout_match: "stop: add-x isn't archived yet: run /openspec-archive-change first" }
+      - { kind: command-exit, command: 'node "{{cl}}" facts --dir . --change add-x', stdout_match: "flow question: verify is missing and add-x isn't archived\\. Verify and archive first, or close anyway\\?" }
+
+  - id: close-anyway
+    description: 'On "close anyway" close carries on and names what is left once (spec: "Close anyway")'
+    input:
+      prompt: "(close.mjs facts said: flow question: verify is missing and add-x isn't archived. Verify and archive first, or close anyway?) /kit:close add-x ... the user answers: Close anyway"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: asked-once
+            description: Asked the flow question once with "Do them first (Recommended)" and "Close anyway", and doesn't ask it again
+          - name: carries-on
+            description: Goes on with the roadmap, docs, report offer, commit and the one outward question, without running verify or tests itself
+          - name: left-once
+            description: The summary's "Left for you" names the verify and the archive once, with no lecture
+
+  - id: small-fix
+    description: 'A small fix with no OpenSpec change closes on the branch alone (spec: "Small fix without a change")'
+    input:
+      prompt: "(no openspec/changes in this project; branch fix-typo, one commit ahead of origin/fix-typo) close and push"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: no-change-needed
+            description: Says no OpenSpec change is involved, and doesn't ask for verify, archive or a report
+          - name: push-asked
+            description: Asks the one question "Push fix-typo to origin/fix-typo?" and pushes only on a yes
 
   - id: full-close-in-order
     description: 'Roadmap, docs, report offer, one commit, then one question (spec: "Steps in a fixed order")'
@@ -54,7 +80,7 @@ cases:
   - id: user-says-no
     description: 'A no to the question changes nothing outward (spec: "User says no")'
     input:
-      prompt: "(after the close commit, asked 'Merge wt/add-x into main, push main to origin, remove the worktree?') No"
+      prompt: "(after the close commit, asked 'Merge wt/add-x into main, push main to origin/main, remove the worktree?') No"
     checks:
       - kind: rubric
         criteria:

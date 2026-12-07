@@ -79,3 +79,18 @@ test('project-starter: a different kit-close or a flow-style lifecycle is a conf
   assert.equal(cfgAct(p).action, 'conflict');
   assert.match(cfgAct(p).reason, /kit-close/);
 });
+
+test('project-starter: 4-space keys or a same-indent triggers list is a conflict, the user\'s actions untouched', () => {
+  const four = `${BASE}\nlifecycle:\n    actions:\n        start-issue:\n            instructions: Move it.\n    triggers:\n        - on: change.apply.before\n          action: start-issue\n`;
+  assert.ok(withCloseAction(four).conflict);
+  const flat = `${BASE}\nlifecycle:\n  actions:\n    start-issue:\n      instructions: Move it.\n  triggers:\n  - on: change.apply.before\n    action: start-issue\n`;
+  assert.ok(withCloseAction(flat).conflict);
+});
+
+test('project-starter: a lifecycle block the kit can\'t extend still lets the other config fixes through', () => {
+  const r = configAction('schema: spec-driven\nlifecycle: {}\n', { lifecycle: true });
+  assert.equal(r.action, 'differs');
+  assert.match(r.content, /docs\/project-context\.md/);
+  assert.ok(!/kit-close/.test(r.content));
+  assert.match(r.reason, /^by hand: add the kit's close action/);
+});

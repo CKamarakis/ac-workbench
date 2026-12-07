@@ -49,9 +49,10 @@
   - The roadmap and docs go into the archive's commit (this repo's rule: roadmap and OpenSpec in one commit).
   - The worktree can only go after the merge (git refuses otherwise).
   - In a worktree, the merge and removal run from the main checkout after `ExitWorktree`. A worktree-isolated session can't run git there (seen 2026-12-01).
-- **D5 Push target, by precedence.** The branch named in the request, then `close.push_to` in `.claude/kit.json`, then the current branch's upstream.
+- **D5 Push target, by precedence.** What gets pushed is the branch the work ends up on (the base after a merge back, else the current branch). It goes to the remote branch named in the request, then `close.push_to` in `.claude/kit.json`, then the pushed branch's upstream (`git push <remote> <branch>:<target>`).
   - Flexible on purpose: one person pushes `main`, another `dev`, and a one-off "push to xyz" overrides both.
-  - The question always names the target. Remote = the upstream's remote, else `origin`.
+  - The question always names both. Remote = the upstream's remote, else `origin`.
+  - Changed at verify (V3, C4): the plan pushed a local branch of the named name, which in a worktree close doesn't hold the work. When the merge back can't fast-forward, nothing is pushed (V4, C7), since the base doesn't have the work yet.
 - **D6 `.claude/kit.json` read from the project at or above the session's folder** (2.0.1 rule), so a worktree without its own stamp uses the main checkout's settings.
 - **D7 Report visibility.**
   - `gh repo view --json visibility` on the `origin` remote gives public or private. No `gh`, no GitHub remote or an error gives "unknown", and the kit still asks.
@@ -61,6 +62,13 @@
     - The reports-only page (from change-reports) holds them.
   - Alternative: keep reports in the committed docs page but out of git as files. Rejected: the page would leak them.
 - **D8 New phase `finish`** in `toolkit.yaml`, owned by `/kit:close`. `close` stays OpenSpec's archive (one owner per phase, spec: skill-routing). It sits after `docs` (`close, docs, finish`), because skill-routing places `docs` right after `close` and a test holds that order.
+- **D10 Close never blocks on the flow** (user, at verify 2026-12-07).
+  - Close runs whenever the user asks: right after an archive, on a change that skipped verify or archive, or on a small fix with no OpenSpec change (it then closes the branch alone).
+  - Skipped verify or archive: it names them and asks once, "do them first (recommended), or close anyway", the way `/kit:ready` is recommended before apply. "Close anyway" carries on without more comment.
+  - The summary ends with "Left for you": the skipped steps, open decisions and other uncommitted files, named once, never asked.
+  - Close never runs verify or tests itself.
+  - Alternative: block the outward steps until verify passes (the plan). Rejected by the user: the kit recommends the flow and leaves the choice to them.
+- **D11 Kit settings travel with the close.** `.claude/kit.json`, and a `.gitignore` change made only of the kit's reports lines, count as the close's own files, so the first report keep's setting is committed and doesn't block the worktree removal (C5). The `reports` setting is read from the main checkout when the worktree's stamp lacks it, like close's other settings (D6, V7).
 - **D9 Ships in kit 2.1.0.** No version bump. It lands before the 2.1.0 release, with its CHANGELOG lines under 2.1.0.
 
 ## Risks / Trade-offs
@@ -72,7 +80,7 @@
   - The kit's action uses the same wording with `kit:close`. Not checked: a plugin skill (`kit:close`) rather than a project skill; it goes through the same Skill tool.
 - [Lifecycle actions are agent instructions, not guaranteed] → The archive gate's message (D3) is the safety net for a plain CLI archive.
 - [The `kit-close` action needs OpenSpec 2.3] → Older 2.x projects keep the D3 message; nothing breaks.
-- [A `lifecycle:` block the kit writes badly disables the user's own actions] → The planned config is checked with `openspec lifecycle actions` before writing. A block it can't safely extend is a conflict, never rewritten.
+- [A `lifecycle:` block the kit writes badly disables the user's own actions] → The planned config is checked with `openspec lifecycle actions` before writing. Only the layout the kit writes itself (keys at 2 spaces, action ids at 4, trigger items as `    - `) is extended. Any other layout is a "by hand" note, never rewritten, and the kit's other config fixes still go ahead (V8, C1, C2).
 - [Merge back in a worktree needs the main checkout's branch free of edits that the merge would overwrite] → `--ff-only` refuses. Close names the files and stops before the push.
 - [This change MODIFIES change-reports, which isn't archived yet] → Build and archive this change only after change-reports is archived and merged.
 

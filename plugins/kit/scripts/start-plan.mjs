@@ -363,12 +363,16 @@ export function configAction(cfg, { scope = true, lifecycle = false, id = 'opens
   if (sc == null) missing.push(`the config has "skillsScope: ${configScope(result)}"; the kit keeps OpenSpec skills per project: change it to ${SKILLS_SCOPE_LINE} yourself`);
   else result = sc;
   // lifecycle: only with OpenSpec 2.3 or newer, which knows the key (kit-close D2).
+  // A lifecycle block the kit can't extend is a note of its own: the other fixes still apply (verify C2).
+  let note = null;
   if (lifecycle) {
     const lc = withCloseAction(result);
     if (typeof lc === 'string') result = lc;
-    else missing.push(lc.conflict);
+    else note = lc.conflict;
   }
-  if (missing.length) return { id, kind: 'file', action: 'conflict', reason: missing.join('; ') };
+  if (missing.length) return { id, kind: 'file', action: 'conflict', reason: missing.join('; ') + (note ? `. ${note}` : '') };
+  if (note && result === cfg) return { id, kind: 'file', action: 'conflict', reason: note };
+  if (note) return { id, kind: 'file', action: 'differs', content: result, diff: lineDiff(cfg, result), reason: `by hand: ${note}` };
   if (result === cfg) return { id, kind: 'file', action: 'same' };
   return { id, kind: 'file', action: 'differs', content: result, diff: lineDiff(cfg, result) };
 }
@@ -451,7 +455,22 @@ export function withCloseAction(cfg) {
   while (end < lines.length && (!lines[end].trim() || /^\s/.test(lines[end]))) end++;
   while (end > start + 1 && !lines[end - 1].trim()) end--; // trailing blank lines belong after the block
   const body = lines.slice(start + 1, end);
-  if (body.some(l => l.trim() && !/^\s*#/.test(l) && /^\S|^ (?! )/.test(l))) return { conflict: CLOSE_BY_HAND };
+  // Only the layout the kit writes is extended: keys at 2 spaces, action ids at 4, trigger items as "    - " at 4.
+  // Anything else (4-space keys, a same-indent triggers list, tabs, other keys) is a conflict, never rewritten
+  // (spec: project-starter "Existing lifecycle actions kept"; verify V8, C1).
+  let sec = null;
+  for (const l of body) {
+    if (!l.trim() || /^\s*#/.test(l)) continue;
+    if (/\t/.test(l.match(/^\s*/)[0])) return { conflict: CLOSE_BY_HAND };
+    const ind = l.match(/^ */)[0].length;
+    if (ind === 2) {
+      const k = /^  (actions|triggers):\s*(#.*)?$/.exec(l);
+      if (!k) return { conflict: CLOSE_BY_HAND };
+      sec = k[1];
+    } else if (ind < 4 || !sec) return { conflict: CLOSE_BY_HAND };
+    else if (ind === 4 && sec === 'actions' && !/^    [A-Za-z0-9_-]+:/.test(l)) return { conflict: CLOSE_BY_HAND };
+    else if (ind === 4 && sec === 'triggers' && !/^    - /.test(l)) return { conflict: CLOSE_BY_HAND };
+  }
   const keyAt = k => body.findIndex(l => new RegExp(`^  ${k}:`).test(l));
   const section = k => {
     const i = keyAt(k);
@@ -471,7 +490,7 @@ export function withCloseAction(cfg) {
     let to = from + 1;
     while (to < acts.j && (!body[to].trim() || /^ {5,}/.test(body[to]))) to++;
     while (to > from + 1 && !body[to - 1].trim()) to--;
-    if (body.slice(from, to).join('\n') !== CLOSE_ACTION.join('\n')) return { conflict: `the config already has a different kit-close action; ${CLOSE_BY_HAND}` };
+    if (body.slice(from, to).join('\n') !== CLOSE_ACTION.join('\n')) return { conflict: `the config already has a different kit-close action. Please ${CLOSE_BY_HAND}` };
     hasAction = true;
   }
   const hasTrigger = trigs ? body.slice(trigs.i + 1, trigs.j).some(l => /^\s+action:\s*kit-close\s*$/.test(l)) : false;

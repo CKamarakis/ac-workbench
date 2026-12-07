@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { facts, question, summary, lastArchived } from '../../plugins/kit/scripts/close.mjs';
+import { facts, question, flowQuestion, summary, lastArchived } from '../../plugins/kit/scripts/close.mjs';
+import { saveReportsSetting } from '../../plugins/kit/scripts/report.mjs';
+import { addDecision, later } from '../../plugins/kit/scripts/decisions.mjs';
 import { runVerify } from '../../plugins/kit/scripts/verify.mjs';
 import { tmpDir } from '../../tools/test-root.mjs';
 
@@ -46,11 +48,41 @@ function remote(d) {
   return r;
 }
 
-test('change-close: Change not archived yet - close says so and stops', () => {
-  const d = repo();
+test('change-close: Change not archived yet - close names the skipped steps and asks once, never stops', () => {
+  const d = repo({ verified: false });
   const f = facts({ dir: d, change: 'add-x' });
   assert.equal(f.archived, false);
-  assert.equal(f.stop, "add-x isn't archived yet: run /openspec-archive-change first");
+  assert.equal(f.stop, null);
+  assert.deepEqual(f.skipped.map(s => s.step), ['verify', 'archive']);
+  assert.equal(flowQuestion(f), "verify is fail and add-x isn't archived. Verify and archive first, or close anyway?");
+});
+
+test('change-close: Close anyway - the summary names the skipped steps under Left for you', () => {
+  const d = repo({ verified: false });
+  remote(d);
+  const s = summary({ dir: d, change: 'add-x' });
+  assert.ok(s.indexOf('Left for you:') > 0);
+  assert.ok(s.includes('- verify is fail (/kit:verify add-x)'));
+  assert.ok(s.includes("- add-x isn't archived (/openspec-archive-change add-x)"));
+});
+
+test('change-close: Small fix without a change - close works on the branch alone', () => {
+  const d = tmpDir('kit-close-');
+  git(d, 'init', '-q', '-b', 'main');
+  w(d, 'a.txt', 'a\n');
+  git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'init');
+  remote(d);
+  git(d, 'checkout', '-q', '-b', 'fix-typo');
+  git(d, 'push', '-q', '-u', 'origin', 'fix-typo');
+  w(d, 'a.txt', 'b\n');
+  git(d, 'commit', '-q', '-am', 'fix typo');
+  const f = facts({ dir: d });
+  assert.equal(f.change, null);
+  assert.equal(f.pick, null);
+  assert.deepEqual(f.skipped, []);
+  assert.equal(flowQuestion(f), null);
+  assert.equal(question(f), 'Push fix-typo to origin/fix-typo?');
+  assert.equal(summary({ dir: d })[0], 'Closed fix-typo (no OpenSpec change).');
 });
 
 test('change-close: Last archived change by default - the newest archive is picked and named', () => {
@@ -64,6 +96,7 @@ test('change-close: Last archived change by default - the newest archive is pick
   assert.equal(f.change, 'add-y');
   assert.equal(f.named, false);
   assert.equal(f.verify, 'pass');
+  assert.deepEqual(f.skipped, []);
 });
 
 test('change-close: Nothing to merge - archived on the current branch, the question names only the push', () => {
@@ -75,23 +108,24 @@ test('change-close: Nothing to merge - archived on the current branch, the quest
   assert.equal(f.worktree, null);
   assert.equal(f.merge, null);
   assert.deepEqual(f.left, ['push']);
-  assert.equal(question(f), 'Push main to origin?');
+  assert.equal(question(f), 'Push main to origin/main?');
 });
 
-test('change-close: Target named in the prompt - the request wins over close.push_to', () => {
+test('change-close: Target named in the prompt - the merged work goes to the named branch, over close.push_to', () => {
   const d = repo();
   remote(d);
   w(d, '.claude/kit.json', '{"project_type":"none","close":{"push_to":"main"}}\n');
-  git(d, 'branch', 'dev');
   archive(d, 'add-x');
   const named = facts({ dir: d, change: 'add-x', pushTo: 'dev' });
+  assert.equal(named.push.branch, 'main');
   assert.equal(named.push.target, 'dev');
   assert.equal(named.push.source, 'request');
-  assert.equal(named.push.ahead, null); // dev isn't on the remote yet
-  assert.match(question(named), /push dev to origin/i);
+  assert.equal(named.push.ahead, null); // dev isn't on the remote yet, and no local dev is needed
+  assert.equal(question(named), 'Push main to origin/dev?');
   const configured = facts({ dir: d, change: 'add-x' });
   assert.equal(configured.push.target, 'main');
   assert.equal(configured.push.source, 'kit.json');
+  assert.equal(facts({ dir: d, change: 'add-x', pushTo: '--force' }).push.reason, '"--force" isn\'t a branch name');
 });
 
 test('change-close: No remote - nothing to push, and the summary says why', () => {
@@ -100,20 +134,27 @@ test('change-close: No remote - nothing to push, and the summary says why', () =
   const f = facts({ dir: d, change: 'add-x' });
   assert.equal(f.push.reason, 'no remote');
   assert.ok(!f.left.includes('push'));
-  assert.ok(summary({ dir: d, change: 'add-x' }).includes('- Push: not pushed (no remote)'));
+  assert.ok(summary({ dir: d, change: 'add-x' }).includes('- Push: not pushed: no remote'));
 });
 
-test('change-close: Other uncommitted files - left out of the close and named', () => {
+test('change-close: Other uncommitted files - left out of the close and named, the kit settings counted as its own', () => {
   const d = repo();
   w(d, 'src/app.ts', 'export {};\n');
+  w(d, '.gitignore', 'node_modules/\n');
   git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'app');
   w(d, 'src/app.ts', 'export const a = 1;\n');
   archive(d, 'add-x');
+  saveReportsSetting(d, 'local'); // what the first report keep writes
   const f = facts({ dir: d, change: 'add-x' });
   assert.deepEqual(f.uncommitted.other, ['src/app.ts']);
   assert.ok(f.uncommitted.own.some(p => p.startsWith('openspec/changes/archive/2026-12-06-add-x/')));
   assert.ok(f.uncommitted.own.includes('openspec/specs/api/spec.md'));
+  assert.ok(f.uncommitted.own.includes('.claude/kit.json'));
+  assert.ok(f.uncommitted.own.includes('.gitignore'));
   assert.ok(f.left.includes('commit'));
+  // A .gitignore edit of the user's own stays theirs.
+  w(d, '.gitignore', fs.readFileSync(path.join(d, '.gitignore'), 'utf8') + 'dist/\n');
+  assert.ok(facts({ dir: d, change: 'add-x' }).uncommitted.other.includes('.gitignore'));
 });
 
 /** A repo whose change add-x is archived and committed in the worktree .claude/worktrees/add-x on wt/add-x. */
@@ -126,15 +167,17 @@ function worktreeRepo() {
   return { d, wt };
 }
 
-test('change-close: Base branch moved on - no merge or worktree removal offered, merge main in first', () => {
+test('change-close: Base branch moved on - no merge, push or worktree removal offered, merge main in first', () => {
   const { d, wt } = worktreeRepo();
+  remote(d);
   w(d, 'other.md', 'x\n');
   git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'main moves on');
   const f = facts({ dir: wt, change: 'add-x' });
   assert.equal(f.inWorktree, true);
   assert.deepEqual(f.merge, { from: 'wt/add-x', into: 'main', merged: false, ff: false });
-  assert.ok(f.blocked.some(b => b.includes('merge main into wt/add-x first')));
-  assert.equal(question(f), null); // no remote, and merge and removal can't run
+  assert.ok(f.blocked.some(b => b.includes('Merge main into wt/add-x first')));
+  assert.match(f.push.reason, /can't fast-forward/);
+  assert.equal(question(f), null);
 });
 
 test('change-close: Steps in a fixed order - a worktree that can fast-forward asks merge, then removal', () => {
@@ -142,6 +185,15 @@ test('change-close: Steps in a fixed order - a worktree that can fast-forward as
   const f = facts({ dir: wt, change: 'add-x' });
   assert.equal(f.merge.ff, true);
   assert.deepEqual(f.left, ['merge', 'worktree']);
+  assert.equal(question(f), 'Merge wt/add-x into main, remove the worktree?');
+});
+
+test('change-close: Archived in a worktree, close run from the main checkout - close works on the worktree', () => {
+  const { d, wt } = worktreeRepo();
+  const f = facts({ dir: d, change: 'add-x' });
+  assert.equal(f.archived, true);
+  assert.equal(f.archivedIn, path.resolve(wt).split(path.sep).join('/'));
+  assert.deepEqual(f.skipped, []);
   assert.equal(question(f), 'Merge wt/add-x into main, remove the worktree?');
 });
 
@@ -170,23 +222,34 @@ test('change-close: Summary after a full close - commit, roadmap, docs page, rep
   git(d, 'push', '-q');
   git(d, 'worktree', 'remove', '.claude/worktrees/add-x');
   git(d, 'branch', '-d', 'wt/add-x');
-  const s = summary({ dir: d, change: 'add-x', roadmap: 'M5 T3', docs: true });
+  const s = summary({ dir: d, change: 'add-x', roadmap: 'M5 T3', docs: true, merged: 'wt/add-x into main', removed: '.claude/worktrees/add-x' });
   assert.equal(s[0], 'Closed add-x.');
   assert.match(s[1], /^- Commit: [0-9a-f]+ Close add-x: docs page and report$/);
   assert.ok(s.includes('- Roadmap: ticked M5 T3'));
   assert.ok(s.includes('- Docs page: rebuilt (knowledge/docs/index.html)'));
   assert.ok(s.includes('- Report: kept (openspec/changes/archive/2026-12-06-add-x/report.md)'));
-  assert.ok(s.includes('- Push: main is on origin'));
-  assert.ok(s.includes('- Worktree: none left'));
+  assert.ok(s.includes('- Merge: wt/add-x into main merged back'));
+  assert.ok(s.includes('- Push: main is on origin/main'));
+  assert.ok(s.includes('- Worktree: removed (.claude/worktrees/add-x)'));
+  assert.ok(!s.includes('Left for you:'));
   assert.equal(s.at(-1), 'Next: /kit:next');
 });
 
-test('change-close: a verify that did not pass asks nothing outward', () => {
-  const d = repo({ verified: false });
-  remote(d);
+test('change-close: Open decisions left - named once in the summary', () => {
+  const d = repo();
+  addDecision({ dir: d, change: 'add-x', kind: 'gap', text: 'What happens on an empty board?', from: 'design.md', options: 'a|b|Later', recommended: 'a' });
+  later({ dir: d, change: 'add-x', id: 'D1' });
   archive(d, 'add-x');
   const f = facts({ dir: d, change: 'add-x' });
-  assert.equal(f.verify, 'fail');
-  assert.ok(f.blocked[0].startsWith('verify is fail'));
-  assert.equal(question(f), null);
+  assert.deepEqual(f.decisions.map(x => x.id), ['D1']);
+  assert.equal(flowQuestion(f), null); // decisions are named, never asked here
+  assert.ok(summary({ dir: d, change: 'add-x' }).includes('- decision D1 (Later): What happens on an empty board?'));
 });
+
+test('change-close: a detached worktree gets no branch -d in the summary', () => {
+  const d = repo();
+  git(d, 'worktree', 'add', '-q', '--detach', '.claude/worktrees/add-x');
+  const s = summary({ dir: path.join(d, '.claude/worktrees/add-x'), change: 'add-x' });
+  assert.ok(!s.some(l => l.includes('branch -d null')));
+});
+

@@ -137,7 +137,11 @@ export function repoVisibility(dir, run = (cmd, args) => spawnSync(cmd, args, { 
   let gh = 'gh';
   try { gh = locate('gh')?.path ?? 'gh'; } catch { /* PATH */ }
   const r = run(gh, ['repo', 'view', '--json', 'visibility', '-q', '.visibility']);
-  if (!r || r.status !== 0) return { visibility: 'unknown', why: r?.error ? 'gh not found' : (String(r?.stderr ?? '').split(/\r?\n/)[0] || 'gh failed') };
+  if (!r || r.status !== 0) {
+    const why = r?.error ? (r.error.code === 'ENOENT' ? 'gh not found' : r.error.code === 'ETIMEDOUT' ? 'gh timed out' : `gh failed (${r.error.code ?? r.error.message})`)
+      : (String(r?.stderr ?? '').split(/\r?\n/)[0] || 'gh failed');
+    return { visibility: 'unknown', why };
+  }
   const v = String(r.stdout ?? '').trim().toLowerCase();
   return v === 'public' || v === 'private' || v === 'internal' ? { visibility: v === 'internal' ? 'private' : v, why: null } : { visibility: 'unknown', why: `gh said "${v}"` };
 }
@@ -158,13 +162,19 @@ export function saveReportsSetting(dir, value) {
   fs.writeFileSync(stampFile, JSON.stringify(stamp, null, 2) + '\n');
   const ignFile = path.join(dir, '.gitignore');
   const ign = read(ignFile) ?? '';
+  const eol = /\r\n/.test(ign) ? '\r\n' : '\n'; // keep the file's own line endings (code review C8)
   const lines = ign.replace(/\r\n/g, '\n').split('\n');
   let changed = false, next = ign;
+  // The kit's block: its comment line and the kit lines right under it. Only that block is ever removed, so a
+  // matching line the user wrote elsewhere stays.
+  const head = lines.indexOf(LOCAL_IGNORE[0]);
   if (value === 'local' && !LOCAL_IGNORE.slice(1).every(l => lines.includes(l))) {
-    next = ign.replace(/\s*$/, ign.trim() ? '\n\n' : '') + LOCAL_IGNORE.filter(l => !lines.includes(l)).join('\n') + '\n';
+    next = ign.replace(/\s*$/, ign.trim() ? eol + eol : '') + LOCAL_IGNORE.filter(l => !lines.includes(l)).join(eol) + eol;
     changed = true;
-  } else if (value === 'commit' && LOCAL_IGNORE.some(l => lines.includes(l))) {
-    next = lines.filter(l => !LOCAL_IGNORE.includes(l)).join('\n').replace(/\n{3,}/g, '\n\n');
+  } else if (value === 'commit' && head >= 0) {
+    let end = head + 1;
+    while (end < lines.length && LOCAL_IGNORE.slice(1).includes(lines[end])) end++;
+    next = lines.filter((_, i) => i < head || i >= end).join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '\n').replace(/\n/g, eol);
     changed = true;
   }
   if (changed) fs.writeFileSync(ignFile, next);
@@ -243,7 +253,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (reports) {
         console.log(`saved "reports": "${reports}" in .claude/kit.json${reports === 'local' ? ' and the local-report lines in .gitignore' : ''}`);
         const t = reports === 'local' ? trackedReports(dir) : [];
-        if (t.length) console.log(`already in git (they stay in its history and on the remote): ${t.join(', ')}; offer to stop tracking them (git rm --cached), on a yes`);
+        if (t.length) console.log(`already in git (they stay in its history and on the remote): ${t.join(', ')}. Offer to stop tracking them (git rm --cached), on a yes`);
       }
       console.log(`${r.replaced ? 'replaced' : 'wrote'} ${r.rel}`);
     }
@@ -252,7 +262,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const s = reportsSetting(dir);
       console.log(json ? JSON.stringify({ ...v, reports: s, tracked: trackedReports(dir) }) : `repo: ${v.visibility}${v.why ? ` (${v.why})` : ''}\nreports setting: ${s ?? 'not asked yet'}`);
     }
-    else if (args[0] === 'reports') { const r = saveReportsSetting(dir, opt('--set')); console.log(`saved "reports": "${r.reports}"${r.gitignore ? '; .gitignore updated' : ''}${r.tracked.length ? `\nalready in git: ${r.tracked.join(', ')}` : ''}`); }
+    else if (args[0] === 'reports') { const r = saveReportsSetting(dir, opt('--set')); console.log(`saved "reports": "${r.reports}"${r.gitignore ? '. .gitignore updated' : ''}${r.tracked.length ? `\nalready in git: ${r.tracked.join(', ')}` : ''}`); }
     else if (args[0] === 'build') { const { buildReports } = await import('./docs.mjs'); const r = buildReports({ dir }); for (const l of r.lines) console.log(l); }
     else throw new Error('usage: report.mjs <facts|keep|build|visibility|reports> --dir <project> [--change <name>] [--file <draft.md>] [--replace] [--reports commit|local] [--set commit|local] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }

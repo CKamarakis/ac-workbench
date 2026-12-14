@@ -77,8 +77,13 @@ Every decision is checked against these.
 - M17
 - M18
 - M14
-- M19
+- M22
 - M20
+- M23
+- M24
+- M25
+- M26
+- M19
 - M21
 
 ## Now

@@ -138,17 +138,22 @@ The verify step SHALL run a browser check only when the user asks for one. In a 
 - **THEN** the item is ADVISORY, and the verify result is unchanged by it
 
 ### Requirement: Docs page rebuild at archive
-In a kit project that has a `knowledge/docs/` folder, when the archive gate lets an archive go ahead, it SHALL also tell the agent to ask the user, after the spec sync, whether to rebuild the docs page, and on a yes to run the build and include `knowledge/docs/index.html` in the archive commit. It SHALL NOT block for this. A project without `knowledge/docs/` SHALL get no such message.
+In a kit project, when the archive gate lets an archive go ahead, it SHALL also tell the agent to suggest `/kit:close` after the spec sync, which rebuilds the docs page when the project has a `knowledge/docs/` folder. When the project's `openspec/config.yaml` holds the kit's close action, the message SHALL say to suggest it only if OpenSpec's archive workflow didn't already offer it (a plain `openspec archive` runs no actions). It SHALL NOT block for this.
 
 #### Scenario: Project with a docs page
-- **GIVEN** `verify.md` has result `pass` and the project has `knowledge/docs/index.html`
+- **GIVEN** `verify.md` has result `pass`, the project has `knowledge/docs/index.html`, and its OpenSpec config has no kit close action
 - **WHEN** the agent runs `openspec archive add-x`
-- **THEN** the archive runs, and the agent is told to ask about rebuilding the docs page into the archive commit
+- **THEN** the archive runs, and the agent is told to suggest `/kit:close add-x`, which rebuilds the docs page
 
 #### Scenario: Project without docs
-- **GIVEN** the project has no `knowledge/docs/` folder
+- **GIVEN** the project has no `knowledge/docs/` folder and no kit close action
 - **WHEN** the archive goes ahead
-- **THEN** no docs message is added
+- **THEN** the agent is told to suggest `/kit:close`, with no docs page step
+
+#### Scenario: Close action configured
+- **GIVEN** the project's `openspec/config.yaml` has the kit's `change.archive.completed` action
+- **WHEN** the archive goes ahead
+- **THEN** the agent is told to suggest `/kit:close` only if OpenSpec's archive workflow didn't already offer it, so the user isn't asked twice
 
 ### Requirement: Fixed findings are resolved
 After a review finding is fixed, the agent SHALL be able to mark it resolved with a short note (for example the commit that fixed it). A resolved finding SHALL move from the advisory list to a "Resolved" list in the report, with its note and date, and SHALL NOT count as open. Only advisory findings SHALL be resolvable this way; a HARD item still needs a passing re-run or an override. Resolving SHALL NOT be done for a finding the user decided to keep.

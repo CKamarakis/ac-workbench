@@ -33,3 +33,7 @@ evals/**/sandbox/
 # Local word list and private trial notes (repo-privacy); never committed
 .private-words
 private/
+
+# kit: reports kept local (.claude/kit.json "reports": "local")
+openspec/changes/**/report.md
+knowledge/reports/

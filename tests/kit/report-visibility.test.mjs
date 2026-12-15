@@ -1,4 +1,4 @@
-// kit-close D7 (spec: change-reports "Report visibility asked once", "Local reports stay out of git").
+// kit-close D7 (spec: change-reports "Reports local by default", "Local reports stay out of git").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -22,13 +22,25 @@ function project({ origin = true } = {}) {
 }
 const gh = visibility => (cmd, args) => (args[0] === 'repo' ? { status: 0, stdout: `${visibility}\n`, stderr: '' } : { status: 1, stdout: '', stderr: '' });
 
-test('change-reports: Public repo, first keep - says public and asks before writing anything', () => {
+test('change-reports: First keep - local by default, report written, nothing asked', () => {
   const d = project();
-  assert.throws(() => keep({ dir: d, change: 'b-ui', file: 'draft.md', run: gh('PUBLIC') }),
-    /first report in this project: the repo is public\. Ask the user once: commit reports with the project, or keep them local\?/);
-  assert.equal(fs.existsSync(path.join(d, 'openspec/changes/archive/2026-12-05-b-ui/report.md')), false);
-  const r = keep({ dir: d, change: 'b-ui', file: 'draft.md', reports: 'commit' });
+  let asked = false;
+  const r = keep({ dir: d, change: 'b-ui', file: 'draft.md', run: () => { asked = true; return { status: 0, stdout: 'PUBLIC' }; } });
+  assert.equal(asked, false, 'no visibility lookup');
   assert.equal(r.rel, 'openspec/changes/archive/2026-12-05-b-ui/report.md');
+  assert.equal(r.defaulted, true);
+  assert.equal(reportsSetting(d), 'local');
+  const ign = fs.readFileSync(path.join(d, '.gitignore'), 'utf8');
+  for (const l of LOCAL_IGNORE) assert.ok(ign.includes(l), l);
+  // the CLI says how to commit them instead
+  const cli = spawnSync(process.execPath, [path.resolve('plugins/kit/scripts/report.mjs'), 'keep', '--dir', project(), '--change', 'b-ui', '--file', 'draft.md'], { encoding: 'utf8' });
+  assert.match(cli.stdout, /kept local by default.*report\.mjs reports --set commit/);
+});
+
+test('change-reports: --reports commit on the first keep is saved as asked', () => {
+  const d = project();
+  const r = keep({ dir: d, change: 'b-ui', file: 'draft.md', reports: 'commit' });
+  assert.equal(r.defaulted, false);
   assert.equal(reportsSetting(d), 'commit');
 });
 
@@ -42,10 +54,9 @@ test('change-reports: Setting already saved - no visibility question', () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, '.claude/kit.json'), 'utf8')), { project_type: 'none', reports: 'commit' });
 });
 
-test('change-reports: No GitHub remote - visibility unknown, and the question is still asked', () => {
+test('change-reports: No GitHub remote - visibility unknown without running gh', () => {
   const d = project({ origin: false });
   assert.deepEqual(repoVisibility(d, () => { throw new Error('gh must not run without a remote'); }), { visibility: 'unknown', why: 'no origin remote' });
-  assert.throws(() => keep({ dir: d, change: 'b-ui', file: 'draft.md' }), /the repo is unknown \(no origin remote\)\. Ask the user once/);
 });
 
 test('change-reports: Local reports in a project with living docs - out of git, no Reports tab, a local page', () => {
@@ -87,7 +98,7 @@ test('change-reports: switching to commit keeps a user line that matches a kit l
   assert.equal(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), 'node_modules/\r\nknowledge/reports/\r\n');
 });
 
-test('change-reports: Draft refused first - a bad draft is refused before the visibility question', () => {
+test('change-reports: Draft refused first - a bad draft saves no setting', () => {
   const d = project();
   w(d, 'draft.md', DRAFT.replace('categories: Fix', 'categories: Bugfix'));
   assert.throws(() => keep({ dir: d, change: 'b-ui', file: 'draft.md', run: gh('PUBLIC') }), /unknown category: Bugfix/);

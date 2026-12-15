@@ -2,6 +2,9 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.1.1 (2026-12-15)
+- **Reports stay local by default.** The first report you keep no longer asks where it goes. It stays on your machine (gitignored, shown on a local page, with no Reports tab on the committed docs page), and the kit says how to commit reports with the project instead: `report.mjs reports --set commit`. You can switch back and forth at any time.
+
 ## 2.1.0 (2026-12-01)
 - **`/kit:report [short|detailed] [<change>]`.** A report of one change, drafted in the chat first: what was built, why, one or two things you should know, what's still open and how it was checked. Detailed mode adds the decisions (picked, instead of, downside), what differed from the plan, the review findings and the loose ends. Nothing is written until you say keep, which saves `report.md` in the change folder and rebuilds the page. A report is never required, and "just archive" works as before.
 - **Verified work only.** An active change gets a report once its verify passes or is overridden. Archived changes always get one, and an older change missing `decisions.md` or `verify.md` gets a thinner report that says so.

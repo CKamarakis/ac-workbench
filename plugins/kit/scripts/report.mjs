@@ -3,7 +3,7 @@
 // Usage: node report.mjs <command> --dir <project> [--json]
 //   facts --change <name>                          the change (active or archived, with or without its date) and its facts
 //   keep --change <name> --file <draft.md> [--replace] [--reports commit|local]   write <change folder>/report.md (refuses to
-//        overwrite without --replace; the first keep in a project needs --reports, the user's answer, kit-close D7)
+//        overwrite without --replace; with no reports setting yet it saves "local", the default, unless --reports says otherwise)
 //   visibility                                     is the GitHub repo public, and the project's reports setting
 //   reports --set commit|local                     change the setting later (local adds .gitignore lines, commit removes them)
 //   build                                          the page: docs page when knowledge/docs/ exists, else knowledge/reports/index.html
@@ -215,15 +215,13 @@ export function keep({ dir, change, file: draft, replace = false, reports, run }
   if (st && !st.isFile()) throw new Error(`${c.rel}/report.md is not a plain file (a link or a folder): remove it by hand first`);
   const existed = !!st;
   if (existed && !replace) throw new Error(`${c.rel}/report.md already exists: ask the user, then re-run with --replace`);
-  // Asked once per project, after every other check and before the first report is written (spec: change-reports
-  // "Report visibility asked once"; kit-close D7).
-  if (reports) saveReportsSetting(dir, reports);
-  else if (!reportsSetting(dir)) {
-    const v = run ? repoVisibility(dir, run) : repoVisibility(dir);
-    throw new Error(`first report in this project: the repo is ${v.visibility}${v.why ? ` (${v.why})` : ''}. Ask the user once: commit reports with the project, or keep them local? Then re-run keep with --reports commit|local`);
-  }
+  // Reports are local unless the project chose to commit them (spec: change-reports "Reports local by default").
+  // The default is saved at the first keep, after every other check, so it is set once and never asked.
+  let saved = null, defaulted = false;
+  if (reports) saved = saveReportsSetting(dir, reports);
+  else if (!reportsSetting(dir)) { saved = saveReportsSetting(dir, 'local'); defaulted = true; }
   fs.writeFileSync(out, text.replace(/\r\n?/g, '\n'));
-  return { file: out, rel: `${c.rel}/report.md`, replaced: existed };
+  return { file: out, rel: `${c.rel}/report.md`, replaced: existed, reports: saved?.reports ?? null, defaulted, tracked: saved?.tracked ?? [] };
 }
 
 function factsText(f) {
@@ -248,13 +246,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     if (args[0] === 'facts') { const f = facts({ dir, change: opt('--change') }); console.log(json ? JSON.stringify(f, null, 2) : factsText(f)); }
     else if (args[0] === 'keep') {
-      const reports = opt('--reports');
-      const r = keep({ dir, change: opt('--change'), file: opt('--file'), replace: args.includes('--replace'), reports });
-      if (reports) {
-        console.log(`saved "reports": "${reports}" in .claude/kit.json${reports === 'local' ? ' and the local-report lines in .gitignore' : ''}`);
-        const t = reports === 'local' ? trackedReports(dir) : [];
-        if (t.length) console.log(`already in git (they stay in its history and on the remote): ${t.join(', ')}. Offer to stop tracking them (git rm --cached), on a yes`);
-      }
+      const r = keep({ dir, change: opt('--change'), file: opt('--file'), replace: args.includes('--replace'), reports: opt('--reports') });
+      if (r.defaulted) console.log('reports are kept local by default: saved "reports": "local" in .claude/kit.json and the local-report lines in .gitignore. To commit them with the project instead: report.mjs reports --set commit');
+      else if (r.reports) console.log(`saved "reports": "${r.reports}" in .claude/kit.json${r.reports === 'local' ? ' and the local-report lines in .gitignore' : ''}`);
+      if (r.tracked.length) console.log(`already in git (they stay in its history and on the remote): ${r.tracked.join(', ')}. Offer to stop tracking them (git rm --cached), on a yes`);
       console.log(`${r.replaced ? 'replaced' : 'wrote'} ${r.rel}`);
     }
     else if (args[0] === 'visibility') {

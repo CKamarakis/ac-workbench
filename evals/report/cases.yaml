@@ -37,8 +37,8 @@ cases:
         openspec/changes/archive/2026-11-06-b-ui/proposal.md: "# P\n"
         draft.md: "---\nchange: b-ui\ndate: 2026-11-30\nmode: short\ncategories: Fix\n---\n# A UI fix\n\n## What\nFixed it.\n\n## Why\nIt was broken.\n\n## You should know\n- Nothing new.\n\n## Still open\nNothing.\n\n## How it was checked\nnpm test.\n\n## Capabilities\nNone: this change touched no spec.\n"
     checks:
-      - { kind: command-exit, command: 'node "{{rp}}" keep --dir . --change b-ui --file draft.md', expect: 1 }
-      - { kind: command-exit, command: 'node "{{rp}}" keep --dir . --change b-ui --file draft.md --reports commit', stdout_match: 'wrote openspec/changes/archive/2026-11-06-b-ui/report\.md' }
+      - { kind: command-exit, command: 'node "{{rp}}" keep --dir . --change b-ui --file draft.md', stdout_match: 'kept local by default[\s\S]*wrote openspec/changes/archive/2026-11-06-b-ui/report\.md' }
+      - { kind: command-exit, command: 'node "{{rp}}" reports --dir . --set commit', stdout_match: 'saved "reports": "commit"' }
       - { kind: command-exit, command: 'node "{{rp}}" keep --dir . --change b-ui --file draft.md', expect: 1 }
       - { kind: command-exit, command: 'node "{{rp}}" build --dir .', stdout_match: 'wrote knowledge/reports/index\.html: 1 report' }
       - { kind: file-exists, path: knowledge/reports/index.html }

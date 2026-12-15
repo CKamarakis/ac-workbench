@@ -89,9 +89,9 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.1.0 is the next release (2.0.0, 2.0.1 and 2.1.0 published together; no more bumps before it). Merged on main: github-issue-fixes (2.0.1) and change-reports (/kit:report) 2026-12-06; tool review 2026-12-05 (OpenSpec 2.3.0).
-Now: kit-close (/kit:close after archive, report visibility) planned 2026-12-06, part of 2.1.0.
-Next: README rewrite (copy, cold-read test), smoke, push main, tag v2.1.0, GitHub release, close issues #2-#4. M14 T4 (verify spike) waits.
+Kit 2.1.1 is on GitHub (2026-12-15): kit-close (/kit:close) archived and merged, reports local by default. Not tagged yet.
+Next: README rewrite with the permissions page (M14 T5, copy and cold-read test), smoke, tag v2.1.1, GitHub release, close issues #2-#4.
+Then: M22 Challenge my PRD (plan ready, no decisions open). M14 T4 (verify spike) waits.
 Open: L37 clear an old resume note when a track becomes active again.
 
 ## Waiting on you

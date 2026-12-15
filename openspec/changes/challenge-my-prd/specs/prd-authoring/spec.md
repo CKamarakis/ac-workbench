@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: PRD gaps reported as advice
-`prd-check` SHALL report a gap for each main section that is missing, empty, or still holds only the template's help text. The main sections are Problem, Users, Goals and success measures, Scope and Requirements for a PRD, and Scope, Requirements and Done when for a part. Gaps SHALL NOT make a PRD invalid or change the exit code.
+`prd-check` SHALL report a gap for each main section that is missing, empty, or still holds only the template's help text. The main sections are Problem, Users, Goals and success measures, Scope and Requirements. A PRD with parts has only the first three, and a part has Scope, Requirements and Done when. Gaps SHALL NOT make a PRD invalid or change the exit code.
 
 #### Scenario: Empty section
 - **GIVEN** a valid Draft PRD whose Users section has no text
@@ -24,6 +24,11 @@
 - **GIVEN** a Draft part with Scope, Requirements and Done when filled in
 - **WHEN** `prd-check` runs
 - **THEN** no gap is reported for Problem, Users or Goals, which live in the parent
+
+#### Scenario: PRD split into parts
+- **GIVEN** a Draft PRD with parts, whose Requirements moved into those parts
+- **WHEN** `prd-check` runs on it
+- **THEN** no gap is reported for its Scope or Requirements, and an empty Users section is still reported
 
 #### Scenario: Filled PRD
 - **GIVEN** a Draft PRD with text of its own in every main section
@@ -77,6 +82,18 @@ When the user wants to mark a PRD Ready, the PRD skill SHALL offer a fresh revie
 - **WHEN** the user says "challenge this PRD"
 - **THEN** the review runs without another question
 
+### Requirement: Failed review never blocks
+When the reviewer fails or returns nothing usable, the PRD skill SHALL say so and offer one retry. Without a retry, or after a second failure, the status change SHALL still be possible on the user's yes. The skill SHALL NOT present a failed review as a clean one.
+
+#### Scenario: Reviewer fails once
+- **GIVEN** the user agreed to a review before Ready
+- **WHEN** the reviewer stops with an error
+- **THEN** the skill says the review didn't work, offers one retry, and says the PRD can still be marked Ready
+
+#### Scenario: Second failure
+- **WHEN** the retry fails too
+- **THEN** the skill offers no third try, and goes on to the status question
+
 ### Requirement: Reviewer works alone and read-only
 The review SHALL be done by one agent that can only read files and gets the PRD's path, its parent's path for a part, and its sources, with no account of the conversation. It SHALL look from seven angles: value, users, scope, feasibility, missing cases, safety and privacy, and the case for not building it.
 
@@ -103,7 +120,7 @@ The reviewer SHALL report at most seven findings, most important first. Each SHA
 - **THEN** the reviewer says it found nothing worth raising and lists the angles it checked
 
 ### Requirement: User decides on each finding
-The PRD skill SHALL show every finding in full and ask which to keep. Kept findings SHALL be added to Open questions with a per-section update, and then follow the usual questions step. Findings not kept SHALL NOT be written anywhere. The review SHALL NOT change any other section or the status.
+The PRD skill SHALL show every finding in full and ask which to keep. Kept findings SHALL be added to Open questions with a per-section update, and then follow the usual questions step. Findings not kept SHALL NOT be written in the PRD. They appear only in a saved earlier version (see "Earlier version kept before a big change"). The review SHALL NOT change any other section or the status.
 
 #### Scenario: Some kept
 - **GIVEN** a review with 5 findings
@@ -113,3 +130,26 @@ The PRD skill SHALL show every finding in full and ask which to keep. Kept findi
 #### Scenario: None kept
 - **WHEN** the user keeps no finding
 - **THEN** the PRD is unchanged, and the move to Ready can continue
+
+### Requirement: Earlier version kept before a big change
+When answering a kept finding is about to change a main section, the PRD skill SHALL first save a copy of the PRD as it stands, once per review. The copy SHALL go to `knowledge/archive/prds/<path>-before-review-<date>.md`, with a number added if that name exists, and SHALL end with every finding of that review marked kept or dropped. Other changes SHALL NOT save a copy. The PRD keeps its path.
+
+#### Scenario: Requirements change after a review
+- **GIVEN** a review of `acme-v1` where the user kept 2 of 5 findings
+- **WHEN** the answer to one of them changes Requirements
+- **THEN** before the change, `knowledge/archive/prds/acme-v1-before-review-<date>.md` is written with the PRD as it was and all 5 findings marked kept or dropped, and `knowledge/prds/acme-v1.md` then gets the change
+
+#### Scenario: Only open questions change
+- **GIVEN** a review where the user kept 2 findings
+- **WHEN** both are answered without changing a main section
+- **THEN** no copy is saved
+
+#### Scenario: Second big change in the same review
+- **GIVEN** a copy was already saved for this review
+- **WHEN** another kept finding changes Scope
+- **THEN** no second copy is saved
+
+#### Scenario: Copy is not listed as a PRD
+- **GIVEN** a saved copy in `knowledge/archive/prds/`
+- **WHEN** `list` or `prd-check` runs
+- **THEN** the copy is not listed or checked

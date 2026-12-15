@@ -43,6 +43,15 @@
 - **D5 The reviewer gets paths, not a summary.** A summary from the main chat would carry over its assumptions. For a part it also gets the parent's path.
 - **D6 Output shape:** `<section> | <the hole> | <the question that closes it>`, at most seven lines, then `checked: <angles>`. The cap makes it choose what matters.
 - **D7 Kept findings become open questions.** Step 7, `/kit:next` and the Ready check already handle those, so no new file or state is needed.
+- **D9 A PRD with parts is checked for Problem, Users and Goals only** (ready decision D1). Splitting moves Requirements and most of Scope into the parts, so the full list would raise false gaps on every split PRD. `readPrd` already knows a PRD's parts.
+- **D10 A failed review is said out loud, with one retry** (ready decision D2). Usable means at least one finding in the D6 shape, or the "nothing worth raising" line. Anything else counts as failed, so silence is never read as approval.
+- **D11 An earlier version is kept only before a big change** (ready decision D3).
+  - The copy is saved by a script command (`knowledge.mjs prd-snapshot`), so the name, the folder and the findings block are the same every time.
+  - It goes to `knowledge/archive/prds/`, because anything under `prds/` is listed as a live PRD and the kit never reads `archive/`.
+  - It's taken just before the first change to a main section, so it holds the PRD with the kept findings already in Open questions. That shows what was asked and why the PRD changed.
+  - Size is no concern: PRDs here are 5 to 10 KB.
+  - Limit: dropped findings live only in the copy, which the kit never reads, so a later review may raise them again. Accepted, because dropping one again takes a second.
+  - Alternative: rely on git history. Rejected: it isn't visible to someone reading the knowledge folder, and has no list of findings.
 - **D8 Checked by hand with planted holes until judged evals run.**
   - Two made-up PRDs in `../temp`: one with five known holes, written down before the run, and one solid.
   - The bar, set now: at least 4 of 5 holes found, at most 2 findings on the solid PRD, and no invented facts.
@@ -58,3 +67,18 @@
 ## Migration Plan
 
 None. No PRD file changes. To roll back, reinstall the earlier kit version.
+
+## Safeguards
+
+Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-12-14. Re-run the readiness check to change it.
+
+| Dimension | Rating | Why |
+|---|---|---|
+| Reach | medium | knowledge.mjs is imported by eight other kit scripts; the prd-check output only gains lines |
+| Undo | low | Reverting the commits undoes it; no PRD file is changed by the update |
+| Safety | low | No secrets, permissions, blocking hooks or network writes; the reviewer is read-only |
+
+- **Recommended:** scenario-to-test check, worktree for the build, review against the spec
+- **Chosen:** scenario-to-test check, worktree for the build, review against the spec
+
+<!-- kit-safeguards-data {"date":"2026-12-14","ratings":{"reach":{"level":"medium","why":"knowledge.mjs is imported by eight other kit scripts; the prd-check output only gains lines"},"undo":{"level":"low","why":"Reverting the commits undoes it; no PRD file is changed by the update"},"safety":{"level":"low","why":"No secrets, permissions, blocking hooks or network writes; the reviewer is read-only"}},"recommended":["scenario-check","worktree","spec-review"],"chosen":["scenario-check","worktree","spec-review"]} -->

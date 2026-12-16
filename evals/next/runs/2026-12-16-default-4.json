@@ -1,9 +1,9 @@
 {
   "skill": "next",
-  "date": "2026-12-16T15:34:45.658Z",
+  "date": "2026-12-16T16:08:39.147Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 34805,
+  "duration_ms": 32113,
   "summary": {
     "pass": 15,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "no-openspec-suggests-start",
       "outcome": "pass",
-      "duration_ms": 365,
+      "duration_ms": 330,
       "checks": [
         {
           "kind": "command-exit",
@@ -26,7 +26,7 @@
     {
       "id": "fresh-kit-project-offers-first-steps",
       "outcome": "pass",
-      "duration_ms": 3904,
+      "duration_ms": 3498,
       "checks": [
         {
           "kind": "command-exit",
@@ -44,7 +44,7 @@
     {
       "id": "several-active-changes-ask-which",
       "outcome": "pass",
-      "duration_ms": 6079,
+      "duration_ms": 5402,
       "checks": [
         {
           "kind": "command-exit",
@@ -90,7 +90,7 @@
     {
       "id": "ready-prd-suggests-propose",
       "outcome": "pass",
-      "duration_ms": 3658,
+      "duration_ms": 3484,
       "checks": [
         {
           "kind": "command-exit",
@@ -108,7 +108,7 @@
     {
       "id": "notes-only-no-prd-step",
       "outcome": "pass",
-      "duration_ms": 3666,
+      "duration_ms": 3381,
       "checks": [
         {
           "kind": "command-exit",
@@ -126,7 +126,7 @@
     {
       "id": "explore-record-ready-suggests-prd",
       "outcome": "pass",
-      "duration_ms": 3685,
+      "duration_ms": 3376,
       "checks": [
         {
           "kind": "command-exit",
@@ -162,7 +162,7 @@
     {
       "id": "newest-ready-prd-named-first",
       "outcome": "pass",
-      "duration_ms": 3897,
+      "duration_ms": 3765,
       "checks": [
         {
           "kind": "command-exit",
@@ -185,7 +185,7 @@
     {
       "id": "tasks-done-suggests-verify",
       "outcome": "pass",
-      "duration_ms": 4568,
+      "duration_ms": 4217,
       "checks": [
         {
           "kind": "command-exit",
@@ -262,7 +262,7 @@
     {
       "id": "routing-block-gives-next-to-the-kit",
       "outcome": "pass",
-      "duration_ms": 2443,
+      "duration_ms": 2323,
       "checks": [
         {
           "kind": "command-exit",
@@ -280,7 +280,7 @@
     {
       "id": "skill-runs-named-steps-in-order",
       "outcome": "pass",
-      "duration_ms": 2527,
+      "duration_ms": 2325,
       "checks": [
         {
           "kind": "content-match",
@@ -308,7 +308,7 @@
     {
       "id": "whats-next-picks-kit-next-over-router",
       "outcome": "pending",
-      "duration_ms": 4,
+      "duration_ms": 3,
       "checks": [],
       "rubric": [
         {

@@ -1,9 +1,9 @@
 {
   "skill": "loose-ends",
-  "date": "2026-12-16T15:34:44.429Z",
+  "date": "2026-12-16T16:08:37.979Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 1224,
+  "duration_ms": 1164,
   "summary": {
     "pass": 4,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "add-then-list-grouped",
       "outcome": "pass",
-      "duration_ms": 727,
+      "duration_ms": 753,
       "checks": [
         {
           "kind": "command-exit",
@@ -46,7 +46,7 @@
     {
       "id": "batch-add-all-or-nothing",
       "outcome": "pass",
-      "duration_ms": 301,
+      "duration_ms": 228,
       "checks": [
         {
           "kind": "command-exit",
@@ -64,7 +64,7 @@
     {
       "id": "unknown-kind-refused",
       "outcome": "pass",
-      "duration_ms": 194,
+      "duration_ms": 180,
       "checks": [
         {
           "kind": "command-exit",
@@ -77,7 +77,7 @@
     {
       "id": "skill-one-question-yes-only-owners",
       "outcome": "pass",
-      "duration_ms": 2,
+      "duration_ms": 3,
       "checks": [
         {
           "kind": "content-match",

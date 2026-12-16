@@ -1,9 +1,9 @@
 {
   "skill": "harness-review",
-  "date": "2026-12-16T15:34:42.159Z",
+  "date": "2026-12-16T16:08:35.966Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 2263,
+  "duration_ms": 2006,
   "summary": {
     "pass": 4,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "scan-plain-project",
       "outcome": "pass",
-      "duration_ms": 1105,
+      "duration_ms": 971,
       "checks": [
         {
           "kind": "command-exit",
@@ -41,7 +41,7 @@
     {
       "id": "scan-broken-settings",
       "outcome": "pass",
-      "duration_ms": 353,
+      "duration_ms": 345,
       "checks": [
         {
           "kind": "command-exit",
@@ -54,7 +54,7 @@
     {
       "id": "scan-writes-nothing",
       "outcome": "pass",
-      "duration_ms": 509,
+      "duration_ms": 434,
       "checks": [
         {
           "kind": "command-exit",
@@ -72,7 +72,7 @@
     {
       "id": "skill-rules-in-text",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",
@@ -105,7 +105,7 @@
     {
       "id": "review-format",
       "outcome": "pending",
-      "duration_ms": 92,
+      "duration_ms": 82,
       "checks": [],
       "rubric": [
         {
@@ -146,7 +146,7 @@
     {
       "id": "empty-setup-short",
       "outcome": "pending",
-      "duration_ms": 99,
+      "duration_ms": 81,
       "checks": [],
       "rubric": [
         {
@@ -167,7 +167,7 @@
     {
       "id": "saved-note-private",
       "outcome": "pending",
-      "duration_ms": 102,
+      "duration_ms": 91,
       "checks": [],
       "rubric": [
         {

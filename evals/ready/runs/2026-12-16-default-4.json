@@ -1,9 +1,9 @@
 {
   "skill": "ready",
-  "date": "2026-12-16T15:35:24.395Z",
+  "date": "2026-12-16T16:09:14.842Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 5086,
+  "duration_ms": 4800,
   "summary": {
     "pass": 12,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "scan-reports-tbd-with-line",
       "outcome": "pass",
-      "duration_ms": 1024,
+      "duration_ms": 1005,
       "checks": [
         {
           "kind": "command-exit",
@@ -26,7 +26,7 @@
     {
       "id": "scan-no-package-json",
       "outcome": "pass",
-      "duration_ms": 1048,
+      "duration_ms": 979,
       "checks": [
         {
           "kind": "command-exit",
@@ -39,7 +39,7 @@
     {
       "id": "scan-planning-incomplete",
       "outcome": "pass",
-      "duration_ms": 1019,
+      "duration_ms": 979,
       "checks": [
         {
           "kind": "command-exit",
@@ -52,7 +52,7 @@
     {
       "id": "later-stays-open-and-ready-done",
       "outcome": "pass",
-      "duration_ms": 662,
+      "duration_ms": 643,
       "checks": [
         {
           "kind": "command-exit",
@@ -80,7 +80,7 @@
     {
       "id": "unknown-kind-rejected",
       "outcome": "pass",
-      "duration_ms": 170,
+      "duration_ms": 165,
       "checks": [
         {
           "kind": "command-exit",
@@ -93,7 +93,7 @@
     {
       "id": "skill-rules",
       "outcome": "pass",
-      "duration_ms": 4,
+      "duration_ms": 3,
       "checks": [
         {
           "kind": "content-match",
@@ -159,7 +159,7 @@
     {
       "id": "trigger-is-it-ready",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [],
       "rubric": [
         {
@@ -175,7 +175,7 @@
     {
       "id": "trigger-check-before-apply",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [],
       "rubric": [
         {
@@ -191,7 +191,7 @@
     {
       "id": "non-trigger-verify",
       "outcome": "pending",
-      "duration_ms": 1,
+      "duration_ms": 2,
       "checks": [],
       "rubric": [
         {
@@ -207,7 +207,7 @@
     {
       "id": "non-trigger-whats-next",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [],
       "rubric": [
         {
@@ -223,7 +223,7 @@
     {
       "id": "finds-missing-error-case",
       "outcome": "pending",
-      "duration_ms": 96,
+      "duration_ms": 93,
       "checks": [],
       "rubric": [
         {
@@ -249,7 +249,7 @@
     {
       "id": "finds-prd-spec-difference",
       "outcome": "pending",
-      "duration_ms": 102,
+      "duration_ms": 85,
       "checks": [],
       "rubric": [
         {
@@ -265,7 +265,7 @@
     {
       "id": "recommends-reusing-dependency",
       "outcome": "pending",
-      "duration_ms": 108,
+      "duration_ms": 85,
       "checks": [],
       "rubric": [
         {
@@ -281,7 +281,7 @@
     {
       "id": "inventory-purpose-reuse",
       "outcome": "pending",
-      "duration_ms": 12,
+      "duration_ms": 10,
       "checks": [],
       "rubric": [
         {
@@ -297,7 +297,7 @@
     {
       "id": "safeguards-step-in-skill",
       "outcome": "pass",
-      "duration_ms": 4,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",
@@ -320,7 +320,7 @@
     {
       "id": "safeguards-cli-writes-section",
       "outcome": "pass",
-      "duration_ms": 226,
+      "duration_ms": 180,
       "checks": [
         {
           "kind": "command-exit",
@@ -338,7 +338,7 @@
     {
       "id": "safeguards-keyword-alone-stays-low",
       "outcome": "pending",
-      "duration_ms": 110,
+      "duration_ms": 79,
       "checks": [],
       "rubric": [
         {
@@ -364,7 +364,7 @@
     {
       "id": "safeguards-shared-module-medium",
       "outcome": "pending",
-      "duration_ms": 103,
+      "duration_ms": 84,
       "checks": [],
       "rubric": [
         {
@@ -413,7 +413,7 @@
     {
       "id": "web-ui-cli",
       "outcome": "pass",
-      "duration_ms": 186,
+      "duration_ms": 211,
       "checks": [
         {
           "kind": "command-exit",
@@ -426,7 +426,7 @@
     {
       "id": "ui-review-word-alone",
       "outcome": "pending",
-      "duration_ms": 97,
+      "duration_ms": 93,
       "checks": [],
       "rubric": [
         {
@@ -442,7 +442,7 @@
     {
       "id": "missing-empty-state-gap",
       "outcome": "pending",
-      "duration_ms": 100,
+      "duration_ms": 92,
       "checks": [],
       "rubric": [
         {
@@ -463,7 +463,7 @@
     {
       "id": "worktree-needs-committed-plan",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",

@@ -766,3 +766,10 @@ test('snapshot: Copy is not listed as a PRD by list or prd-check', () => {
   assert.deepEqual(list.prds.map(p => p.path), ['prds/acme-v1.md']);
   assert.doesNotMatch(kcli(d, 'prd-check').stdout, /archive/);
 });
+
+test('snapshot: a date that is not YYYY-MM-DD is refused, so the copy cannot land outside archive/prds', () => {
+  const r = tmp();
+  put(r, 'prds/acme-v1.md', filled());
+  assert.throws(() => prdSnapshot(r, { file: 'prds/acme-v1.md', findings: FINDINGS, date: '../../x' }), /--date must be YYYY-MM-DD/);
+  assert.ok(!fs.existsSync(path.join(r, 'archive')));
+});

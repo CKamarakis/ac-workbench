@@ -596,6 +596,7 @@ export function prdGaps(text, { sections = MAIN } = {}) {
  * checked, so the copy is not a live PRD. `findings` is [{ text, kept }].
  */
 export function prdSnapshot(root, { file, findings, date = today() }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error(`--date must be YYYY-MM-DD, got "${date}"`);
   const rel = posix(path.normalize(String(file ?? '')));
   const m = /^prds\/(.+)\.md$/.exec(rel);
   if (!m || rel.split('/').includes('..')) throw new Error(`only a PRD under prds/ can be saved: ${file}`);

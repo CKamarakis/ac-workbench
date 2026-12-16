@@ -1,9 +1,9 @@
 {
   "skill": "roadmap",
-  "date": "2026-12-16T15:35:34.955Z",
+  "date": "2026-12-16T16:09:24.883Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 1581,
+  "duration_ms": 1435,
   "summary": {
     "pass": 9,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "no-roadmap-is-fine",
       "outcome": "pass",
-      "duration_ms": 184,
+      "duration_ms": 156,
       "checks": [
         {
           "kind": "command-exit",
@@ -26,7 +26,7 @@
     {
       "id": "finish-moves-to-done",
       "outcome": "pass",
-      "duration_ms": 479,
+      "duration_ms": 432,
       "checks": [
         {
           "kind": "command-exit",
@@ -49,7 +49,7 @@
     {
       "id": "report-blocking-now",
       "outcome": "pass",
-      "duration_ms": 266,
+      "duration_ms": 250,
       "checks": [
         {
           "kind": "command-exit",
@@ -85,7 +85,7 @@
     {
       "id": "create-only-on-yes",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [],
       "rubric": [
         {
@@ -106,7 +106,7 @@
     {
       "id": "proposes-reorder-only",
       "outcome": "pending",
-      "duration_ms": 7,
+      "duration_ms": 6,
       "checks": [],
       "rubric": [
         {
@@ -145,7 +145,7 @@
     {
       "id": "rename-keeps-id",
       "outcome": "pass",
-      "duration_ms": 199,
+      "duration_ms": 192,
       "checks": [
         {
           "kind": "command-exit",
@@ -168,7 +168,7 @@
     {
       "id": "checkpoint-reached-on-tick",
       "outcome": "pass",
-      "duration_ms": 188,
+      "duration_ms": 200,
       "checks": [
         {
           "kind": "command-exit",
@@ -186,7 +186,7 @@
     {
       "id": "decide-switch-logs-and-saves-note",
       "outcome": "pass",
-      "duration_ms": 231,
+      "duration_ms": 177,
       "checks": [
         {
           "kind": "command-exit",
@@ -224,7 +224,7 @@
     {
       "id": "checkpoint-moment-in-skill",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",
@@ -252,7 +252,7 @@
     {
       "id": "checkpoint-asks-once-with-both-tracks",
       "outcome": "pending",
-      "duration_ms": 7,
+      "duration_ms": 4,
       "checks": [],
       "rubric": [
         {
@@ -278,7 +278,7 @@
     {
       "id": "switch-drafts-resume-note",
       "outcome": "pending",
-      "duration_ms": 6,
+      "duration_ms": 7,
       "checks": [],
       "rubric": [
         {
@@ -299,7 +299,7 @@
     {
       "id": "skipped-resume-note",
       "outcome": "pending",
-      "duration_ms": 5,
+      "duration_ms": 4,
       "checks": [],
       "rubric": [
         {

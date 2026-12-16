@@ -2,6 +2,11 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.1.2 (2026-12-16)
+- **Dates follow your clock.** The kit used to stamp dates in UTC, so anything done in the hour or two after midnight (east of UTC) got yesterday's date. Drift entries, decisions, verify reports, tool reviews, safeguards and docs dates now use your computer's own date.
+- **Tested with OpenSpec 2.4.1** (2.1 or newer still works) and Playwright CLI 0.1.26.
+- **README:** a new page, [what the kit can do on your computer](docs/permissions.md), and when it asks you first. The README no longer says the kit adds a gitleaks check before each commit. It installs gitleaks, and you can add that check yourself.
+
 ## 2.1.1 (2026-12-15)
 - **Reports stay local by default.** The first report you keep no longer asks where it goes. It stays on your machine (gitignored, shown on a local page, with no Reports tab on the committed docs page), and the kit says how to commit reports with the project instead: `report.mjs reports --set commit`. You can switch back and forth at any time.
 

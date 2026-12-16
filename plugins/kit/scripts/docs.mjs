@@ -10,6 +10,7 @@ import { prdLink } from './knowledge.mjs';
 import { renderPage, PAGE_MARK } from './docs-page.mjs';
 import { parseReport } from './report-format.mjs';
 import { deltaRequirements } from './verify.mjs';
+import { localDate } from './local-date.mjs';
 
 export { PAGE_MARK };
 
@@ -268,10 +269,10 @@ export const PAGE = ['knowledge', 'docs', 'index.html'];
 function fileDate(dir, file) {
   if (!fs.existsSync(file)) return null;
   const st = spawnSync('git', ['status', '--porcelain', '--', file], { cwd: dir, encoding: 'utf8' });
-  if (st.status === 0 && st.stdout.trim()) return fs.statSync(file).mtime.toISOString().slice(0, 10);
+  if (st.status === 0 && st.stdout.trim()) return localDate(fs.statSync(file).mtime);
   const r = spawnSync('git', ['log', '-1', '--format=%cs', '--', file], { cwd: dir, encoding: 'utf8' });
   const d = r.status === 0 ? r.stdout.trim() : '';
-  return d || fs.statSync(file).mtime.toISOString().slice(0, 10);
+  return d || localDate(fs.statSync(file).mtime);
 }
 
 /** Every foundation card path (relative to knowledge/foundations, POSIX), sorted. */

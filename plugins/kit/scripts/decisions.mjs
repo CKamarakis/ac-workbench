@@ -13,10 +13,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { localDate } from './local-date.mjs';
 
 export const KINDS = ['gap', 'difference', 'confirm', 'new-tool', 'unplanned-tool', 'behavior', 'decision'];
 const DATA = /<!-- kit-decisions-data (\{[\s\S]*?\}) -->/;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDate();
 const esc = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const isOpen = i => i.status === 'open' || i.status === 'later';
 

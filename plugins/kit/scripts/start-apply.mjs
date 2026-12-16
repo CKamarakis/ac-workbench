@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { planProject, parseArgs, configAction, kitVersion, projectVersion, openspecSkillsCheck, compareVersions, OPENSPEC_SKILLS } from './start-plan.mjs';
 import { loadRegistry, defaultDeps, KIT_PLUGIN } from './setup.mjs';
+import { localDate } from './local-date.mjs';
 
 const read = p => { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } };
 const first = s => String(s ?? '').trim().split(/\r?\n/)[0]?.slice(0, 200) ?? '';
@@ -59,7 +60,7 @@ export function registerProject({ home = os.homedir(), name, dir, today }) {
  * Returns { written, skipped, ran, tools: { installed, updated, failed, pending, present, fallback }, projectsFile, plan }.
  */
 export function applyProject(opts) {
-  const { accept = [], home = opts.home ?? os.homedir(), deps = defaultDeps(), registry = loadRegistry(), version = kitVersion(), today = new Date().toISOString().slice(0, 10) } = opts;
+  const { accept = [], home = opts.home ?? os.homedir(), deps = defaultDeps(), registry = loadRegistry(), version = kitVersion(), today = localDate() } = opts;
   const plan = planProject({ ...opts, registry, version, today, deps });
   const dir = plan.dir;
   const ok = id => accept === 'all' || (Array.isArray(accept) && (accept.includes('all') || accept.includes(id)));

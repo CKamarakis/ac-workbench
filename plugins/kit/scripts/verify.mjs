@@ -25,6 +25,7 @@ import { locate } from './locate.mjs';
 import { decisionStatus, openLine } from './decisions.mjs';
 import { parseSafeguards, chose } from './safeguards-data.mjs';
 import { webUi } from './project.mjs';
+import { localDate } from './local-date.mjs';
 
 // Time limit per test command (spec: quality-gates "Test command time limit"). To allow longer runs, raise this
 // number; a kit update resets it.
@@ -42,7 +43,7 @@ const RESOLVABLE = ['security', 'code', 'browser', 'spec', 'probe', 'ui'];
 
 const DATA = /<!-- kit-verify-data (\{[\s\S]*?\}) -->/;
 const SEVERITIES = ['high', 'medium', 'low'];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDate();
 const posix = p => p.split(path.sep).join('/');
 
 // ---------- inputs ----------

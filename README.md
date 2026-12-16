@@ -121,7 +121,7 @@ claude plugin marketplace update ac-workbench
 claude plugin update kit@ac-workbench --scope project
 ```
 
-**Kit 2 needs OpenSpec 2.1 or newer** (tested 2.3.0). OpenSpec 2 renamed `/opsx:*` to `/openspec-*`). Finish any open OpenSpec changes before you update, then update OpenSpec (`npm install -g @fission-ai/openspec`), the kit, and re-sync each project with `/kit:start`. See [CHANGELOG](CHANGELOG.md).
+**Kit 2 needs OpenSpec 2.1 or newer** (tested with 2.4.1). OpenSpec 2 renamed `/opsx:*` to `/openspec-*`. Finish any open OpenSpec changes before you update, then update OpenSpec (`npm install -g @fission-ai/openspec`), the kit, and re-sync each project with `/kit:start`. See [CHANGELOG](CHANGELOG.md).
 
 Use `update`: `install` on a project that already has the kit keeps the old version. Restart Claude Code, check the version with `/kit:ping`, then run `/kit:start` to re-sync. It offers to commit the setup on its own, so it doesn't mix with your work.
 
@@ -170,7 +170,7 @@ Planning and building use [OpenSpec](https://github.com/Fission-AI/OpenSpec): `/
 - **Advise:** everything else (review comments, changed files without tests, optional test suites, the docs sync, open decisions). Your call.
 - **Decisions** from `/kit:ready` and the docs sync are kept per change in `decisions.md`. Open ones (including "Later") come back in `/kit:next`, `/kit:verify` and at archive, as a reminder, never a block.
 - **Where they run:**
-  - secrets: a gitleaks pre-commit hook;
+  - secrets: `/kit:setup` installs [gitleaks](https://github.com/gitleaks/gitleaks), but the kit doesn't add a check before each commit. To check every commit, add `gitleaks git --pre-commit --staged` to a git pre-commit hook in your project.
   - tests and reviews: `/kit:verify`. A kit hook blocks `openspec archive` until the change has a passing report.
   - tests before every push: opt-in per project.
   - a **browser check** (Playwright: log in, click through the changed flows, screenshots): only when you ask, e.g. before a release. Its findings are advisory.
@@ -201,7 +201,7 @@ Skills load only when called. Hooks and workflow plugins act on their own, so th
 |---|---|---|
 | **kit** | per project | Skills when called. Its hook acts only in kit projects: it blocks `openspec archive` until `/kit:verify` passes |
 | **OpenSpec** | CLI per machine, skills per project | When you plan or build (`/openspec-…`) |
-| **git, gh, gitleaks** | per machine (`/kit:setup`) | When called; gitleaks on every commit |
+| **git, gh, gitleaks** | per machine (`/kit:setup`) | When called. gitleaks only checks commits if you add it to a pre-commit hook (see Quality gates) |
 | **`/code-review`, `/security-review`** | built into Claude Code | From `/kit:verify`, or when you call them |
 | **context7** | nothing to install | When the agent needs current library docs |
 | **Impeccable** | per project, type `web-ui` | UI design checks from `/kit:prd`, `/kit:ready` and `/kit:verify`. Its hooks run on their own in that project |

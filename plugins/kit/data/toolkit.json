@@ -130,8 +130,8 @@
         "reversibility": "Delete openspec/, .agents/skills/ and the .claude/ generated files",
         "license": "MIT"
       },
-      "reviewed_version": "2.3.0",
-      "reviewed_on": "2026-12-05",
+      "reviewed_version": "2.4.1",
+      "reviewed_on": "2026-12-16",
       "phases": [
         "brainstorm",
         "artifacts",
@@ -243,7 +243,7 @@
         "license": "MIT"
       },
       "reviewed_version": "7.0.2",
-      "reviewed_on": "2026-12-05",
+      "reviewed_on": "2026-12-16",
       "overlaps": [
         "openspec"
       ],
@@ -600,8 +600,8 @@
         "reversibility": "npm uninstall -g @playwright/cli; remove the skills folder",
         "license": "Apache-2.0"
       },
-      "reviewed_version": "0.1.25",
-      "reviewed_on": "2026-12-05",
+      "reviewed_version": "0.1.26",
+      "reviewed_on": "2026-12-16",
       "verdicts": [
         {
           "date": "2026-10-01",

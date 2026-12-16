@@ -11,11 +11,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { locate } from './locate.mjs';
+import { localDate } from './local-date.mjs';
 
 export const REMIND_DAYS = 30;
 const ACTIVE = ['adopted', 'trial'];
 const FIELDS = ['source', 'status', 'reviewed_version', 'reviewed_on', 'plugin'];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDate();
 export const NPM_NAME = /^(@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i;
 const unquote = v => v.trim().replace(/^'(.*)'$/, '$1').replace(/^"(.*)"$/, '$1');
 

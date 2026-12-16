@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { prdLink, openspecJson, specFiles, planningFromFiles, planningState } from './next.mjs';
 import { parseSafeguards, dataComment } from './safeguards-data.mjs';
 import { webUi } from './project.mjs';
+import { localDate } from './local-date.mjs';
 
 // Design "Open Questions": start list, tuned from the trials.
 export const VAGUE = [
@@ -160,7 +161,7 @@ export function readSafeguards(file) {
 }
 
 /** Writes or replaces the `## Safeguards` section of the change's design.md, which must exist (no stub: OpenSpec would count it as done). */
-export function writeSafeguards({ dir, change, ratings, chosen = null, subagentsWhy = '', uiWhy = '', date = new Date().toISOString().slice(0, 10) }) {
+export function writeSafeguards({ dir, change, ratings, chosen = null, subagentsWhy = '', uiWhy = '', date = localDate() }) {
   if (!change || !/^[a-z0-9][a-z0-9-]*$/.test(change)) throw new Error('--change <name> is required (kebab-case)');
   const cdir = path.join(dir, 'openspec', 'changes', change);
   if (!fs.existsSync(cdir)) throw new Error(`change not found: openspec/changes/${change}`);

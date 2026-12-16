@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { locate } from './locate.mjs';
+import { localDate } from './local-date.mjs';
 
 // The PRD line a proposal carries (spec: skill-routing "Next-step suggestion uses PRD status"); used by next, ready and docs.
 export const PRD_LINE = /PRD:\s*`?([^\s`@]+\.md)`?\s*@\s*`?([0-9a-f]{4,40}|uncommitted)`?/i;
@@ -303,7 +304,7 @@ export function listKnowledge(root, { updatedOf = null } = {}) {
 
 // ---------- notes ----------
 
-export const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => localDate();
 
 /** Writes a note; never overwrites (collision suffix). Copies an optional asset into assets/. */
 export function newNote(root, { title, body = '', date = today(), tags = [], source = null, topic = null, asset = null }) {

@@ -8,6 +8,7 @@ import { laneMap, routingBlock, BLOCK_START, BLOCK_END } from './lanes.mjs';
 import { loadRegistry, defaultDeps, installFor, nothingToInstall } from './setup.mjs';
 import { DEFAULT_DIR, SUBDIRS, stampKnowledgeDir } from './knowledge.mjs';
 import { WEB_APP_CONFIG } from './project.mjs';
+import { localDate } from './local-date.mjs';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ACTIVE = ['adopted', 'trial'];
@@ -241,7 +242,7 @@ export function offeredTools(registry, names) {
  * action  (files/commands): create | same | differs | conflict | keep | run | after-init
  * tool    (per project):    present | install | pending
  */
-export function planProject({ dir, type = null, optIn = [], registry = loadRegistry(), version = kitVersion(), today = new Date().toISOString().slice(0, 10), deps = defaultDeps() }) {
+export function planProject({ dir, type = null, optIn = [], registry = loadRegistry(), version = kitVersion(), today = localDate(), deps = defaultDeps() }) {
   const abs = path.resolve(dir);
   const project = path.basename(abs);
   const actions = [];

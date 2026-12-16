@@ -78,6 +78,7 @@ Every decision is checked against these.
 - M18
 - M14
 - M22
+- M27
 - M20
 - M23
 - M24
@@ -89,10 +90,10 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.1.1 is on GitHub (2026-12-15): kit-close (/kit:close) archived and merged, reports local by default. Not tagged yet.
-Next: README rewrite with the permissions page (M14 T5, copy and cold-read test), smoke, tag v2.1.1, GitHub release, close issues #2-#4.
-Then: M22 Challenge my PRD (plan ready, no decisions open). M14 T4 (verify spike) waits.
-Open: L37 clear an old resume note when a track becomes active again.
+Kit 2.1.2 is ready on branch readme-2-1-2 (README and permissions page, local dates, OpenSpec 2.4.1). Not merged or tagged.
+Next: your review of the README copy, merge, push, tag v2.1.2, one GitHub release for 2.0 to 2.1.2, close issues #2-#4.
+Then: M22 Challenge my PRD, then M27 Screenshots (both 2.2.0). M14 T1 outside test waits on a Mac tester.
+Waiting on you: Git 2.56.1 install (needs the admin prompt). Superpowers 7.1.0 when the marketplace has it.
 
 ## Waiting on you
 

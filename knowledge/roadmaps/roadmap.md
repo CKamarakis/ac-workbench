@@ -90,10 +90,9 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.1.2 is ready on branch readme-2-1-2 (README and permissions page, local dates, OpenSpec 2.4.1). Not merged or tagged.
-Next: your review of the README copy, merge, push, tag v2.1.2, one GitHub release for 2.0 to 2.1.2, close issues #2-#4.
-Then: M22 Challenge my PRD, then M27 Screenshots (both 2.2.0). M14 T1 outside test waits on a Mac tester.
-Waiting on you: Git 2.56.1 install (needs the admin prompt). Superpowers 7.1.0 when the marketplace has it.
+Kit 2.1.2 is released (2026-12-16): tag v2.1.2, GitHub release covering 2.0 to 2.1.2, issues #2-#4 closed. Git 2.56.1, OpenSpec 2.4.1 and Playwright CLI 0.1.26 tested.
+Next: M22 Challenge my PRD (plan ready, no decisions open), then M27 Screenshots. Both go in 2.2.0.
+Open: README copy for newcomers (cold-read findings: unexplained terms, first-run files, cost, try it on a throwaway project). Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test waits on a Mac tester.
 
 ## Waiting on you
 

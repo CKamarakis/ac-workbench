@@ -29,4 +29,4 @@ npm run smoke               # whole kit end to end in a throwaway project, no AI
 npm run smoke:check         # kit files changed since the last passing smoke run: run recommended or not needed
 ```
 
-Windows: `openspec`, `gh`, `jq`, `gitleaks` may not be on the agent's PATH. Kit scripts find them via `plugins/kit/scripts/locate.mjs`. From PowerShell, prepend `$env:APPDATA\npm` for `openspec`.
+Windows: `openspec`, `gh`, `jq`, `gitleaks` may not be on the agent's PATH. Kit scripts find them via `plugins/kit/scripts/locate.mjs`. Node runs through fnm, so `openspec` and other npm tools are on the normal PATH. Don't prepend `$env:APPDATA\npm`: it holds an old OpenSpec 2.3.0. In Git Bash, `$APPDATA` paths get mangled, so run npm installs from PowerShell.

@@ -1,9 +1,9 @@
 {
   "skill": "next",
-  "date": "2026-12-16T15:09:37.575Z",
+  "date": "2026-12-16T15:34:45.658Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 40512,
+  "duration_ms": 34805,
   "summary": {
     "pass": 15,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "no-openspec-suggests-start",
       "outcome": "pass",
-      "duration_ms": 316,
+      "duration_ms": 365,
       "checks": [
         {
           "kind": "command-exit",
@@ -26,7 +26,7 @@
     {
       "id": "fresh-kit-project-offers-first-steps",
       "outcome": "pass",
-      "duration_ms": 3631,
+      "duration_ms": 3904,
       "checks": [
         {
           "kind": "command-exit",
@@ -44,7 +44,7 @@
     {
       "id": "several-active-changes-ask-which",
       "outcome": "pass",
-      "duration_ms": 6814,
+      "duration_ms": 6079,
       "checks": [
         {
           "kind": "command-exit",
@@ -72,7 +72,7 @@
     {
       "id": "skill-offers-but-does-not-run",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",
@@ -90,7 +90,7 @@
     {
       "id": "ready-prd-suggests-propose",
       "outcome": "pass",
-      "duration_ms": 8183,
+      "duration_ms": 3658,
       "checks": [
         {
           "kind": "command-exit",
@@ -108,7 +108,7 @@
     {
       "id": "notes-only-no-prd-step",
       "outcome": "pass",
-      "duration_ms": 4472,
+      "duration_ms": 3666,
       "checks": [
         {
           "kind": "command-exit",
@@ -126,7 +126,7 @@
     {
       "id": "explore-record-ready-suggests-prd",
       "outcome": "pass",
-      "duration_ms": 3554,
+      "duration_ms": 3685,
       "checks": [
         {
           "kind": "command-exit",
@@ -144,7 +144,7 @@
     {
       "id": "skill-reports-prd-and-never-writes-status",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",
@@ -162,7 +162,7 @@
     {
       "id": "newest-ready-prd-named-first",
       "outcome": "pass",
-      "duration_ms": 3916,
+      "duration_ms": 3897,
       "checks": [
         {
           "kind": "command-exit",
@@ -185,7 +185,7 @@
     {
       "id": "tasks-done-suggests-verify",
       "outcome": "pass",
-      "duration_ms": 4400,
+      "duration_ms": 4568,
       "checks": [
         {
           "kind": "command-exit",
@@ -203,7 +203,7 @@
     {
       "id": "skill-explore-and-roadmap-steps",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",
@@ -226,7 +226,7 @@
     {
       "id": "skill-gives-both-first-steps",
       "outcome": "pass",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [
         {
           "kind": "content-match",
@@ -262,7 +262,7 @@
     {
       "id": "routing-block-gives-next-to-the-kit",
       "outcome": "pass",
-      "duration_ms": 2629,
+      "duration_ms": 2443,
       "checks": [
         {
           "kind": "command-exit",
@@ -280,7 +280,7 @@
     {
       "id": "skill-runs-named-steps-in-order",
       "outcome": "pass",
-      "duration_ms": 2580,
+      "duration_ms": 2527,
       "checks": [
         {
           "kind": "content-match",

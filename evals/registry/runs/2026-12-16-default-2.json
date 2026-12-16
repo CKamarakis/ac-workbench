@@ -1,9 +1,9 @@
 {
   "skill": "registry",
-  "date": "2026-12-16T15:10:26.596Z",
+  "date": "2026-12-16T15:35:29.490Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 3096,
+  "duration_ms": 3144,
   "summary": {
     "pass": 12,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "valid-registry",
       "outcome": "pass",
-      "duration_ms": 239,
+      "duration_ms": 255,
       "checks": [
         {
           "kind": "command-exit",
@@ -26,7 +26,7 @@
     {
       "id": "missing-field",
       "outcome": "pass",
-      "duration_ms": 256,
+      "duration_ms": 253,
       "checks": [
         {
           "kind": "command-exit",
@@ -39,7 +39,7 @@
     {
       "id": "bad-enum",
       "outcome": "pass",
-      "duration_ms": 222,
+      "duration_ms": 234,
       "checks": [
         {
           "kind": "command-exit",
@@ -52,7 +52,7 @@
     {
       "id": "status-verdict-mismatch",
       "outcome": "pass",
-      "duration_ms": 246,
+      "duration_ms": 253,
       "checks": [
         {
           "kind": "command-exit",
@@ -65,7 +65,7 @@
     {
       "id": "unresolved-phase-conflict",
       "outcome": "pass",
-      "duration_ms": 237,
+      "duration_ms": 273,
       "checks": [
         {
           "kind": "command-exit",
@@ -78,7 +78,7 @@
     {
       "id": "resolved-overlap",
       "outcome": "pass",
-      "duration_ms": 253,
+      "duration_ms": 244,
       "checks": [
         {
           "kind": "command-exit",
@@ -91,7 +91,7 @@
     {
       "id": "missing-install-data",
       "outcome": "pass",
-      "duration_ms": 244,
+      "duration_ms": 242,
       "checks": [
         {
           "kind": "command-exit",
@@ -104,7 +104,7 @@
     {
       "id": "later-without-install",
       "outcome": "pass",
-      "duration_ms": 229,
+      "duration_ms": 221,
       "checks": [
         {
           "kind": "command-exit",
@@ -117,7 +117,7 @@
     {
       "id": "needs-review-flag",
       "outcome": "pass",
-      "duration_ms": 236,
+      "duration_ms": 235,
       "checks": [
         {
           "kind": "command-exit",
@@ -130,7 +130,7 @@
     {
       "id": "writes-json-on-success",
       "outcome": "pass",
-      "duration_ms": 476,
+      "duration_ms": 470,
       "checks": [
         {
           "kind": "command-exit",
@@ -153,7 +153,7 @@
     {
       "id": "failure-keeps-previous-json",
       "outcome": "pass",
-      "duration_ms": 234,
+      "duration_ms": 239,
       "checks": [
         {
           "kind": "command-exit",

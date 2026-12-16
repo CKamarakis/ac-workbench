@@ -36,7 +36,7 @@ If it prints `error:`, show it and stop. Don't do the step by hand.
 6c. **Evidence check** (spec: prd-authoring "Evidence check after a draft"). Rate three things, each `ok` or `weak` with a one-line reason. No scores or numbers.
    - **Problem:** is it clear who has it, when, and what it costs them?
    - **Users:** a real group of people, not "everyone"?
-   - **Evidence:** does anything show that someone has this problem? Evidence is a cited note, a number with its source, or something the user saw first-hand. The user's own experience counts, so name the note it's in. An idea on its own ("people would love gift cards") is `weak`: say that no one has been shown to have the problem.
+   - **Evidence:** does anything show that someone has this problem? Evidence is a cited note, a number with its source, or something the user saw first-hand. The user's own experience counts. Name the note it's in by its file name (`notes/<file>.md`). An idea on its own ("people would love gift cards") is `weak`: say that no one has been shown to have the problem.
    Show the three lines. For each `weak` one, ask with **AskUserQuestion**: answer it now (then a per-section update), keep it as an open question (one item added to Open questions, per-section update), or go on. **Going on writes nothing**, and don't ask again about the same text in this session.
    Run this check again after an update that changes Problem, Users or Goals.
 7. **Open questions, now or later.** If the PRD's Open questions section has items, say how many there are and that they must be answered before Ready. Then ask with **AskUserQuestion**: go through them now, or later?
@@ -68,7 +68,7 @@ A second pair of eyes before Ready (spec: prd-authoring "Fresh review offered be
 1. **When.** Offer it **once** when the user wants to mark a PRD Ready, before the status question. Ask with **AskUserQuestion**: "Get a fresh review first? A new agent that hasn't seen this chat looks for holes. It uses extra tokens." with Yes and No. **No:** go on to the status question as usual. When the user asks for a review at any status ("challenge this PRD", "review my PRD"), run it with no further question. Never start one without a yes or a request.
 2. **Run it** with the Agent tool, `subagent_type: "kit:prd-reviewer"`. Give it **paths only**: the PRD (`<knowledge>/prds/<slug>.md`), the parent PRD for a part, and the sources from its frontmatter. Never a summary of the chat, because a summary carries this chat's assumptions.
 3. **Check the answer.** It's usable when it has at least one line `<section> | <hole> | <question>`, or the line `Nothing worth raising.`. Anything else, or an error, is a failed review:
-   - Say "The review didn't work" and why in one line, offer **one** retry, and say the PRD can still be marked Ready.
+   - Say "The review didn't work" and why in one line, offer **one** retry (always, even if you expect it to fail again), and say the PRD can still be marked Ready. Suggest no other way to run the review, and never review the PRD yourself in its place.
    - If the retry fails too, offer no third try and go on to the status question.
    - Never present a failed review as a clean one.
 4. **Nothing worth raising:** say so, name the angles it checked, and go on.

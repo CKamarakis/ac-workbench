@@ -66,7 +66,9 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |   /openspec-explore     think it through with Claude. The decisions and
     |                     open questions are saved as an explore record
     v
-    |   /kit:prd          a PRD from your notes and that record (optional)
+    |   /kit:prd          a PRD from your notes and that record (optional),
+    |                     with a check of its evidence and, on your yes, a
+    |                     fresh review for holes before it's Ready
     v
     |   /openspec-propose     the plan: proposal, specs with Given/When/Then,
     |                     design, tasks
@@ -120,7 +122,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 
 ## Coming next
 
-- **Next (2.2):** a second opinion on your PRD before it's Ready, and screenshots that let Claude check its own UI work, show you what it built and keep a picture history of each feature.
+- **Next (2.2):** screenshots that let Claude check its own UI work, show you what it built and keep a picture history of each feature.
 - **After that:** evals that prove the kit's skills do good work, a "did it work?" check against a shipped PRD's target, research with sources and dates, rules that are actually enforced, and help with launches.
 - **Later:** Python and Node backend project types, mobile testing, docs drafted from an existing codebase, help deploying and sharing your app, and small teams.
 
@@ -168,7 +170,7 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | Skill | What it does |
 |---|---|
 | `/kit:capture` | Save an idea, dictation, link or screenshot as a note |
-| `/kit:prd` | Draft a PRD from your notes, update it without overwriting your edits, mark it Ready |
+| `/kit:prd` | Draft a PRD from your notes, update it without overwriting your edits, mark it Ready. Before Ready it can get a fresh review: a new agent that hasn't seen your chat looks for holes, and you pick which findings to keep. Say "challenge this PRD" to ask for one at any time |
 | `/kit:status` | Where the project stands: what's built, under way and next. Read-only |
 | `/kit:next` | The next step and which skill to use |
 | `/kit:explore-record` | Save what an `/openspec-explore` decided and left open |

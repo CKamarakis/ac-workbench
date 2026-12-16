@@ -104,6 +104,8 @@ function main() {
     { name: 'start: close action valid', ...openspec(['lifecycle', 'actions']), expect: { line: /change\.archive\.completed[\s\S]*kit-close \(suggest\)/ } },
     { name: 'capture: note', ...node('scripts/knowledge.mjs', ['new-note', ...d, '--title', 'Sticky notes on a board', '--body', 'Users want sticky notes they can drag.', '--date', '2026-01-01']), expect: { line: /created notes\/2026-01-01-sticky-notes-on-a-board\.md/ } },
     { name: 'prd: new', ...node('scripts/knowledge.mjs', ['new-prd', ...d, '--title', 'Canvas stickies', '--sources', 'notes/2026-01-01-sticky-notes-on-a-board.md']), expect: { line: /status Draft/, file: 'knowledge/prds/canvas-stickies.md' } },
+    // challenge-my-prd 4.2: a fresh PRD still holds the template's help text, reported as advice with exit 0 (spec: prd-authoring)
+    { name: 'prd: gaps are advice', ...node('scripts/knowledge.mjs', ['prd-check', ...d]), expect: { line: /^ok +prds\/canvas-stickies\.md[\s\S]*^GAP prds\/canvas-stickies\.md: Problem still has the template's help text$/m } },
     { name: 'prd: ready', ...node('scripts/knowledge.mjs', ['set-field', ...d, '--file', 'prds/canvas-stickies.md', '--key', 'status', '--value', 'Ready']), expect: { line: /Draft -> Ready/ } },
     { name: 'next: propose', ...node('scripts/next.mjs', d), expect: { line: /Next: \/openspec-propose/ } },
     { name: 'openspec: new change', ...openspec(['new', 'change', CHANGE]), expect: { file: `openspec/changes/${CHANGE}/.openspec.yaml` } },

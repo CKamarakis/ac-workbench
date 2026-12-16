@@ -1,9 +1,9 @@
 {
   "skill": "ready",
-  "date": "2026-12-16T15:10:21.620Z",
+  "date": "2026-12-16T15:35:24.395Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 4960,
+  "duration_ms": 5086,
   "summary": {
     "pass": 12,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "scan-reports-tbd-with-line",
       "outcome": "pass",
-      "duration_ms": 1044,
+      "duration_ms": 1024,
       "checks": [
         {
           "kind": "command-exit",
@@ -26,7 +26,7 @@
     {
       "id": "scan-no-package-json",
       "outcome": "pass",
-      "duration_ms": 1006,
+      "duration_ms": 1048,
       "checks": [
         {
           "kind": "command-exit",
@@ -39,7 +39,7 @@
     {
       "id": "scan-planning-incomplete",
       "outcome": "pass",
-      "duration_ms": 986,
+      "duration_ms": 1019,
       "checks": [
         {
           "kind": "command-exit",
@@ -52,7 +52,7 @@
     {
       "id": "later-stays-open-and-ready-done",
       "outcome": "pass",
-      "duration_ms": 635,
+      "duration_ms": 662,
       "checks": [
         {
           "kind": "command-exit",
@@ -80,7 +80,7 @@
     {
       "id": "unknown-kind-rejected",
       "outcome": "pass",
-      "duration_ms": 160,
+      "duration_ms": 170,
       "checks": [
         {
           "kind": "command-exit",
@@ -93,7 +93,7 @@
     {
       "id": "skill-rules",
       "outcome": "pass",
-      "duration_ms": 7,
+      "duration_ms": 4,
       "checks": [
         {
           "kind": "content-match",
@@ -136,7 +136,7 @@
     {
       "id": "triggers-in-description",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",
@@ -191,7 +191,7 @@
     {
       "id": "non-trigger-verify",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [],
       "rubric": [
         {
@@ -207,7 +207,7 @@
     {
       "id": "non-trigger-whats-next",
       "outcome": "pending",
-      "duration_ms": 1,
+      "duration_ms": 2,
       "checks": [],
       "rubric": [
         {
@@ -223,7 +223,7 @@
     {
       "id": "finds-missing-error-case",
       "outcome": "pending",
-      "duration_ms": 106,
+      "duration_ms": 96,
       "checks": [],
       "rubric": [
         {
@@ -249,7 +249,7 @@
     {
       "id": "finds-prd-spec-difference",
       "outcome": "pending",
-      "duration_ms": 97,
+      "duration_ms": 102,
       "checks": [],
       "rubric": [
         {
@@ -265,7 +265,7 @@
     {
       "id": "recommends-reusing-dependency",
       "outcome": "pending",
-      "duration_ms": 97,
+      "duration_ms": 108,
       "checks": [],
       "rubric": [
         {
@@ -281,7 +281,7 @@
     {
       "id": "inventory-purpose-reuse",
       "outcome": "pending",
-      "duration_ms": 9,
+      "duration_ms": 12,
       "checks": [],
       "rubric": [
         {
@@ -297,7 +297,7 @@
     {
       "id": "safeguards-step-in-skill",
       "outcome": "pass",
-      "duration_ms": 2,
+      "duration_ms": 4,
       "checks": [
         {
           "kind": "content-match",
@@ -320,7 +320,7 @@
     {
       "id": "safeguards-cli-writes-section",
       "outcome": "pass",
-      "duration_ms": 185,
+      "duration_ms": 226,
       "checks": [
         {
           "kind": "command-exit",
@@ -338,7 +338,7 @@
     {
       "id": "safeguards-keyword-alone-stays-low",
       "outcome": "pending",
-      "duration_ms": 107,
+      "duration_ms": 110,
       "checks": [],
       "rubric": [
         {
@@ -364,7 +364,7 @@
     {
       "id": "safeguards-shared-module-medium",
       "outcome": "pending",
-      "duration_ms": 104,
+      "duration_ms": 103,
       "checks": [],
       "rubric": [
         {
@@ -385,7 +385,7 @@
     {
       "id": "ui-review-rules-in-skill",
       "outcome": "pass",
-      "duration_ms": 4,
+      "duration_ms": 3,
       "checks": [
         {
           "kind": "content-match",
@@ -413,7 +413,7 @@
     {
       "id": "web-ui-cli",
       "outcome": "pass",
-      "duration_ms": 202,
+      "duration_ms": 186,
       "checks": [
         {
           "kind": "command-exit",
@@ -442,7 +442,7 @@
     {
       "id": "missing-empty-state-gap",
       "outcome": "pending",
-      "duration_ms": 98,
+      "duration_ms": 100,
       "checks": [],
       "rubric": [
         {

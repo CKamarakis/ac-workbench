@@ -1,9 +1,9 @@
 {
   "skill": "verify",
-  "date": "2026-12-16T15:11:01.564Z",
+  "date": "2026-12-16T15:36:05.820Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 15702,
+  "duration_ms": 16139,
   "summary": {
     "pass": 14,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "passing-tests-pass",
       "outcome": "pass",
-      "duration_ms": 2221,
+      "duration_ms": 2344,
       "checks": [
         {
           "kind": "command-exit",
@@ -31,7 +31,7 @@
     {
       "id": "failing-test-blocks",
       "outcome": "pass",
-      "duration_ms": 2480,
+      "duration_ms": 2485,
       "checks": [
         {
           "kind": "command-exit",
@@ -49,7 +49,7 @@
     {
       "id": "override-needs-reason",
       "outcome": "pass",
-      "duration_ms": 2637,
+      "duration_ms": 2683,
       "checks": [
         {
           "kind": "command-exit",
@@ -115,7 +115,7 @@
     {
       "id": "severity-mapping",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 3,
       "checks": [],
       "rubric": [
         {
@@ -136,7 +136,7 @@
     {
       "id": "browser-check-recorded-advisory",
       "outcome": "pass",
-      "duration_ms": 2532,
+      "duration_ms": 2618,
       "checks": [
         {
           "kind": "command-exit",
@@ -159,7 +159,7 @@
     {
       "id": "browser-check-only-on-request",
       "outcome": "pass",
-      "duration_ms": 2,
+      "duration_ms": 3,
       "checks": [
         {
           "kind": "content-match",
@@ -182,7 +182,7 @@
     {
       "id": "docs-scan-finds-unplanned-dependency",
       "outcome": "pass",
-      "duration_ms": 1179,
+      "duration_ms": 1232,
       "checks": [
         {
           "kind": "command-exit",
@@ -205,7 +205,7 @@
     {
       "id": "docs-sync-skill-rules",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 4,
       "checks": [
         {
           "kind": "content-match",
@@ -238,7 +238,7 @@
     {
       "id": "docs-sync-sorts-receipt",
       "outcome": "pending",
-      "duration_ms": 102,
+      "duration_ms": 109,
       "checks": [],
       "rubric": [
         {
@@ -303,7 +303,7 @@
     {
       "id": "scenario-without-test-listed",
       "outcome": "pass",
-      "duration_ms": 1890,
+      "duration_ms": 1973,
       "checks": [
         {
           "kind": "command-exit",
@@ -349,7 +349,7 @@
     {
       "id": "spec-review-not-run-when-not-chosen",
       "outcome": "pending",
-      "duration_ms": 99,
+      "duration_ms": 100,
       "checks": [],
       "rubric": [
         {
@@ -370,7 +370,7 @@
     {
       "id": "ui-review-step-in-skill",
       "outcome": "pass",
-      "duration_ms": 2,
+      "duration_ms": 3,
       "checks": [
         {
           "kind": "content-match",
@@ -398,7 +398,7 @@
     {
       "id": "ui-context-missing-listed",
       "outcome": "pass",
-      "duration_ms": 2540,
+      "duration_ms": 2568,
       "checks": [
         {
           "kind": "command-exit",
@@ -416,7 +416,7 @@
     {
       "id": "browser-check-recommended-on-signals",
       "outcome": "pass",
-      "duration_ms": 2,
+      "duration_ms": 3,
       "checks": [
         {
           "kind": "content-match",

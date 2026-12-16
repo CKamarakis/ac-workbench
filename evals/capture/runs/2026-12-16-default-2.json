@@ -1,9 +1,9 @@
 {
   "skill": "capture",
-  "date": "2026-12-16T15:09:28.244Z",
+  "date": "2026-12-16T15:34:35.672Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 1721,
+  "duration_ms": 1821,
   "summary": {
     "pass": 9,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "note-written-with-title-and-date",
       "outcome": "pass",
-      "duration_ms": 184,
+      "duration_ms": 186,
       "checks": [
         {
           "kind": "file-exists",
@@ -34,7 +34,7 @@
     {
       "id": "collision-never-overwrites",
       "outcome": "pass",
-      "duration_ms": 324,
+      "duration_ms": 350,
       "checks": [
         {
           "kind": "command-exit",
@@ -57,7 +57,7 @@
     {
       "id": "topic-and-configured-folder",
       "outcome": "pass",
-      "duration_ms": 172,
+      "duration_ms": 174,
       "checks": [
         {
           "kind": "command-exit",
@@ -75,7 +75,7 @@
     {
       "id": "archive-cited-note-updates-prd",
       "outcome": "pass",
-      "duration_ms": 313,
+      "duration_ms": 368,
       "checks": [
         {
           "kind": "command-exit",
@@ -103,7 +103,7 @@
     {
       "id": "archive-is-never-listed",
       "outcome": "pass",
-      "duration_ms": 177,
+      "duration_ms": 188,
       "checks": [
         {
           "kind": "command-exit",
@@ -164,7 +164,7 @@
     {
       "id": "title-proposed-from-dictation",
       "outcome": "pending",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [],
       "rubric": [
         {
@@ -185,7 +185,7 @@
     {
       "id": "import-transcript-from-notes",
       "outcome": "pass",
-      "duration_ms": 371,
+      "duration_ms": 361,
       "checks": [
         {
           "kind": "command-exit",
@@ -208,7 +208,7 @@
     {
       "id": "import-from-outside-keeps-original",
       "outcome": "pass",
-      "duration_ms": 168,
+      "duration_ms": 184,
       "checks": [
         {
           "kind": "command-exit",
@@ -231,7 +231,7 @@
     {
       "id": "skill-import-rules",
       "outcome": "pass",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [
         {
           "kind": "content-match",
@@ -259,7 +259,7 @@
     {
       "id": "import-title-proposal",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [],
       "rubric": [
         {

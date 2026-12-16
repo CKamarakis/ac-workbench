@@ -2,6 +2,14 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.2.0 (unreleased)
+- **Challenge my PRD.** Before a PRD is marked Ready, `/kit:prd` offers a fresh review, once, and says it uses extra tokens. A new read-only agent, `prd-reviewer`, reads only the PRD, its parent for a part, and its notes. It has not seen your chat. It looks for holes from seven angles (value, users, scope, feasibility, missing cases, safety and privacy, and the case for not building it) and returns at most seven findings, each with the question that would close it. Say "challenge this PRD" to get one at any time.
+  - You pick which findings to keep. Kept ones go into Open questions, and the rest aren't written anywhere in the PRD.
+  - If the review fails, the kit says so and offers one retry. It never passes off a failed review as a clean one, and Ready is still possible.
+  - Before the first answer that changes a main section, the kit saves the PRD as it was to `knowledge/archive/prds/<name>-before-review-<date>.md`, with every finding marked kept or dropped (`knowledge.mjs prd-snapshot`).
+- **Evidence check.** After a draft, and after a change to Problem, Users or Goals, `/kit:prd` rates the problem, the users and the evidence as ok or weak, with a reason. Your own first-hand experience counts as evidence. For a weak one you can answer it now, keep it as an open question, or go on.
+- **Gaps in `prd-check`.** It now prints a `GAP` line for a main section that is missing, empty or still holds the template's help text. Only for Draft, Review and Ready PRDs. Gaps are advice: the PRD stays valid, the exit code doesn't change, and `list`, `/kit:next` and `/kit:status` don't show them.
+
 ## 2.1.2 (2026-12-16)
 - **Dates follow your clock.** The kit used to stamp dates in UTC, so anything done in the hour or two after midnight (east of UTC) got yesterday's date. Drift entries, decisions, verify reports, tool reviews, safeguards and docs dates now use your computer's own date.
 - **Tested with OpenSpec 2.4.1** (2.1 or newer still works), Playwright CLI 0.1.26 and Git for Windows 2.56.1.

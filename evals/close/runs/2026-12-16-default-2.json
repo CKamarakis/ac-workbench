@@ -1,9 +1,9 @@
 {
   "skill": "close",
-  "date": "2026-12-16T15:09:29.985Z",
+  "date": "2026-12-16T15:34:37.511Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 2884,
+  "duration_ms": 3079,
   "summary": {
     "pass": 2,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "facts-worktree-question",
       "outcome": "pass",
-      "duration_ms": 2184,
+      "duration_ms": 2355,
       "checks": [
         {
           "kind": "command-exit",
@@ -34,7 +34,7 @@
     {
       "id": "facts-not-archived",
       "outcome": "pass",
-      "duration_ms": 690,
+      "duration_ms": 715,
       "checks": [
         {
           "kind": "command-exit",
@@ -97,7 +97,7 @@
     {
       "id": "full-close-in-order",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [],
       "rubric": [
         {
@@ -128,7 +128,7 @@
     {
       "id": "user-says-no",
       "outcome": "pending",
-      "duration_ms": 1,
+      "duration_ms": 2,
       "checks": [],
       "rubric": [
         {
@@ -149,7 +149,7 @@
     {
       "id": "untracked-file-in-worktree",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 1,
       "checks": [],
       "rubric": [
         {

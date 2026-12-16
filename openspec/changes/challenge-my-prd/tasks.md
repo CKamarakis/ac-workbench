@@ -11,17 +11,17 @@ Start after `kit-close` is merged and 2.1.0 is released (design Risks).
 
 ## 2. Evidence check
 
-- [ ] 2.1 Add the evidence check to `plugins/kit/skills/prd/SKILL.md` after the draft is shown (before the open questions step) and after an update to Problem, Users or Goals (design D3). Verify by running the skill in a throwaway project in `../temp` for "No evidence in the notes", "The user's own experience counts" and "User goes on", and record the results in `evals/trials/`.
+- [x] 2.1 Add the evidence check to `plugins/kit/skills/prd/SKILL.md` after the draft is shown (before the open questions step) and after an update to Problem, Users or Goals (design D3). Verify by running the skill in a throwaway project in `../temp` for "No evidence in the notes", "The user's own experience counts" and "User goes on", and record the results in `evals/trials/`.
 
 ## 3. Fresh review
 
-- [ ] 3.1 Write `plugins/kit/agents/prd-reviewer.md` in our own words: tools Read, Grep and Glob, the seven angles, the output shape and the cap (design D4-D6). Verify with an eval case that checks the tools line and the seven angles, and that no sentence comes from PM-OS.
-- [ ] 3.2 Add the review to `/kit:prd`: the offer before Ready, the direct request, showing the findings, the multi-select, and kept findings into Open questions (design D7). Add "challenge this PRD" to the skill's description. Verify in the throwaway project for "Offered before Ready", "Declined", "Asked for directly", "Some kept", "None kept", "Reviewer fails once" and "Second failure".
+- [x] 3.1 Write `plugins/kit/agents/prd-reviewer.md` in our own words: tools Read, Grep and Glob, the seven angles, the output shape and the cap (design D4-D6). Verify with an eval case that checks the tools line and the seven angles, and that no sentence comes from PM-OS.
+- [x] 3.2 Add the review to `/kit:prd`: the offer before Ready, the direct request, showing the findings, the multi-select, and kept findings into Open questions (design D7). Add "challenge this PRD" to the skill's description. Verify in the throwaway project for "Offered before Ready", "Declined", "Asked for directly", "Some kept", "None kept", "Reviewer fails once" and "Second failure".
 - [ ] 3.3 Write the two trial PRDs and the list of five planted holes before any run (design D8). Run the reviewer three times on each. Verify against the bar in D8 and record every run, with tokens, in `evals/trials/`. If it misses the bar, change the agent's instructions and run all six again.
 
-- [ ] 3.4 Add `prd-snapshot` to `knowledge.mjs` (design D11): copies a PRD or part to `knowledge/archive/prds/<path>-before-review-<date>.md`, adds a number if the name exists, and appends the findings marked kept or dropped. Call it from the skill once per review, just before the first change to a main section. Verify with `tests/kit/knowledge.test.mjs` cases for the name, the number, the findings block and "Copy is not listed as a PRD", and in the throwaway project for "Requirements change after a review", "Only open questions change" and "Second big change in the same review".
+- [x] 3.4 Add `prd-snapshot` to `knowledge.mjs` (design D11): copies a PRD or part to `knowledge/archive/prds/<path>-before-review-<date>.md`, adds a number if the name exists, and appends the findings marked kept or dropped. Call it from the skill once per review, just before the first change to a main section. Verify with `tests/kit/knowledge.test.mjs` cases for the name, the number, the findings block and "Copy is not listed as a PRD", and in the throwaway project for "Requirements change after a review", "Only open questions change" and "Second big change in the same review".
 
 ## 4. Release
 
-- [ ] 4.1 Update the README and the CHANGELOG, and bump the plugin version to 2.2.0. Verify that `plugin.json` and the CHANGELOG show the same version.
-- [ ] 4.2 Add a smoke step for a gap in `prd-check`. Verify that `npm test` and `npm run smoke` pass.
+- [x] 4.1 Update the README and the CHANGELOG, and bump the plugin version to 2.2.0. Verify that `plugin.json` and the CHANGELOG show the same version.
+- [x] 4.2 Add a smoke step for a gap in `prd-check`. Verify that `npm test` and `npm run smoke` pass.

@@ -77,6 +77,31 @@ cases:
         command: node "{{k}}" prd-check --dir .
         stdout_match: '^ok +prds/retry\.md\s*$(?![\s\S])'
 
+  - id: prd-reviewer-read-only-seven-angles
+    description: The PRD reviewer can only read, looks from the seven angles, caps findings at seven and never invents facts (challenge-my-prd 3.1)
+    checks:
+      - { kind: content-match, path: '{{kit}}/agents/prd-reviewer.md', pattern: '^tools: Read, Grep, Glob\r?$' }
+      - { kind: content-match, path: '{{kit}}/agents/prd-reviewer.md', pattern: '^tools:.*(Write|Edit|Bash|PowerShell|NotebookEdit)', negate: true }
+      - { kind: content-match, path: '{{kit}}/agents/prd-reviewer.md', pattern: '\*\*Value:\*\*[\s\S]*\*\*Users:\*\*[\s\S]*\*\*Scope:\*\*[\s\S]*\*\*Feasibility:\*\*[\s\S]*\*\*Missing cases:\*\*[\s\S]*\*\*Safety and privacy:\*\*[\s\S]*\*\*The case for not building it:\*\*' }
+      - { kind: content-match, path: '{{kit}}/agents/prd-reviewer.md', pattern: 'at most seven' }
+      - { kind: content-match, path: '{{kit}}/agents/prd-reviewer.md', pattern: '<section> \| <the hole> \| <the question that would close it>' }
+      - { kind: content-match, path: '{{kit}}/agents/prd-reviewer.md', pattern: 'Never invent facts' }
+      - { kind: content-match, path: '{{kit}}/agents/prd-reviewer.md', pattern: 'never report them as missing from the part' }
+      - { kind: content-match, path: '{{kit}}/agents/prd-reviewer.md', pattern: 'Nothing worth raising\.' }
+
+  - id: prd-review-flow-in-skill
+    description: The PRD skill offers the review once before Ready, gives paths only, retries once, and writes only kept findings (challenge-my-prd 3.2)
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'challenge this PRD' }
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'subagent_type: "kit:prd-reviewer"' }
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: '\*\*paths only\*\*' }
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'offer \*\*one\*\* retry \(always' }
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'Never present a failed review as a clean one' }
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'Findings not kept are not written in the PRD' }
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'It uses extra tokens' }
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'prd-snapshot --file' }
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'Going on writes nothing' }
+
   - id: skill-rules
     description: The skill covers each prd-authoring requirement
     checks:

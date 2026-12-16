@@ -32,3 +32,17 @@
 - Open: whether to tune the agent again, or change the bar. Left to the user.
 
 Most input tokens are cached. A review costs about 13k input and 1 to 2.5k output tokens.
+
+## Round 3 (same agent, cleaner control)
+
+The user chose a cleaner control (2026-12-16). Its three real mistakes were fixed, and it now answers what customers see after a timeout, which decline reasons get which buttons, the attempt limit per cart, when a cart counts as Lost, and why a better error text alone isn't enough. The note gained the facts it rests on (full-month figures, the provider's docs, the October test).
+
+| Run | Control findings | Tokens in / out |
+|---|---|---|
+| 1 | 5 | 14.1k / 1.9k |
+| 2 | 7 | 14.1k / 2.2k |
+| 3 | 6 | 14.1k / 2.0k |
+
+- **Still over the bar of 2.** Every one of the 18 findings was checked by hand and each is a real hole in the new text. Some examples: "Try again" is offered for an expired card, which can't succeed. "Recovered" means the same checkout in Goals and within 24 hours in Reporting. The end state "email the shop" is the very thing the note says recovered nothing. A failed bank check gets no stated message.
+- No invented facts.
+- Reading: the "at most 2 findings" bar measures how well the test PRD was written more than how well the reviewer judges. Writing a PRD with no real holes by hand failed three times. Decision left to the user.

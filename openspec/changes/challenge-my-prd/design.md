@@ -54,7 +54,8 @@
   - Alternative: rely on git history. Rejected: it isn't visible to someone reading the knowledge folder, and has no list of findings.
 - **D8 Checked by hand with planted holes until judged evals run.**
   - Two made-up PRDs in `../temp`: one with five known holes, written down before the run, and one solid.
-  - The bar, set now: at least 4 of 5 holes found, at most 2 findings on the solid PRD, and no invented facts.
+  - The bar, set before the runs: at least 4 of 5 holes found, at most 2 findings on the solid PRD, and no invented facts.
+  - Changed by the user on 2026-12-16 (decision D4): on a carefully written PRD the reviewer gave 5 to 7 findings in three rounds, and every one was a real hole, so the count measured the test PRD more than the reviewer. The bar for the solid PRD is now that every finding is a real hole, checked by hand, within the cap of seven. Round 3 meets it (18 of 18 real).
   - Results go in `evals/trials/`. The same pair becomes an eval case once the judge works.
 
 ## Risks / Trade-offs

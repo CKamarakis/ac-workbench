@@ -46,3 +46,4 @@ The user chose a cleaner control (2026-12-16). Its three real mistakes were fixe
 - **Still over the bar of 2.** Every one of the 18 findings was checked by hand and each is a real hole in the new text. Some examples: "Try again" is offered for an expired card, which can't succeed. "Recovered" means the same checkout in Goals and within 24 hours in Reporting. The end state "email the shop" is the very thing the note says recovered nothing. A failed bank check gets no stated message.
 - No invented facts.
 - Reading: the "at most 2 findings" bar measures how well the test PRD was written more than how well the reviewer judges. Writing a PRD with no real holes by hand failed three times. Decision left to the user.
+- **Bar changed by the user (2026-12-16, decision D4):** as many findings as make sense, up to the cap of 7, each a real hole, nothing invented. Round 3 meets it, so the reviewer passes.

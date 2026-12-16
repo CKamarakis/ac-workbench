@@ -1,0 +1,43 @@
+# What the kit can do on your computer
+
+Plain answers to two questions: what will the kit touch, and when does it ask you first?
+
+Claude Code still asks for its own permissions as usual. The kit doesn't change your allow or deny rules, so it can't skip those questions for you.
+
+## It always asks you first
+
+- **Before it installs anything.** `/kit:setup` lists the tools you're missing with the exact install commands, then installs only the ones you pick.
+- **Before it changes a file you already have.** `/kit:start` shows every change as a before-and-after view and writes only when you say yes.
+- **Before it adds a bigger tool to a project.** Superpowers, for example, is offered only when a piece of work needs it.
+- **Before it commits your setup.** After `/kit:start`, it asks whether to commit what it just set up.
+- **Before anything leaves your computer.** `/kit:close` asks one question before it merges, pushes or removes a work folder. It never forces a push.
+- **Before it keeps a report or adds a loose end.** Both are drafted in the chat first.
+
+## What it does without asking
+
+- **Three small checks run on their own,** only in projects set up with the kit:
+  - Before Claude runs a terminal command, the kit stops `openspec archive` until that change has passed `/kit:verify`. You can override it and give a reason, which is saved.
+  - When you start the step after an explore (`/kit:prd`, `/openspec-propose` or `/kit:next`), it reminds Claude to save what the explore decided first.
+  - When a session starts in the kit's own repo, it says when a tool review is due. It's silent in your projects.
+- **It saves what an explore decided** at the end of `/openspec-explore`. It only ever adds to that record, and you can say "don't keep it" to undo the save.
+- **It reads your project and runs your tests** when you call `/kit:verify`.
+
+## When it goes online
+
+- **Installing tools.** `/kit:setup` and `/kit:start` download from winget, Homebrew, npm or the Claude Code plugin marketplace, and only after your yes.
+- **Reviews.** `/kit:verify` runs Claude Code's own security and code reviews, which use your Claude plan like any other request.
+- **Library docs.** When a build fails on a library, Claude may look up that library's current docs through context7. No sign-in is needed.
+- **Impeccable** (web app projects only) reports where it's installed once a day by default. That's Impeccable's setting, not the kit's. Turn it off with `impeccable setup off`.
+
+The kit itself sends nothing to its author. It has no sign-ins and never asks for API keys or passwords.
+
+## What it never does
+
+- **Install itself for your whole computer.** The kit and its plugins go into each project separately. Only command-line tools like git are installed for the whole machine.
+- **Change Claude Code's permission rules.**
+- **Read your archive.** Notes you move to `knowledge/archive/` stay out of every step.
+- **Touch projects that don't use it.** Its checks switch themselves off anywhere without the kit's setup files.
+
+## Taking it out
+
+See [Remove the kit from a project](../README.md#remove-the-kit-from-a-project). Your notes, PRDs and plans stay yours.

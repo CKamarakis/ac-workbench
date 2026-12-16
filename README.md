@@ -1,15 +1,17 @@
 # ac-workbench
 
-A Claude Code kit for building products. You bring ideas; it helps you and Claude turn them into a PRD, a reviewed plan and working, tested code, with the right tools set up per project.
+A Claude Code kit for building products. You bring ideas, and it helps you and Claude turn them into a PRD, a reviewed plan and working, tested code, with the right tools set up per project.
 
 **Who it's for:** someone who builds products with Claude Code (a product manager, a founder, a solo builder) and wants more than "just ask Claude": a written plan before the build, the open decisions asked before they're made silently, tests and reviews before anything is called done, and a record of *why* things are the way they are.
 
 ## Status
 
-**v1 release candidate.** The kit is used daily by its author and has been run end to end on a real web app.
+**Version 2.1.** The kit is used daily by its author and has been run end to end on a real web app.
 - Tested on **Windows** with Claude Code and Node. macOS and Linux install paths exist but haven't been run on a real machine yet.
 - Built for one person per repo.
 - Feedback is welcome: [open an issue](https://github.com/CKamarakis/ac-workbench/issues/new/choose).
+
+**Before you install:** [what the kit can do on your computer](docs/permissions.md), and when it asks you first.
 
 ## Quickstart
 
@@ -25,7 +27,7 @@ You need [Claude Code](https://code.claude.com), Node and git.
    ```
 3. **Start Claude Code there** and run:
    ```
-   /kit:setup    first time on this machine: checks and installs git, gh, jq, gitleaks, OpenSpec (asks first)
+   /kit:setup    first time on this machine: checks and installs git, gh, gitleaks, OpenSpec (asks first)
    /kit:start    sets up this project: asks the project type, shows every change as a diff, writes on your yes
    /kit:next     tells you what to do next, any time
    ```
@@ -39,7 +41,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |
     |   /kit:capture      saves it as a note in knowledge/notes/
     v
-    |   /openspec-explore     think it through with Claude; the decisions and
+    |   /openspec-explore     think it through with Claude. The decisions and
     |                     open questions are saved as an explore record
     v
     |   /kit:prd          a PRD from your notes and that record (optional)
@@ -48,7 +50,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |                     design, tasks
     v
     |   /kit:ready        the decisions the build would otherwise make alone,
-    |                     asked in one batch; how careful the build should be
+    |                     asked in one batch, and how careful the build should be
     |                     (worktree, review against the spec)
     v
     |   /openspec-apply-change       code and tests
@@ -57,7 +59,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |                     mapped to a test
     v
     |   /kit:report       what was built, why, and what you should know,
-    |                     drafted in the chat; saved only if you say keep
+    |                     drafted in the chat, and saved only if you say keep
     |                     (optional)
     v
     |   /openspec-archive-change     done: the specs are updated
@@ -92,11 +94,13 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 - **Project types:** `web-ui` (web apps, with UI review and browser checks on request) and `none` (everything else). No Python or backend-specific type yet.
 - **It costs tokens.** Reviews, the readiness check and docs drafting run the model. Skills are only loaded when you call them.
 - **One person per repo.** Two people on one repo will get conflicts in the kit's decision records and docs page.
-- **Planning runs on [OpenSpec](https://github.com/Fission-AI/OpenSpec),** which `/kit:setup` installs. The `/openspec-*` skills are OpenSpec's (2.x; 1.x called them `/opsx:*`).
+- **Planning runs on [OpenSpec](https://github.com/Fission-AI/OpenSpec),** which `/kit:setup` installs. The `/openspec-*` skills are OpenSpec's (2.x. Version 1.x called them `/opsx:*`).
 
 ## Coming next
 
-After v1: Python and Node backend project types, mobile testing, a dashboard across projects, docs and specs drafted from an existing codebase, a suggestion for how to deploy and share your app, CI on three systems, help with notes (new, orphaned or old ones), and small teams.
+- **Next (2.2):** a second opinion on your PRD before it's Ready, and screenshots that let Claude check its own UI work, show you what it built and keep a picture history of each feature.
+- **After that:** evals that prove the kit's skills do good work, a "did it work?" check against a shipped PRD's target, research with sources and dates, rules that are actually enforced, and help with launches.
+- **Later:** Python and Node backend project types, mobile testing, docs drafted from an existing codebase, help deploying and sharing your app, and small teams.
 
 ---
 
@@ -104,7 +108,7 @@ After v1: Python and Node backend project types, mobile testing, a dashboard acr
 
 ## Install details
 
-The kit is installed **per project**, never for the whole machine, so it stays out of repos that aren't set up with it. The install is recorded in the project's `.claude/settings.json`. Someone who clones the project runs the same install command; until then Claude Code tells them the kit isn't installed there. `claude plugin list` shows the kit once per project it's installed in; `claude plugin list --json` names each folder (`projectPath`).
+The kit is installed **per project**, never for the whole machine, so it stays out of repos that aren't set up with it. The install is recorded in the project's `.claude/settings.json`. Someone who clones the project runs the same install command. Until then, Claude Code tells them the kit isn't installed there. `claude plugin list` shows the kit once per project it's installed in, and `claude plugin list --json` names each folder (`projectPath`).
 
 The kit loads the next time you start Claude Code in that folder (or run `/reload-plugins` in a session that's already open). Machine tools: [`docs/setup.md`](docs/setup.md).
 
@@ -117,7 +121,7 @@ claude plugin marketplace update ac-workbench
 claude plugin update kit@ac-workbench --scope project
 ```
 
-**Kit 2 needs OpenSpec 2.1 or newer** (tested 2.3.0; OpenSpec 2 renamed `/opsx:*` to `/openspec-*`). Finish any open OpenSpec changes before you update, then update OpenSpec (`npm install -g @fission-ai/openspec`), the kit, and re-sync each project with `/kit:start`. See [CHANGELOG](CHANGELOG.md).
+**Kit 2 needs OpenSpec 2.1 or newer** (tested 2.3.0). OpenSpec 2 renamed `/opsx:*` to `/openspec-*`). Finish any open OpenSpec changes before you update, then update OpenSpec (`npm install -g @fission-ai/openspec`), the kit, and re-sync each project with `/kit:start`. See [CHANGELOG](CHANGELOG.md).
 
 Use `update`: `install` on a project that already has the kit keeps the old version. Restart Claude Code, check the version with `/kit:ping`, then run `/kit:start` to re-sync. It offers to commit the setup on its own, so it doesn't mix with your work.
 
@@ -167,8 +171,8 @@ Planning and building use [OpenSpec](https://github.com/Fission-AI/OpenSpec): `/
 - **Decisions** from `/kit:ready` and the docs sync are kept per change in `decisions.md`. Open ones (including "Later") come back in `/kit:next`, `/kit:verify` and at archive, as a reminder, never a block.
 - **Where they run:**
   - secrets: a gitleaks pre-commit hook;
-  - tests and reviews: `/kit:verify`. A kit hook blocks `openspec archive` until the change has a passing report;
-  - tests before every push: opt-in per project;
+  - tests and reviews: `/kit:verify`. A kit hook blocks `openspec archive` until the change has a passing report.
+  - tests before every push: opt-in per project.
   - a **browser check** (Playwright: log in, click through the changed flows, screenshots): only when you ask, e.g. before a release. Its findings are advisory.
 - **When a build or test fails on a library API,** the kit tells the agent to look up current docs (context7, no sign-in).
 
@@ -178,13 +182,13 @@ The hooks ship in the kit plugin and do nothing outside kit projects.
 
 ```
  knowledge/
-   notes/      one Markdown file per note (<date>-<title>.md); optional topic folders
+   notes/      one Markdown file per note (<date>-<title>.md), in topic folders if you like
    prds/       one PRD per file, with status and the notes it came from
    assets/     images and screenshots
    docs/       the docs page (index.html, rebuilt by /kit:docs and at archive), notes per sub-feature (<path>.md: a plain title, in short, how it works, why), tools.md
    reports/    the reports page, only in a project without docs/ (reports themselves live in each change's report.md)
    foundations/ cards for technical choices that shape more than one sub-feature (app-wide, or <product>/)
-   archive/    moved here on request; the kit never reads it
+   archive/    moved here on request, and the kit never reads it
 ```
 
 Plain Markdown in your repo: no external service, no quota. Notes you add by hand as `.md` are picked up as they are.
@@ -209,9 +213,9 @@ Everything else in [`toolkit.yaml`](toolkit.yaml) was evaluated and is **not in 
 ## How tools are chosen
 
 Every tool the kit knows lives in [`toolkit.yaml`](toolkit.yaml), with:
-- why it's there;
-- what it costs, in money and in context;
-- whether it's adopted, in trial, later or dropped;
+- why it's there
+- what it costs, in money and in context
+- whether it's adopted, in trial, later or dropped
 - the evidence behind that verdict (trial notes in [`evals/trials/`](evals/trials/)).
 
 Run `npm run registry` to validate it and print the lane map (one owning tool per workflow phase). Field reference: [`docs/registry.md`](docs/registry.md).

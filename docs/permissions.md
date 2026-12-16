@@ -16,7 +16,7 @@ Claude Code still asks for its own permissions as usual. The kit doesn't change 
 ## What it does without asking
 
 - **Three small checks run on their own,** only in projects set up with the kit:
-  - Before Claude runs a terminal command, the kit stops `openspec archive` until that change has passed `/kit:verify`. You can override it and give a reason, which is saved.
+  - Before Claude runs a terminal command, the kit stops `openspec archive` (marking a piece of work as finished) until that work has passed `/kit:verify`. You can override it and give a reason, which is saved.
   - When you start the step after an explore (`/kit:prd`, `/openspec-propose` or `/kit:next`), it reminds Claude to save what the explore decided first.
   - When a session starts in the kit's own repo, it says when a tool review is due. It's silent in your projects.
 - **It saves what an explore decided** at the end of `/openspec-explore`. It only ever adds to that record, and you can say "don't keep it" to undo the save.
@@ -26,8 +26,8 @@ Claude Code still asks for its own permissions as usual. The kit doesn't change 
 
 - **Installing tools.** `/kit:setup` and `/kit:start` download from winget, Homebrew, npm or the Claude Code plugin marketplace, and only after your yes.
 - **Reviews.** `/kit:verify` runs Claude Code's own security and code reviews, which use your Claude plan like any other request.
-- **Library docs.** When a build fails on a library, Claude may look up that library's current docs through context7. No sign-in is needed.
-- **Impeccable** (web app projects only) reports where it's installed once a day by default. That's Impeccable's setting, not the kit's. Turn it off with `impeccable setup off`.
+- **Library docs.** When a build fails on a code library, Claude may look up that library's current docs through context7, a free docs service. No sign-in is needed.
+- **Impeccable** is the design-check tool the kit adds to web app projects. By default it tells its makers once a day where it's installed. That's Impeccable's own setting, not the kit's, and you can turn it off with `impeccable setup off`.
 
 The kit itself sends nothing to its author. It has no sign-ins and never asks for API keys or passwords.
 

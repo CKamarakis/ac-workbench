@@ -1,6 +1,6 @@
 # ac-workbench
 
-A Claude Code kit for building products. You bring ideas, and it helps you and Claude turn them into a PRD, a reviewed plan and working, tested code, with the right tools set up per project.
+A Claude Code kit for building products. You write down an idea, and the kit helps you and Claude turn it into a PRD (a short product requirements document), then a plan you review, then working code with tests. It also installs the tools each project needs, and only in that project.
 
 **Who it's for:** someone who builds products with Claude Code (a product manager, a founder, a solo builder) and wants more than "just ask Claude": a written plan before the build, the open decisions asked before they're made silently, tests and reviews before anything is called done, and a record of *why* things are the way they are.
 
@@ -15,7 +15,9 @@ A Claude Code kit for building products. You bring ideas, and it helps you and C
 
 ## Quickstart
 
-You need [Claude Code](https://code.claude.com), Node and git.
+You need [Claude Code](https://code.claude.com), [Node](https://nodejs.org) and [git](https://git-scm.com).
+
+**Tip:** try it on a throwaway project first, like a copy of a small app or an empty folder. You'll see everything it adds before you use it on real work.
 
 1. **Once per machine,** add the kit's marketplace (this enables nothing by itself):
    ```bash
@@ -31,6 +33,26 @@ You need [Claude Code](https://code.claude.com), Node and git.
    /kit:start    sets up this project: asks the project type, shows every change as a diff, writes on your yes
    /kit:next     tells you what to do next, any time
    ```
+
+**What the first run adds to your project** (each change is shown first and needs your yes):
+- `knowledge/` for your notes and PRDs
+- `openspec/` for plans, and `docs/project-context.md`, a short page about your project that Claude reads before planning
+- a block of workflow rules in `CLAUDE.md`, a block in `.gitignore`, and the kit's settings in `.claude/`
+
+It then offers to commit this setup on its own, so it doesn't mix with your work.
+
+**On Windows,** installing git or another tool may show a Windows admin prompt. Click Yes, because Claude can't click it for you.
+
+## Words you'll see
+
+| Word | What it means |
+|---|---|
+| **PRD** | Product requirements document: what you're building, for whom and why. A page or two |
+| **OpenSpec** | A free planning tool the kit uses. It turns a PRD into a plan Claude builds from |
+| **Change** | One piece of work in OpenSpec, from plan to finished code |
+| **Explore** | A conversation with Claude to think an idea through. The kit saves what you decided in an **explore record** |
+| **Worktree** | A second copy of your project folder where Claude builds, so your main folder stays untouched until you merge |
+| **Loose ends** | Small things left behind while building, kept on one list so they don't get lost |
 
 ## The happy path
 
@@ -92,7 +114,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 
 - **Windows-tested only** so far (see Status).
 - **Project types:** `web-ui` (web apps, with UI review and browser checks on request) and `none` (everything else). No Python or backend-specific type yet.
-- **It costs tokens.** Reviews, the readiness check and docs drafting run the model. Skills are only loaded when you call them.
+- **It costs tokens** from your Claude plan. The heaviest steps are `/kit:verify` (it runs a security review and a code review), `/kit:ready` and `/kit:docs`. There are no measured numbers per step yet. Skills only load when you call them.
 - **One person per repo.** Two people on one repo will get conflicts in the kit's decision records and docs page.
 - **Planning runs on [OpenSpec](https://github.com/Fission-AI/OpenSpec),** which `/kit:setup` installs. The `/openspec-*` skills are OpenSpec's (2.x. Version 1.x called them `/opsx:*`).
 

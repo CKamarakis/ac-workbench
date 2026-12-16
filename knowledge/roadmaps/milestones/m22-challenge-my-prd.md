@@ -1,7 +1,7 @@
 ---
 id: M22
 title: Challenge my PRD
-status: planned
+status: active
 changes:
   - challenge-my-prd
 ---

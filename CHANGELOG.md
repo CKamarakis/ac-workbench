@@ -4,7 +4,7 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 
 ## 2.1.2 (2026-12-16)
 - **Dates follow your clock.** The kit used to stamp dates in UTC, so anything done in the hour or two after midnight (east of UTC) got yesterday's date. Drift entries, decisions, verify reports, tool reviews, safeguards and docs dates now use your computer's own date.
-- **Tested with OpenSpec 2.4.1** (2.1 or newer still works) and Playwright CLI 0.1.26.
+- **Tested with OpenSpec 2.4.1** (2.1 or newer still works), Playwright CLI 0.1.26 and Git for Windows 2.56.1.
 - **README:** a new page, [what the kit can do on your computer](docs/permissions.md), and when it asks you first. The README no longer says the kit adds a gitleaks check before each commit. It installs gitleaks, and you can add that check yourself.
 
 ## 2.1.1 (2026-12-15)

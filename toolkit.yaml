@@ -229,8 +229,8 @@ tools:
       trust: Standard tool
       reversibility: Uninstall via winget
       license: GPL-2.0
-    reviewed_version: 2.55.0.5
-    reviewed_on: 2026-10-19
+    reviewed_version: 2.56.1.2
+    reviewed_on: 2026-12-16
     verdicts:
       - date: 2026-10-01
         status: adopted

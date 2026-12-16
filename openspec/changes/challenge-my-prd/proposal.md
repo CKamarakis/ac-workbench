@@ -25,7 +25,7 @@ The user picked this as the first of three must-haves on 2026-12-14, after a rev
                                                              │ yes
                                                              ▼
                                             prd-reviewer (read-only, 7 angles)
-                                                             │ up to 7 findings
+                                                             │ up to 5 findings
                                                              ▼
                                          you pick ──► Open questions ──► Ready
 ```

@@ -107,7 +107,7 @@ The review SHALL be done by one agent that can only read files and gets the PRD'
 - **THEN** the reviewer reads the parent's Problem, Users and Goals too, and doesn't report them as missing from the part
 
 ### Requirement: Findings are specific and few
-The reviewer SHALL report at most seven findings, most important first. Each SHALL name the section, the hole, and a question that would close it. It SHALL NOT invent numbers, users, costs or estimates. With nothing worth raising, it SHALL say so and list the angles it checked.
+The reviewer SHALL report at most five findings, most important first. Each SHALL name the section, the hole, and a question that would close it. It SHALL NOT invent numbers, users, costs or estimates. With nothing worth raising, it SHALL say so and list the angles it checked.
 
 #### Scenario: Two requirements that conflict
 - **GIVEN** a PRD where one requirement keeps deleted boards for 30 days and another removes them at once

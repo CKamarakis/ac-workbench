@@ -47,3 +47,15 @@ The user chose a cleaner control (2026-12-16). Its three real mistakes were fixe
 - No invented facts.
 - Reading: the "at most 2 findings" bar measures how well the test PRD was written more than how well the reviewer judges. Writing a PRD with no real holes by hand failed three times. Decision left to the user.
 - **Bar changed by the user (2026-12-16, decision D4):** as many findings as make sense, up to the cap of 7, each a real hole, nothing invented. Round 3 meets it, so the reviewer passes.
+
+## Round 4 (cap of five, user's decision D5)
+
+The user found seven findings too many to read and decide on, and lowered the cap to five. The agent now also folds small related holes into one finding.
+
+| Run | Planted holes found | Control findings | Tokens in / out (holey, control) |
+|---|---|---|---|
+| 1 | 5 of 5 | 5 | 13.2k / 1.2k, 14.2k / 2.1k |
+| 2 | 5 of 5 | 4 | 13.2k / 1.2k, 14.2k / 1.5k |
+| 3 | 5 of 5 | 4 | 13.2k / 1.1k, 14.2k / 2.1k |
+
+- **Passes.** Every planted hole is found in every run within the cap, and every control finding is a real hole (checked by hand). No invented facts.

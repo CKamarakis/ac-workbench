@@ -3,7 +3,7 @@
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
 ## 2.2.0 (unreleased)
-- **Challenge my PRD.** Before a PRD is marked Ready, `/kit:prd` offers a fresh review, once, and says it uses extra tokens. A new read-only agent, `prd-reviewer`, reads only the PRD, its parent for a part, and its notes. It has not seen your chat. It looks for holes from seven angles (value, users, scope, feasibility, missing cases, safety and privacy, and the case for not building it) and returns at most seven findings, each with the question that would close it. Say "challenge this PRD" to get one at any time.
+- **Challenge my PRD.** Before a PRD is marked Ready, `/kit:prd` offers a fresh review, once, and says it uses extra tokens. A new read-only agent, `prd-reviewer`, reads only the PRD, its parent for a part, and its notes. It has not seen your chat. It looks for holes from seven angles (value, users, scope, feasibility, missing cases, safety and privacy, and the case for not building it) and returns at most five findings, each with the question that would close it. Say "challenge this PRD" to get one at any time.
   - You pick which findings to keep. Kept ones go into Open questions, and the rest aren't written anywhere in the PRD.
   - If the review fails, the kit says so and offers one retry. It never passes off a failed review as a clean one, and Ready is still possible.
   - Before the first answer that changes a main section, the kit saves the PRD as it was to `knowledge/archive/prds/<name>-before-review-<date>.md`, with every finding marked kept or dropped (`knowledge.mjs prd-snapshot`).

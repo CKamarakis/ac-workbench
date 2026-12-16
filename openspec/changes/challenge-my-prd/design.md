@@ -41,7 +41,7 @@
   - Neither study is about PRDs, so this is a judgement supported by related research, not proof.
   - One run also costs about a seventh of seven.
 - **D5 The reviewer gets paths, not a summary.** A summary from the main chat would carry over its assumptions. For a part it also gets the parent's path.
-- **D6 Output shape:** `<section> | <the hole> | <the question that closes it>`, at most seven lines, then `checked: <angles>`. The cap makes it choose what matters.
+- **D6 Output shape:** `<section> | <the hole> | <the question that closes it>`, at most five lines (seven until the user's decision D5 on 2026-12-16), then `checked: <angles>`. The cap makes it choose what matters.
 - **D7 Kept findings become open questions.** Step 7, `/kit:next` and the Ready check already handle those, so no new file or state is needed.
 - **D9 A PRD with parts is checked for Problem, Users and Goals only** (ready decision D1). Splitting moves Requirements and most of Scope into the parts, so the full list would raise false gaps on every split PRD. `readPrd` already knows a PRD's parts.
 - **D10 A failed review is said out loud, with one retry** (ready decision D2). Usable means at least one finding in the D6 shape, or the "nothing worth raising" line. Anything else counts as failed, so silence is never read as approval.
@@ -55,12 +55,13 @@
 - **D8 Checked by hand with planted holes until judged evals run.**
   - Two made-up PRDs in `../temp`: one with five known holes, written down before the run, and one solid.
   - The bar, set before the runs: at least 4 of 5 holes found, at most 2 findings on the solid PRD, and no invented facts.
-  - Changed by the user on 2026-12-16 (decision D4): on a carefully written PRD the reviewer gave 5 to 7 findings in three rounds, and every one was a real hole, so the count measured the test PRD more than the reviewer. The bar for the solid PRD is now that every finding is a real hole, checked by hand, within the cap of seven. Round 3 meets it (18 of 18 real).
+  - Changed by the user on 2026-12-16 (decision D4): on a carefully written PRD the reviewer gave 5 to 7 findings in three rounds, and every one was a real hole, so the count measured the test PRD more than the reviewer. The bar for the solid PRD is now that every finding is a real hole, checked by hand, within the cap. Round 3 met it (18 of 18 real).
+  - Then the user lowered the cap from seven to five (decision D5): seven findings is too many to read and decide on. Round 4 reruns all six reviews with the cap of five, against the same bar for planted holes.
   - Results go in `evals/trials/`. The same pair becomes an eval case once the judge works.
 
 ## Risks / Trade-offs
 
-- [The reviewer raises generic points] → Every finding must name a section and a question, with a cap of seven. The solid PRD in D8 checks for over-flagging.
+- [The reviewer raises generic points] → Every finding must name a section and a question, with a cap of five. The solid PRD in D8 checks for over-flagging.
 - [More steps before Ready] → One offer, skippable, and gaps are printed by a check that already runs there.
 - [One trial of each PRD is thin evidence] → Run each three times and record all the runs.
 - [Conflict with `kit-close`, which is being built in a worktree] → It also edits the README and CHANGELOG. Start this change after `kit-close` is merged and 2.1.0 is out.

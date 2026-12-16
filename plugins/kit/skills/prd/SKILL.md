@@ -72,7 +72,7 @@ A second pair of eyes before Ready (spec: prd-authoring "Fresh review offered be
    - If the retry fails too, offer no third try and go on to the status question.
    - Never present a failed review as a clean one.
 4. **Nothing worth raising:** say so, name the angles it checked, and go on.
-5. **Show every finding in full**, numbered, in your message. Then ask which to keep with **AskUserQuestion**, **multi-select**: findings 1 to 4 in the first question, 5 to 7 in a second one in the same call. Keeping none is fine.
+5. **Show every finding in full**, numbered, in your message. Then ask which to keep with **AskUserQuestion**, **multi-select**: findings 1 to 4 in the first question, and a fifth in a second one in the same call. Keeping none is fine.
 6. **Kept findings** go into Open questions, each as one item phrased as its question, with a per-section update (one yes for the section). Then run step 7 (now or later). **Findings not kept are not written in the PRD.** The review changes no other section and never the status.
 7. **Earlier version before a big change** (spec: prd-authoring "Earlier version kept before a big change"). While answering this review's kept findings, just before the **first** change to a main section (Problem, Users, Goals and success measures, Scope, Requirements, or for a part Scope, Requirements, Done when), save a copy:
    - Write the review's findings to a scratch JSON file: `[{ "text": "<section> | <hole> | <question>", "kept": true }, ...]`, every finding, kept or not.

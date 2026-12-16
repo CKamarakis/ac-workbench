@@ -609,3 +609,106 @@ test('prd-parts 3.1: proposal lines from a part; PRD parent never read as the PR
   assert.equal(prdLink('PRD parent: knowledge/prds/acme-v1.md @ def5678'), null);
   assert.equal(PRD_LINE.test('PRD parent: knowledge/prds/acme-v1.md @ def5678'), false);
 });
+
+// ---------- challenge-my-prd 1.1-1.2: gaps in prd-check ----------
+import { prdGaps } from '../../plugins/kit/scripts/knowledge.mjs';
+
+const filled = (status = 'Draft', drop = []) => {
+  const sec = { Problem: 'Shop owners lose orders when a card fails.', Users: 'Owners of small online shops.',
+    'Goals and success measures': '- **Goal:** fewer lost orders.', Scope: '**In:**\n- Retry a failed card\n\n**Out (and why):**\n- Refunds, later',
+    Requirements: '- Given a failed card, when I retry, then the order goes through.' };
+  const body = Object.entries(sec).filter(([h]) => !drop.includes(h)).map(([h, t]) => `## ${h}\n\n${t}\n`).join('\n');
+  return `---\ntitle: Retry\nstatus: ${status}\nsources: []\n---\n\n${body}\n## Open questions\n\n-\n`;
+};
+const gapsOf = (r, rel) => readPrd(r, path.join(r, rel)).gaps;
+
+test('gaps: Empty section is reported, the PRD stays ok', () => {
+  const r = tmp();
+  put(r, 'prds/retry.md', filled().replace('Owners of small online shops.', ''));
+  const p = readPrd(r, path.join(r, 'prds/retry.md'));
+  assert.equal(p.valid, true);
+  assert.deepEqual(p.gaps, [{ section: 'Users', kind: 'empty' }]);
+});
+
+test('gaps: empty bullets and the bare In/Out labels count as empty', () => {
+  const r = tmp();
+  put(r, 'prds/retry.md', filled().replace(/\*\*In:\*\*\n- Retry a failed card\n\n\*\*Out \(and why\):\*\*\n- Refunds, later/, '**In:**\n-\n-'));
+  assert.deepEqual(gapsOf(r, 'prds/retry.md'), [{ section: 'Scope', kind: 'empty' }]);
+  put(r, 'prds/retry.md', filled().replace('Owners of small online shops.', '-\n- '));
+  assert.deepEqual(gapsOf(r, 'prds/retry.md'), [{ section: 'Users', kind: 'empty' }]);
+});
+
+test('gaps: Template text left in is reported for each main section', () => {
+  const r = tmp();
+  newPrd(r, { title: 'Fresh' });
+  assert.deepEqual(gapsOf(r, 'prds/fresh.md'), ['Problem', 'Users', 'Goals and success measures', 'Scope', 'Requirements']
+    .map(section => ({ section, kind: 'template' })));
+});
+
+test('gaps: Section missing is reported, the PRD stays ok', () => {
+  const r = tmp();
+  put(r, 'prds/retry.md', filled('Draft', ['Goals and success measures']));
+  const p = readPrd(r, path.join(r, 'prds/retry.md'));
+  assert.equal(p.valid, true);
+  assert.deepEqual(p.gaps, [{ section: 'Goals and success measures', kind: 'missing' }]);
+});
+
+test('gaps: Part checked for its own sections (Scope, Requirements, Done when)', () => {
+  const r = tmp();
+  put(r, 'prds/acme-v1.md', filled('Draft', ['Scope', 'Requirements']));
+  newPrd(r, { title: 'Part A', partOf: 'acme-v1' });
+  assert.deepEqual(gapsOf(r, 'prds/acme-v1/part-a.md'), [
+    { section: 'Scope', kind: 'template' }, { section: 'Requirements', kind: 'template' }, { section: 'Done when', kind: 'template' }]);
+  put(r, 'prds/acme-v1/part-a.md', '---\ntitle: Part A\nstatus: Draft\npart-of: acme-v1\nsources: []\n---\n\n## Scope\n\nRetry only.\n\n## Requirements\n\n- Given a failed card, when I retry, then it works.\n\n## Done when\n\n- The retry test passes.\n');
+  assert.deepEqual(gapsOf(r, 'prds/acme-v1/part-a.md'), []);
+});
+
+test('gaps: PRD split into parts is checked for Problem, Users and Goals only', () => {
+  const r = tmp();
+  put(r, 'prds/acme-v1.md', filled('Draft', ['Scope', 'Requirements']).replace('Owners of small online shops.', ''));
+  newPrd(r, { title: 'Part A', partOf: 'acme-v1' });
+  assert.deepEqual(gapsOf(r, 'prds/acme-v1.md'), [{ section: 'Users', kind: 'empty' }]);
+});
+
+test('gaps: Filled PRD has none', () => {
+  const r = tmp();
+  put(r, 'prds/retry.md', filled());
+  assert.deepEqual(gapsOf(r, 'prds/retry.md'), []);
+});
+
+test('gaps: PRD already being built gets none (Building, Shipped, Dropped)', () => {
+  const r = tmp();
+  for (const s of ['Building', 'Shipped', 'Dropped']) {
+    put(r, `prds/x-${s}.md`, filled(s).replace('Owners of small online shops.', '').replace('sources: []', 'sources: []\nchange: x'));
+    assert.deepEqual(gapsOf(r, `prds/x-${s}.md`), [], s);
+  }
+  for (const s of ['Review', 'Ready']) {
+    put(r, `prds/y-${s}.md`, filled(s).replace('Owners of small online shops.', ''));
+    assert.equal(gapsOf(r, `prds/y-${s}.md`).length, 1, s);
+  }
+});
+
+test('gaps: prdGaps compares with the template, ignoring comments and spacing', () => {
+  assert.deepEqual(prdGaps('## Problem\n\n<!-- note -->\n  Who hits this problem, when, and what it costs   them today. Then the bet in one line: if we build this, we expect that, because of this.\n', { sections: ['Problem'] }), [{ section: 'Problem', kind: 'template' }]);
+  assert.deepEqual(prdGaps('## Problem\n\nUnknown\n', { sections: ['Problem'] }), []);
+});
+
+test('gaps CLI: prd-check prints GAP lines with exit 0, and --json carries them', () => {
+  const d = tmp();
+  put(d, 'knowledge/prds/retry.md', filled().replace('Owners of small online shops.', ''));
+  const check = kcli(d, 'prd-check');
+  assert.equal(check.status, 0);
+  assert.match(check.stdout, /^ok {6}prds\/retry\.md$/m);
+  assert.match(check.stdout, /^GAP prds\/retry\.md: Users is empty$/m);
+  const json = JSON.parse(kcli(d, 'prd-check', '--json').stdout);
+  assert.deepEqual(json.results[0].gaps, [{ section: 'Users', kind: 'empty' }]);
+});
+
+test('gaps CLI: Listing unchanged, list has no line about gaps', () => {
+  const d = tmp();
+  put(d, 'knowledge/prds/retry.md', filled('Draft', ['Goals and success measures']).replace('Owners of small online shops.', ''));
+  const list = kcli(d, 'list');
+  assert.equal(list.status, 0);
+  assert.doesNotMatch(list.stdout, /GAP|empty|missing|template/i);
+  assert.equal(JSON.parse(kcli(d, 'list', '--json').stdout).warnings.length, 0);
+});

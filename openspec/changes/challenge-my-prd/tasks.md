@@ -4,10 +4,10 @@ Start after `kit-close` is merged and 2.1.0 is released (design Risks).
 
 ## 1. Gaps in prd-check
 
-- [ ] 1.1 In `plugins/kit/scripts/knowledge.mjs`, add `gaps` to `readPrd` (design D1, D2): main sections per file type, kinds `missing`, `empty` and `template`, only for Draft, Review and Ready. Verify with `tests/kit/knowledge.test.mjs` cases for "Empty section", "Template text left in", "Section missing", "Part checked for its own sections", "PRD split into parts", "Filled PRD" and "PRD already being built".
-- [ ] 1.2 Print `GAP` lines in `prd-check` (text and `--json`), with the exit code unchanged. Verify with a CLI test for the exit code, and one for "Listing unchanged" that compares `list` output with and without gaps.
-- [ ] 1.3 Run `prd-check` on this repo's own PRDs. Verify that every PRD is still `ok` and that any gap reported is a real one.
-- [ ] 1.4 Add cases to `evals/prd/cases.yaml` for a gap that is reported with exit 0 and for a filled PRD with none. Verify with `npm run evals`.
+- [x] 1.1 In `plugins/kit/scripts/knowledge.mjs`, add `gaps` to `readPrd` (design D1, D2): main sections per file type, kinds `missing`, `empty` and `template`, only for Draft, Review and Ready. Verify with `tests/kit/knowledge.test.mjs` cases for "Empty section", "Template text left in", "Section missing", "Part checked for its own sections", "PRD split into parts", "Filled PRD" and "PRD already being built".
+- [x] 1.2 Print `GAP` lines in `prd-check` (text and `--json`), with the exit code unchanged. Verify with a CLI test for the exit code, and one for "Listing unchanged" that compares `list` output with and without gaps.
+- [x] 1.3 Run `prd-check` on this repo's own PRDs. Verify that every PRD is still `ok` and that any gap reported is a real one.
+- [x] 1.4 Add cases to `evals/prd/cases.yaml` for a gap that is reported with exit 0 and for a filled PRD with none. Verify with `npm run evals`.
 
 ## 2. Evidence check
 

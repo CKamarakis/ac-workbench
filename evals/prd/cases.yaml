@@ -57,6 +57,26 @@ cases:
       - { kind: command-exit, command: 'node "{{k}}" set-field --dir . --file prds/x.md --key status --value Done', expect: 1 }
       - { kind: command-exit, command: 'node "{{k}}" set-field --dir . --file prds/x.md --key status --value Ready', stdout_match: 'status Draft -> Ready' }
 
+  - id: prd-check-gap-is-advice
+    description: A Draft PRD with an empty Users section gets a GAP line, stays ok and exits 0 (challenge-my-prd 1.4)
+    setup:
+      files:
+        knowledge/prds/retry.md: "---\ntitle: Retry\nstatus: Draft\nsources: []\n---\n\n## Problem\n\nOrders fail.\n\n## Users\n\n## Goals and success measures\n\n- Fewer lost orders.\n\n## Scope\n\n**In:**\n- Retry\n\n## Requirements\n\n- Given a failed card, when I retry, then it works.\n"
+    checks:
+      - kind: command-exit
+        command: node "{{k}}" prd-check --dir .
+        stdout_match: '^ok +prds/retry\.md[\s\S]*^GAP prds/retry\.md: Users is empty$'
+
+  - id: prd-check-filled-prd-no-gap
+    description: A Draft PRD with text in every main section gets no GAP line (challenge-my-prd 1.4)
+    setup:
+      files:
+        knowledge/prds/retry.md: "---\ntitle: Retry\nstatus: Draft\nsources: []\n---\n\n## Problem\n\nOrders fail.\n\n## Users\n\nShop owners.\n\n## Goals and success measures\n\n- Fewer lost orders.\n\n## Scope\n\n**In:**\n- Retry\n\n## Requirements\n\n- Given a failed card, when I retry, then it works.\n"
+    checks:
+      - kind: command-exit
+        command: node "{{k}}" prd-check --dir .
+        stdout_match: '^ok +prds/retry\.md\s*$(?![\s\S])'
+
   - id: skill-rules
     description: The skill covers each prd-authoring requirement
     checks:

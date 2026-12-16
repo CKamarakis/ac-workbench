@@ -234,7 +234,7 @@ export function readPrd(root, file) {
   const slug = path.basename(file, '.md');
   const raw = read(file);
   const fm = parseFrontmatter(raw);
-  if (!fm.ok) return { path: rel, slug, name: slug, valid: false, errors: [fm.error], warnings: [] };
+  if (!fm.ok) return { path: rel, slug, name: slug, valid: false, errors: [fm.error], warnings: [], gaps: [] };
   const d = fm.data;
   const errors = [];
   const warnings = [];
@@ -265,7 +265,9 @@ export function readPrd(root, file) {
   }
   // A parent with parts is built through its parts, so it needs no change of its own (prd-parts D4).
   if (['Building', 'Shipped'].includes(d.status) && !d.change && !parts.length) errors.push(`status ${d.status} needs a "change"`);
-  return { path: rel, slug, name, partOf, label, title, status: d.status ?? null, sources, change: d.change || null, parts: parts.map(p => p.name), openQuestions: openQuestions(raw).length, valid: !errors.length, errors, warnings };
+  // Advice for PRDs still being written only, never for finished work (D1). Kept apart from warnings, which list prints.
+  const gaps = GAP_STATUSES.includes(d.status) ? prdGaps(raw, { sections: partOf ? MAIN_PART : parts.length ? MAIN_WITH_PARTS : MAIN }) : [];
+  return { path: rel, slug, name, partOf, label, title, status: d.status ?? null, sources, change: d.change || null, parts: parts.map(p => p.name), openQuestions: openQuestions(raw).length, valid: !errors.length, errors, warnings, gaps };
 }
 
 /** Parents and single PRDs newest first (a parent's time is the newest of itself and its parts), each part right after its parent. */
@@ -542,6 +544,49 @@ export function setField(root, rel, key, value) {
   return { path: posix(path.relative(root, file)), key, from: before, to: removable && value === '' ? null : String(value), warnings };
 }
 
+// ---------- gaps (challenge-my-prd D1, D2, D9) ----------
+
+// Main sections per kind of PRD (spec: prd-authoring "PRD gaps reported as advice"). A PRD with parts keeps only
+// the first three, because its parts hold the rest (D9).
+const MAIN = ['Problem', 'Users', 'Goals and success measures', 'Scope', 'Requirements'];
+const MAIN_WITH_PARTS = MAIN.slice(0, 3);
+const MAIN_PART = ['Scope', 'Requirements', 'Done when'];
+const GAP_STATUSES = ['Draft', 'Review', 'Ready'];
+
+// Comments, empty bullets and spacing don't count as text of one's own.
+const gapNorm = t => String(t ?? '').replace(/<!--[\s\S]*?-->/g, '').split('\n')
+  .filter(l => !/^\s*[-*]\s*$/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
+const BARE_LABELS = /\*\*(In|Out \(and why\)):\*\*/g;
+
+const templateSections = new Map();
+function templateSection(heading) {
+  if (!templateSections.size) for (const t of ['prd.md', 'prd-part.md']) {
+    const body = read(path.join(KIT, 'templates', t)) ?? '';
+    for (const h of [...MAIN, 'Done when']) {
+      const sec = findSection(body, h);
+      if (sec.start >= 0) (templateSections.get(h) ?? templateSections.set(h, new Set()).get(h)).add(gapNorm(sec.lines.slice(sec.start + 1, sec.end).join('\n')));
+    }
+  }
+  return templateSections.get(heading) ?? new Set();
+}
+
+/**
+ * The gaps in a PRD's text: [{ section, kind }] with kind missing, empty or template, in the order of `sections`.
+ * A section equal to the template's (comments, empty bullets and spacing aside) is `template` (D2). One with only
+ * empty bullets or the bare In/Out labels is `empty`. Help text from an older template counts as text.
+ */
+export function prdGaps(text, { sections = MAIN } = {}) {
+  const out = [];
+  for (const section of sections) {
+    const sec = findSection(text ?? '', section);
+    if (sec.start < 0) { out.push({ section, kind: 'missing' }); continue; }
+    const body = gapNorm(sec.lines.slice(sec.start + 1, sec.end).join('\n'));
+    if (body && templateSection(section).has(body)) out.push({ section, kind: 'template' });
+    else if (!body.replace(BARE_LABELS, '').trim()) out.push({ section, kind: 'empty' });
+  }
+  return out;
+}
+
 // ---------- sections (D4) ----------
 
 export const hash = s => crypto.createHash('sha256').update(norm(s).replace(/\s+$/, '')).digest('hex').slice(0, 12);
@@ -594,6 +639,8 @@ export function sectionSet(file, heading, newText, expect) {
 }
 
 // ---------- CLI ----------
+
+const GAP_TEXT = { missing: 'is missing', empty: 'is empty', template: 'still has the template\'s help text' };
 
 function parseArgs(argv) {
   const o = { cmd: argv[0], dir: process.cwd(), json: false };
@@ -652,7 +699,9 @@ function format(cmd, r) {
   if (cmd === 'section-set') return r.conflict
     ? `CONFLICT: "${r.heading}" changed since it was read (expected ${r.expected}, now ${r.actual}). Nothing written.`
     : `wrote "${r.heading}" (hash ${r.hash})`;
-  if (cmd === 'prd-check') return [...r.results.map(x => `${x.valid ? 'ok     ' : 'INVALID'} ${x.path}${x.errors.length ? `: ${x.errors.join('; ')}` : ''}`), ...r.warnings.map(w => `WARNING ${w}`)].join('\n') || 'No PRDs.';
+  if (cmd === 'prd-check') return [...r.results.map(x => `${x.valid ? 'ok     ' : 'INVALID'} ${x.path}${x.errors.length ? `: ${x.errors.join('; ')}` : ''}`), ...r.warnings.map(w => `WARNING ${w}`),
+    // Gaps are advice: printed here only, and the exit code stays the same (challenge-my-prd D1).
+    ...r.results.flatMap(x => (x.gaps ?? []).map(g => `GAP ${x.path}: ${g.section} ${GAP_TEXT[g.kind]}`))].join('\n') || 'No PRDs.';
   if (cmd === 'move' && !r.moved) return [
     ...(r.unfinished.length ? [`WARNING: ${r.from} has unfinished parts; nothing moved. Decide each one first:`,
       ...r.unfinished.map(p => `  ${p.name}  ${p.status ?? '?'}  - ${p.title}`),

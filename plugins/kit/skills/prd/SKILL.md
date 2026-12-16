@@ -1,6 +1,6 @@
 ---
 name: prd
-description: Draft or update a PRD (product requirements) in this project's knowledge folder from the user's notes, move it through Draft/Review/Ready, and hand a Ready PRD to /openspec-propose. Use when the user wants to write, shape, update or review a PRD or requirements, turn notes or an idea into a PRD, or mark a PRD ready.
+description: Draft or update a PRD (product requirements) in this project's knowledge folder from the user's notes, move it through Draft/Review/Ready, and hand a Ready PRD to /openspec-propose. Use when the user wants to write, shape, update or review a PRD or requirements, turn notes or an idea into a PRD, challenge this PRD (a fresh review for holes), or mark a PRD ready.
 ---
 
 # Kit PRD
@@ -33,6 +33,12 @@ If it prints `error:`, show it and stop. Don't do the step by hand.
    - **Yes:** run it; show its confirmed brief as the proposed new "UX notes and assets" section (per-section update below). Only after that section is written: `set-field --file prds/<slug>.md --key shape --value done`. If the user doesn't want the brief written, set nothing, so the offer can come back.
    - **No:** `set-field --file prds/<slug>.md --key shape --value declined`. Never offer it again for this PRD.
    - Never run `shape` without the yes. Run this step again on a per-section update of a PRD that still has no `shape` field.
+6c. **Evidence check** (spec: prd-authoring "Evidence check after a draft"). Rate three things, each `ok` or `weak` with a one-line reason. No scores or numbers.
+   - **Problem:** is it clear who has it, when, and what it costs them?
+   - **Users:** a real group of people, not "everyone"?
+   - **Evidence:** does anything show that someone has this problem? Evidence is a cited note, a number with its source, or something the user saw first-hand. The user's own experience counts, so name the note it's in. An idea on its own ("people would love gift cards") is `weak`: say that no one has been shown to have the problem.
+   Show the three lines. For each `weak` one, ask with **AskUserQuestion**: answer it now (then a per-section update), keep it as an open question (one item added to Open questions, per-section update), or go on. **Going on writes nothing**, and don't ask again about the same text in this session.
+   Run this check again after an update that changes Problem, Users or Goals.
 7. **Open questions, now or later.** If the PRD's Open questions section has items, say how many there are and that they must be answered before Ready. Then ask with **AskUserQuestion**: go through them now, or later?
    - **Now:** ask the questions in batches of up to 4. Give each 2–3 concrete options, with your recommendation first, plus a **Later** option for that one question. Write each answer into the section it belongs to (per-section update, below) and remove it from Open questions. Items answered Later stay there.
    - **Later:** change nothing. Say that the questions stay in the PRD's Open questions section, and that `/kit:next` will remind the user until they're answered.
@@ -52,7 +58,26 @@ Run this when the PRD exists and the user wants changes, or new notes should fee
    node "${CLAUDE_PLUGIN_ROOT}/scripts/knowledge.mjs" section-set --dir . --file prds/<slug>.md --heading "<Heading>" --text-file <tmp.md> --expect <hash>
    ```
 4. **`CONFLICT` (exit 3):** the user edited that section after you read it. Don't retry blindly. Show their current text next to your proposal, and let them choose.
-5. **New sources:** add them only after the user agrees, as one more `  - notes/...` line under `sources`. Change nothing else in the frontmatter. Then run `prd-check --file prds/<slug>.md`.
+5. **Problem, Users or Goals changed:** run the evidence check (step 6c).
+6. **New sources:** add them only after the user agrees, as one more `  - notes/...` line under `sources`. Change nothing else in the frontmatter. Then run `prd-check --file prds/<slug>.md`.
+
+## Fresh review (challenge this PRD)
+
+A second pair of eyes before Ready (spec: prd-authoring "Fresh review offered before Ready"). A new read-only agent, `kit:prd-reviewer`, reads the PRD without having seen this chat and looks for holes from seven angles.
+
+1. **When.** Offer it **once** when the user wants to mark a PRD Ready, before the status question. Ask with **AskUserQuestion**: "Get a fresh review first? A new agent that hasn't seen this chat looks for holes. It uses extra tokens." with Yes and No. **No:** go on to the status question as usual. When the user asks for a review at any status ("challenge this PRD", "review my PRD"), run it with no further question. Never start one without a yes or a request.
+2. **Run it** with the Agent tool, `subagent_type: "kit:prd-reviewer"`. Give it **paths only**: the PRD (`<knowledge>/prds/<slug>.md`), the parent PRD for a part, and the sources from its frontmatter. Never a summary of the chat, because a summary carries this chat's assumptions.
+3. **Check the answer.** It's usable when it has at least one line `<section> | <hole> | <question>`, or the line `Nothing worth raising.`. Anything else, or an error, is a failed review:
+   - Say "The review didn't work" and why in one line, offer **one** retry, and say the PRD can still be marked Ready.
+   - If the retry fails too, offer no third try and go on to the status question.
+   - Never present a failed review as a clean one.
+4. **Nothing worth raising:** say so, name the angles it checked, and go on.
+5. **Show every finding in full**, numbered, in your message. Then ask which to keep with **AskUserQuestion**, **multi-select**: findings 1 to 4 in the first question, 5 to 7 in a second one in the same call. Keeping none is fine.
+6. **Kept findings** go into Open questions, each as one item phrased as its question, with a per-section update (one yes for the section). Then run step 7 (now or later). **Findings not kept are not written in the PRD.** The review changes no other section and never the status.
+7. **Earlier version before a big change** (spec: prd-authoring "Earlier version kept before a big change"). While answering this review's kept findings, just before the **first** change to a main section (Problem, Users, Goals and success measures, Scope, Requirements, or for a part Scope, Requirements, Done when), save a copy:
+   - Write the review's findings to a scratch JSON file: `[{ "text": "<section> | <hole> | <question>", "kept": true }, ...]`, every finding, kept or not.
+   - Run `prd-snapshot --file prds/<slug>.md --findings-file <that.json>`. It writes `<knowledge>/archive/prds/<slug>-before-review-<date>.md`, adding a number when that name exists. Show the path it prints. Then make the change.
+   - Once per review. Don't save a copy when only Open questions change.
 
 ## Parts: add one, or split a PRD
 
@@ -69,7 +94,7 @@ Run this when the PRD exists and the user wants changes, or new notes should fee
 ## Status and handoff
 
 - **The status changes only on the user's yes.** Use `set-field --file prds/<slug>.md --key status --value <Status>`.
-- **Before Ready:** run `prd-check --file prds/<slug>.md`, and fix what it reports with the user. If open questions remain, offer step 7 first.
+- **Before Ready:** run `prd-check --file prds/<slug>.md`, and fix what it reports with the user. `GAP` lines (a main section missing, empty or still holding the template's help text) are advice, never a block: name them and offer to fill each one with a per-section update. Then offer the fresh review (above). If open questions remain, offer step 7 first.
 - **Ready → planning:** tell the user the next step is `/openspec-propose`. The project's routing rules make the proposal read the Ready PRD and record a line `PRD: <knowledge>/prds/<slug>.md @ <commit>`. The commit is `git log -1 --format=%h -- <file>`, or `uncommitted` if the file has uncommitted changes. From a part, the proposal also records `PRD parent: <knowledge>/prds/<parent>.md @ <commit>`, so `/kit:next` warns when the part or the parent changes, not when another part does.
 - **After the proposal exists:** offer to set `change` to the change name and the status to `Building`, both on a yes.
 - **After `/openspec-archive-change`:** ask whether the PRD is done or continues in another change. A PRD can be built across several changes. Done: offer `Shipped`. Continues: keep `Building`, and once the next change is proposed, offer to set `change` to it. Either way, only on a yes.
@@ -77,5 +102,5 @@ Run this when the PRD exists and the user wants changes, or new notes should fee
 ## Rules
 
 - You propose; the user decides. Nothing is written without a yes: no draft, no section, no status.
-- Never read anything under `archive/`. Never delete files. Don't commit.
+- Never read anything under `archive/`. Only `prd-snapshot` writes there. Never delete files. Don't commit.
 - The template and your wording are the kit's own words. Never paste text from third-party material you don't own the rights to into a PRD.

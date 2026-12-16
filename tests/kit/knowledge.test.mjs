@@ -712,3 +712,57 @@ test('gaps CLI: Listing unchanged, list has no line about gaps', () => {
   assert.doesNotMatch(list.stdout, /GAP|empty|missing|template/i);
   assert.equal(JSON.parse(kcli(d, 'list', '--json').stdout).warnings.length, 0);
 });
+
+// ---------- challenge-my-prd 3.4: prd-snapshot ----------
+import { prdSnapshot } from '../../plugins/kit/scripts/knowledge.mjs';
+
+const FINDINGS = [{ text: 'Requirements | keep 30 days vs delete at once | Which one holds?', kept: true },
+  { text: 'Users | "everyone" | Who first?', kept: false }];
+
+test('snapshot: the name is <path>-before-review-<date>.md under archive/prds, the PRD keeps its path', () => {
+  const r = tmp();
+  put(r, 'prds/acme-v1.md', filled());
+  const res = prdSnapshot(r, { file: 'prds/acme-v1.md', findings: FINDINGS, date: '2026-12-16' });
+  assert.equal(res.path, 'archive/prds/acme-v1-before-review-2026-12-16.md');
+  assert.ok(fs.existsSync(path.join(r, 'prds/acme-v1.md')));
+  assert.match(fs.readFileSync(path.join(r, res.path), 'utf8'), /^---\ntitle: Retry[\s\S]*## Problem/);
+});
+
+test('snapshot: a number is added when the name exists, and a part keeps its folder', () => {
+  const r = tmp();
+  put(r, 'prds/acme-v1.md', filled());
+  put(r, 'prds/acme-v1/part-a.md', '---\ntitle: Part A\nstatus: Draft\npart-of: acme-v1\nsources: []\n---\n\n## Scope\n\nS\n');
+  const a = prdSnapshot(r, { file: 'prds/acme-v1.md', findings: FINDINGS, date: '2026-12-16' });
+  const b = prdSnapshot(r, { file: 'prds/acme-v1.md', findings: FINDINGS, date: '2026-12-16' });
+  assert.equal(b.path, 'archive/prds/acme-v1-before-review-2026-12-16-2.md');
+  assert.notEqual(a.path, b.path);
+  assert.equal(prdSnapshot(r, { file: 'prds/acme-v1/part-a.md', findings: [], date: '2026-12-16' }).path, 'archive/prds/acme-v1/part-a-before-review-2026-12-16.md');
+});
+
+test('snapshot: the findings block marks every finding kept or dropped', () => {
+  const r = tmp();
+  put(r, 'prds/acme-v1.md', filled());
+  const text = fs.readFileSync(path.join(r, prdSnapshot(r, { file: 'prds/acme-v1.md', findings: FINDINGS, date: '2026-12-16' }).path), 'utf8');
+  assert.match(text, /## Review findings\n\n- kept: Requirements \| keep 30 days vs delete at once \| Which one holds\?\n- dropped: Users \| "everyone" \| Who first\?\n$/);
+});
+
+test('snapshot: refuses a file outside prds/ or a missing one, and bad findings', () => {
+  const r = tmp();
+  put(r, 'notes/n.md', 'x');
+  assert.throws(() => prdSnapshot(r, { file: 'notes/n.md', findings: [] }), /prds\//);
+  assert.throws(() => prdSnapshot(r, { file: 'prds/nope.md', findings: [] }), /not found/);
+  put(r, 'prds/x.md', filled());
+  assert.throws(() => prdSnapshot(r, { file: 'prds/x.md', findings: [{ text: 'a' }] }), /kept/);
+});
+
+test('snapshot: Copy is not listed as a PRD by list or prd-check', () => {
+  const d = tmp();
+  put(d, 'knowledge/prds/acme-v1.md', filled());
+  put(d, 'f.json', JSON.stringify(FINDINGS));
+  const snap = kcli(d, 'prd-snapshot', '--file', 'prds/acme-v1.md', '--findings-file', path.join(d, 'f.json'));
+  assert.equal(snap.status, 0, snap.stderr);
+  assert.match(snap.stdout, /^saved archive\/prds\/acme-v1-before-review-\d{4}-\d{2}-\d{2}\.md/);
+  const list = JSON.parse(kcli(d, 'list', '--json').stdout);
+  assert.deepEqual(list.prds.map(p => p.path), ['prds/acme-v1.md']);
+  assert.doesNotMatch(kcli(d, 'prd-check').stdout, /archive/);
+});

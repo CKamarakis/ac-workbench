@@ -12,6 +12,7 @@
 //   new-prd     --title <t> [--sources a,b] [--slug <s>] [--part-of <parent slug>]
 //   set-field   --file <path> --key status|change|title|shape|part-of --value <v>
 //   prd-check   [--file <path>]
+//   prd-snapshot --file <prds/...md> --findings-file <json> [--date YYYY-MM-DD]
 // Paths are relative to the knowledge folder. Exit codes: 0 ok, 1 error, 3 conflict (or a move waiting on unfinished parts).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -587,6 +588,29 @@ export function prdGaps(text, { sections = MAIN } = {}) {
   return out;
 }
 
+// ---------- earlier version before a review's big change (challenge-my-prd D11) ----------
+
+/**
+ * Copies a PRD or part to `archive/prds/<path>-before-review-<date>.md` (a number added when the name exists) and
+ * appends the review's findings, each marked kept or dropped. The PRD keeps its path. `archive/` is never listed or
+ * checked, so the copy is not a live PRD. `findings` is [{ text, kept }].
+ */
+export function prdSnapshot(root, { file, findings, date = today() }) {
+  const rel = posix(path.normalize(String(file ?? '')));
+  const m = /^prds\/(.+)\.md$/.exec(rel);
+  if (!m || rel.split('/').includes('..')) throw new Error(`only a PRD under prds/ can be saved: ${file}`);
+  const src = resolveIn(root, rel);
+  const text = read(src);
+  if (text == null) throw new Error(`not found: ${rel}`);
+  if (!Array.isArray(findings) || findings.some(x => typeof x?.text !== 'string' || typeof x?.kept !== 'boolean'))
+    throw new Error('findings must be a list of { "text": "...", "kept": true or false }');
+  const dest = freePath(path.join(root, 'archive', 'prds', path.dirname(m[1])), `${path.basename(m[1])}-before-review-${date}`, '.md');
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const block = ['## Review findings', '', ...(findings.length ? findings.map(x => `- ${x.kept ? 'kept' : 'dropped'}: ${x.text.trim()}`) : ['- none'])].join('\n');
+  fs.writeFileSync(dest, `${text.replace(/\s*$/, '')}\n\n${block}\n`);
+  return { path: posix(path.relative(root, dest)), from: rel, findings: findings.length };
+}
+
 // ---------- sections (D4) ----------
 
 export const hash = s => crypto.createHash('sha256').update(norm(s).replace(/\s+$/, '')).digest('hex').slice(0, 12);
@@ -674,12 +698,14 @@ function run(o) {
     // A --part-of given with no value is an error, never a quiet top-level PRD.
     case 'new-prd': return newPrd(root, { title: o.title, slug: o.slug ?? null, partOf: 'partOf' in o ? (o.partOf ?? '') : null, sources: o.sources ? o.sources.split(',').map(s => s.trim()).filter(Boolean) : [] });
     case 'set-field': return setField(root, o.file, o.key, o.value);
+    case 'prd-snapshot': if (!o.findingsFile) throw new Error('--findings-file <json> is required (the review\'s findings, kept or dropped)');
+      return prdSnapshot(root, { file: o.file, findings: JSON.parse(fs.readFileSync(o.findingsFile, 'utf8')), date: o.date ?? today() });
     case 'prd-check': {
       const files = o.file ? [at(o.file)] : walk(path.join(root, 'prds'));
       const results = files.map(f => readPrd(root, f));
       return { valid: results.every(r => r.valid), results, warnings: results.flatMap(r => r.warnings ?? []) };
     }
-    default: throw new Error(`unknown command "${o.cmd ?? ''}" (list, new-note, import, citing, move, new-prd, set-field, section-get, section-set, prd-check)`);
+    default: throw new Error(`unknown command "${o.cmd ?? ''}" (list, new-note, import, citing, move, new-prd, set-field, section-get, section-set, prd-check, prd-snapshot)`);
   }
 }
 
@@ -712,6 +738,7 @@ function format(cmd, r) {
     'Then move the parent again.'].join('\n');
   if (cmd === 'move') return `moved ${r.from} -> ${r.to}${r.parts?.length ? `\nmoved its parts: ${r.parts.join(', ')}` : ''}${r.updated.length ? `\nupdated sources in: ${r.updated.join(', ')}` : ''}${r.proposals?.length ? `\nthese proposals cite the old path: ${r.proposals.join(', ')}` : ''}`;
   if (cmd === 'citing') return r.citedBy.length ? `${r.note} is cited by: ${r.citedBy.join(', ')}` : `${r.note} is not cited by any PRD`;
+  if (cmd === 'prd-snapshot') return `saved ${r.path} (the PRD as it was, and ${r.findings} review finding${r.findings === 1 ? '' : 's'} marked kept or dropped)`;
   if (cmd === 'new-prd') return `created ${r.path} (status Draft)${r.parent ? `\nadded a row to the Parts section of ${r.parent}` : ''}`;
   if (cmd === 'set-field') return [`${r.path}: ${r.key} ${r.from ?? '(none)'} -> ${r.to ?? '(removed)'}`, ...r.warnings.map(w => `WARNING ${w}`)].join('\n');
   if (cmd === 'import') return `created ${r.path}${r.removed ? `

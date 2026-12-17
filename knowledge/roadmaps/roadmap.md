@@ -90,9 +90,9 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.1.2 is released (2026-12-16): tag v2.1.2, GitHub release covering 2.0 to 2.1.2, issues #2-#4 closed. Git 2.56.1, OpenSpec 2.4.1 and Playwright CLI 0.1.26 tested.
-Next: M22 Challenge my PRD (plan ready, no decisions open), then M27 Screenshots. Both go in 2.2.0.
-Open: README copy for newcomers (cold-read findings: unexplained terms, first-run files, cost, try it on a throwaway project). Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test waits on a Mac tester.
+M22 Challenge my PRD is done (2026-12-17): gaps in prd-check, evidence check, a fresh review before Ready (at most five findings, the user keeps the ones that matter), an earlier copy before a big change. Merged into main, not tagged.
+Next: M27 Screenshots. Then tag and release 2.2.0, which holds both.
+Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends (no Mac tester, so macOS stays untested).
 
 ## Waiting on you
 

@@ -2,6 +2,7 @@
 title: Screenshots in the workflow
 sources:
   - notes/2026-12-14-screenshots-to-check-work-explain-ideas-and-keep-a-history.md
+prd: prds/screenshots-in-the-workflow.md
 ---
 
 # Screenshots in the workflow
@@ -21,11 +22,9 @@ Written by the kit (`explore.mjs`) at the end of `/openspec-explore`; saves only
 - Suggested default, not objected to: the results are shown on one local page with desktop and phone pictures, captions and the list of fixes. Nothing is published online.
 - Suggested default, not objected to: old changes aren't filled in with pictures.
 - Suggested default, not objected to: build it in three pieces: the visual check with kept pictures, then mockups while planning, then pictures on the docs page.
+- Q1: All three pieces go into 2.2.0: the visual check with kept pictures, mockups while planning, and pictures on the docs page (user, 2026-12-17)
+- Q2: Both stay. The visual check runs after apply and fixes layout mistakes. The browser check stays on request in /kit:verify, for clicking through flows. Both use the Playwright CLI (user, 2026-12-17)
+- Q3: A quick local HTML page, opened on the user's computer and not kept. The planning text records the decision, not the picture (user, 2026-12-17)
 
 ## Open questions
 
-- Q1 Do all three pieces go into 2.2.0, or only the visual check first?
-- Q2 Does the new visual check replace the browser check in /kit:verify, or do both stay?
-- Q3 What form does a planning mockup take (quick HTML page, image or sketch), and is it ever kept?
-
-<!-- kit-explore-undo {"new":true} -->

@@ -46,7 +46,8 @@ The kit SHALL report gaps only in `prd-check`, and only for PRDs and parts in `D
 #### Scenario: Listing unchanged
 - **GIVEN** a Draft PRD with two gaps
 - **WHEN** `list` runs
-- **THEN** its output has no line about the gaps
+- **THEN** its printed output has no line about the gaps
+- **AND** `list --json` may carry them in a `gaps` field for each PRD, for scripts to read
 
 ### Requirement: Evidence check after a draft
 After drafting a PRD, or changing its Problem, Users or Goals, the PRD skill SHALL rate the problem, the users and the evidence as `ok` or `weak`, with a one-line reason for each. Evidence is a cited note, a number with its source, or something the user saw first-hand. For each weak one the skill SHALL offer to answer it now, keep it as an open question, or go on. Going on SHALL write nothing.

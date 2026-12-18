@@ -44,13 +44,14 @@ People building products with Claude can't tell what condition their project is 
 
 ### Trends
 - From git and the kit's files only: growth, changes that came back, and requirements rewritten 3 or more times.
-- Growth is measured since the last release tag, or over 90 days when there are no tags. With less history than that, the page uses what exists and says so.
-- A change "came back" when files it touched were changed again by a later change within 30 days of its archive. Commit messages are not used.
+- Growth is measured since the last release tag, or over 90 days when there are no tags. With less history than that, it's measured from the first commit, and the page says so.
+- A change "came back" when a later change within 30 days of its archive rewrote or removed lines it added (from git's line history, not just the same files). Commit messages are not used. Touching the same files isn't enough: on a busy app (the Acme trial, 2026-12-18) that matched 87 of 88 changes.
 
 ### Hotspots and the AI review
 - The page lists the 5 files changed most in 90 days, weighted by size.
 - The rule of thumb for "time to refactor": a hotspot whose change came back, and that an active OpenSpec change is about to touch (its tasks or design name the file).
 - Given the hotspot list, when the user says yes (the kit gives a rough token cost first), then a fresh agent reviews only those files and gives each "refactor now", "watch" or "leave alone", citing `file:line`. The kit checks every claimed bug in the code before writing it on the page.
+- On a large app (over about 50k lines of code), the review is split by area, one agent each, and the token estimate says so before the yes. On the Acme trial that was 4 areas and well over 120k tokens.
 - The review also reads the files the kit's checks rely on (gates, hooks, readers of the project's files), not only the hotspots: the trial's most serious finding was in a file that wasn't a hotspot.
 - The AI review page has quick wins and a "looks bad but is fine" list, and on a re-run marks each earlier finding resolved or still open, and new ones as new. These ideas come from tech-debt-skill (MIT), credited on the page.
 
@@ -69,7 +70,7 @@ People building products with Claude can't tell what condition their project is 
 ## Risks
 
 - **AI reviews differ from run to run.** Claimed bugs are checked in the code first, and only the parts that don't use AI are compared over time.
-- **"Came back" is an estimate:** a later change can touch the same file for a good reason. The page labels it as a signal, not a verdict.
+- **"Came back" is an estimate:** a later change can rewrite a line for a good reason. The page labels it as a signal, not a verdict.
 - **Token cost of the AI review.** It only runs on a yes, with the cost said first.
 
 ## Parts

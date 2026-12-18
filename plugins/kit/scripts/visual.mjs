@@ -6,6 +6,7 @@
 //   page --change <name>                        build visual/index.html from visual/manifest.json and print its path (D4)
 //   list --change <name>                        the final pictures, the ones the manifest lists (D6)
 //   recommend --change <name> --rec "a.jpg::why" [--rec ...]   Claude's pick of up to 3 to keep, shown on the rebuilt page
+//   keep-mode --change <name> --mode claude|ask|none   what close does with the pictures, chosen at the end of the check
 //   keep --change <name> --pick a.jpg,b.jpg    copy at most 3 final pictures into <change>/pictures/ (D6)
 //   visibility                                  is the repository public? Unknown counts as public (D7)
 import fs from 'node:fs';
@@ -15,7 +16,9 @@ import { findChange, repoVisibility } from './report.mjs';
 import { webUi } from './project.mjs';
 
 export const MAX_KEEP = 3;
-export const MAX_RETAKES = 2; // D9: at most two fix-and-retake rounds per screen
+export const MAX_RETAKES = 2;
+/** What /kit:close does with the pictures, chosen once at the end of the check (trial on Acme): Claude picks, ask at close, or keep none. */
+export const KEEP_MODES = ['claude', 'ask', 'none']; // D9: at most two fix-and-retake rounds per screen
 const PICTURE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/;
 const read = f => { try { return fs.readFileSync(f, 'utf8').replace(/^﻿/, ''); } catch { return null; } };
 
@@ -93,7 +96,8 @@ export function readManifest(c) {
   const finals = new Set(screens.flatMap(s => [s.desktop, s.phone]).filter(Boolean));
   const recommended = (Array.isArray(m.recommended) ? m.recommended : []).filter(r => r && finals.has(r.file)).slice(0, MAX_KEEP)
     .map(r => ({ file: r.file, why: typeof r.why === 'string' ? r.why : '' }));
-  return { screens, fixes: list('fixes'), mismatches: list('mismatches'), stillWrong: list('stillWrong'), taste: list('taste'), recommended };
+  const keepMode = KEEP_MODES.includes(m.keepMode) ? m.keepMode : 'ask';
+  return { screens, fixes: list('fixes'), mismatches: list('mismatches'), stillWrong: list('stillWrong'), taste: list('taste'), recommended, keepMode };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -101,6 +105,7 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 /** The results page as HTML (spec: "Results on one local page"). Text is escaped, pictures are local names checked by readManifest. */
 export function renderPage(change, m) {
   const rec = new Set((m.recommended ?? []).map(r => r.file));
+  const phones = new Set(m.screens.map(s => s.phone).filter(Boolean));
   const shot = (s, k, label) => s[k]
     ? `<figure${rec.has(s[k]) ? ' class="rec"' : ''}><img src="${esc(s[k])}" alt="${esc(`${s.name}, ${label}`)}" loading="lazy"><figcaption>${esc(label)} · <code>${esc(s[k])}</code>${rec.has(s[k]) ? ' · <strong>recommended to keep</strong>' : ''}</figcaption></figure>`
     : `<figure class="none"><p>No ${esc(label.toLowerCase())} picture</p></figure>`;
@@ -127,15 +132,16 @@ export function renderPage(change, m) {
   figcaption { font-size: .875rem; opacity: .8; margin-top: 4px; }
   .none p, .empty { opacity: .7; font-style: italic; }
   li { margin: 4px 0; overflow-wrap: anywhere; }
-  .recs { display: flex; gap: 16px; flex-wrap: wrap; }
-  .recs figure { flex: 0 1 260px; }
+  .recs { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .recs figure.desktop { flex: 1 1 520px; max-width: 900px; }
+  .recs figure.phone { flex: 0 1 260px; }
   figure.rec img { outline: 3px solid #2a7de1; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <h1>Visual check: ${esc(change)}</h1>
 <p class="lead">${m.screens.length} screen${m.screens.length === 1 ? '' : 's'}, ${m.fixes.length} fix${m.fixes.length === 1 ? '' : 'es'}, ${m.mismatches.length} mismatch${m.mismatches.length === 1 ? '' : 'es'} with the spec. This page stays on your computer.</p>
-${m.recommended?.length ? `<section><h2>Recommended to keep</h2><div class="recs">${m.recommended.map(r => `<figure class="rec"><img src="${esc(r.file)}" alt="${esc(r.file)}" loading="lazy"><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div></section>` : ''}
+${m.recommended?.length ? `<section><h2>Recommended to keep</h2><div class="recs">${m.recommended.map(r => `<figure class="rec ${phones.has(r.file) ? 'phone' : 'desktop'}"><img src="${esc(r.file)}" alt="${esc(r.file)}" loading="lazy"><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div></section>` : ''}
 ${section('What Claude fixed', m.fixes, 'Nothing needed fixing.')}
 ${section("Doesn't match the spec (not changed, your call)", m.mismatches, 'Everything matches the spec.')}
 ${m.stillWrong.length ? section('Still wrong after two tries (not fixed)', m.stillWrong, '') : ''}
@@ -157,6 +163,18 @@ export function page({ dir, change }) {
   const out = path.join(visualDir(c), 'index.html');
   fs.writeFileSync(out, renderPage(c.change, m));
   return { path: out, url: pathToFileURL(out).href, rel: `${c.rel}/visual/index.html`, screens: m.screens.length, fixes: m.fixes.length, mismatches: m.mismatches.length };
+}
+
+/** Saves the keep choice made at the end of the check, so /kit:close asks no second time unless the user chose to be asked. */
+export function keepMode({ dir, change, mode }) {
+  if (!KEEP_MODES.includes(mode)) throw new Error(`--mode must be ${KEEP_MODES.join(', ')}`);
+  const c = findChange(dir, change);
+  readManifest(c);
+  const file = path.join(visualDir(c), 'manifest.json');
+  const raw = JSON.parse(read(file));
+  raw.keepMode = mode;
+  fs.writeFileSync(file, JSON.stringify(raw, null, 2) + '\n');
+  return { change: c.change, mode };
 }
 
 /** Saves Claude's pick of up to 3 pictures to keep, each with its reason, in the manifest, and rebuilds the page (close step). */
@@ -216,7 +234,8 @@ export function closeFacts(dir, change) {
     const l = list({ dir, change });
     const c = findChange(dir, change);
     const asked = fs.existsSync(path.join(visualDir(c), 'kept.json'));
-    return { final: l.pictures.length, asked, kept: asked ? (JSON.parse(read(path.join(visualDir(c), 'kept.json')))?.kept ?? []) : [] };
+    const mode = l.pictures.length ? readManifest(c).keepMode : null;
+    return { final: l.pictures.length, asked, mode, kept: asked ? (JSON.parse(read(path.join(visualDir(c), 'kept.json')))?.kept ?? []) : [] };
   } catch (e) { return { final: 0, asked: false, kept: [], error: e.message }; }
 }
 
@@ -244,12 +263,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (args[0] === 'list') {
       const l = list({ dir, change });
       say(l, l.pictures.length ? l.pictures.map(p => `${p.file}  ${p.screen}, ${p.width}, ${p.kb} KB`).join('\n') : `no pictures for ${l.change}`);
+    } else if (args[0] === 'keep-mode') {
+      const k = keepMode({ dir, change, mode: opt('--mode') });
+      say(k, `${k.change}: ${k.mode === 'claude' ? 'Claude picks at close' : k.mode === 'none' ? 'no pictures kept' : 'ask at close'}`);
     } else if (args[0] === 'keep') {
       const k = keep({ dir, change, pick: opt('--pick') });
       say(k, k.kept.length ? `kept ${k.kept.length}: ${k.kept.join(', ')}` : 'kept none');
     } else if (args[0] === 'visibility') {
       const v = visibility(dir);
       say(v, `repo: ${v.visibility}${v.why ? ` (${v.why})` : ''}\nwarn: ${v.warn ? 'yes, kept pictures will be public once pushed' : 'no, the repository is private'}`);
-    } else throw new Error('usage: visual.mjs <offer|page|recommend|list|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--json]');
+    } else throw new Error('usage: visual.mjs <offer|page|recommend|list|keep-mode|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

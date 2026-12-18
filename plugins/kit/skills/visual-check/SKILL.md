@@ -63,7 +63,12 @@ The routing rule runs `visual.mjs offer --dir . --change <name>` at the start of
    ```
    Captions say what the screen shows, in plain words. Each fix says what was wrong and where, in one line.
 7. **Results page.** Run `visual.mjs page --dir . --change <change>`. It prints the page's path and its `file:///` link. Give the link in your message too, so the user can open it again later. Open it on the user's computer: `start "" "<path>"` on Windows, `open "<path>"` on macOS, `xdg-open "<path>"` on Linux.
-8. **Summary**, in a few bullets: the screens checked, what was fixed, the mismatches, anything still wrong, and the page's path. Note the tokens and minutes the check took when you can tell. Then go on to `/kit:verify`, so the fixes are verified once.
+8. **Keeping pictures, asked once now** so `/kit:close` doesn't ask again. Check who can see them first: `node "${CLAUDE_PLUGIN_ROOT}/scripts/visual.mjs" visibility --dir . --json`. When `warn` is true, put this in the question: the pictures kept will be public once pushed. Ask with **AskUserQuestion**: "When you close this change, which pictures should be kept with it?"
+   - "Let Claude pick (Recommended)": up to 3, each with a reason, shown on this page at close. Nothing more is asked.
+   - "Ask me at close": close shows Claude's pick and asks.
+   - "Don't keep any".
+   Save the answer: `visual.mjs keep-mode --dir . --change <change> --mode claude|ask|none`.
+9. **Summary**, in a few bullets: the screens checked, what was fixed, the mismatches, anything still wrong, and the page's path. Note the tokens and minutes the check took when you can tell. Then go on to `/kit:verify`, so the fixes are verified once.
 
 ## Rules
 

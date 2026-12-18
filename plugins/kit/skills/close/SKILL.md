@@ -45,6 +45,10 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" summary --dir . [--change <name>]
 4. **Docs page** (only when `docs` is set): rebuild it with `node "${CLAUDE_PLUGIN_ROOT}/scripts/docs.mjs" build --dir .`. No question: it is generated from the specs.
 5. **Report** (only when `change` is set and `report` is null): offer `/kit:report` once ("Want a short report of <change> before the commit?"). On a yes, run that skill. It asks for keep itself. On a no, move on and remember it for the summary (`--no-report`).
 5b. **Pictures** (only when `left` has `pictures`: the change had a visual check; spec: visual-check "Pictures kept at close"). Keep up to 3 of the final pictures with the change, or none. The user can't see pictures in the terminal, so **Claude picks and the page shows them**.
+   - **The choice made at the visual check** is in the facts, `pictures.mode`:
+     - `none`: run `visual.mjs keep --dir . --change <folder> --pick ""` and ask nothing.
+     - `claude`: recommend and open the page as below, then keep the recommended pictures without asking. In your message, list what was kept and why, with the page link, and say they can still be swapped before anything is pushed.
+     - `ask` (or a check from before this choice existed): the full step below.
    - List them: `node "${CLAUDE_PLUGIN_ROOT}/scripts/visual.mjs" list --dir . --change <folder> --json`, and look at each one (Read the file).
    - **Recommend up to 3**, each with a one-line reason the user can check. Prefer, in this order: the main screen the change added or changed (desktop, then phone if the phone layout differs), a screen that shows a fix, a state that's hard to see otherwise (dark theme, an empty or error state). Skip near-duplicates and pictures that show personal data. Then save the pick and rebuild the page:
      `node "${CLAUDE_PLUGIN_ROOT}/scripts/visual.mjs" recommend --dir . --change <folder> --rec "<file>::<reason>" [--rec ...]`

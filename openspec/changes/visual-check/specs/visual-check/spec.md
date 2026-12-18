@@ -94,6 +94,11 @@ Before its one commit, `/kit:close` SHALL recommend up to 3 final pictures with 
 - **WHEN** `/kit:close` runs and the user picks two
 - **THEN** the two are copied into the archived change's `pictures/` folder and are part of the close commit
 
+#### Scenario: Keep choice made at the check
+- **GIVEN** the visual check has just shown its results page
+- **WHEN** the user answers "Let Claude pick" to the one question about keeping pictures
+- **THEN** `/kit:close` later keeps Claude's recommended pictures without asking again, and lists them with their reasons and the page link
+
 #### Scenario: Claude recommends which to keep
 - **GIVEN** an archived change with seven final pictures
 - **WHEN** `/kit:close` reaches the pictures step

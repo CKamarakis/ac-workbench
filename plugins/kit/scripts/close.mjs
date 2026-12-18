@@ -249,7 +249,7 @@ function factsText(f) {
     `roadmap: ${f.roadmap.exists ? (f.roadmap.linked.length ? f.roadmap.linked.map(m => `${m.id} (${m.open.length} open task(s))`).join(', ') : 'no milestone links this change') : 'none'}`,
     `docs page: ${f.docs ?? 'none (no living docs)'}`,
     `report: ${f.report ?? 'not kept'}${f.reports ? ` (reports: ${f.reports})` : ''}`,
-    `pictures: ${!f.pictures?.final ? 'none' : f.pictures.asked ? `asked already (kept ${f.pictures.kept.length})` : `${f.pictures.final} final picture(s) to offer (visual.mjs list)`}`,
+    `pictures: ${!f.pictures?.final ? 'none' : f.pictures.asked ? `asked already (kept ${f.pictures.kept.length})` : `${f.pictures.final} final picture(s), ${f.pictures.mode === 'claude' ? 'Claude picks (chosen at the check)' : f.pictures.mode === 'none' ? 'keep none (chosen at the check)' : 'ask which to keep'}`}`,
     `uncommitted: ${f.uncommitted.own.length} for this close${f.uncommitted.other.length ? `. Others, left out: ${f.uncommitted.other.join(', ')}` : ''}`,
     `open decisions: ${f.decisions.length ? f.decisions.map(d => `${d.id} ${d.text}`).join(' | ') : 'none'}`,
     `left: ${f.left.join(', ') || 'nothing'}`,

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { classify, namedFiles, offer, page, recommend, renderPage, readManifest, list, keep, visibility, MAX_KEEP } from '../../plugins/kit/scripts/visual.mjs';
+import { classify, namedFiles, offer, page, recommend, keepMode, closeFacts, renderPage, readManifest, list, keep, visibility, MAX_KEEP } from '../../plugins/kit/scripts/visual.mjs';
 import { tmpDir } from '../../tools/test-root.mjs';
 
 const w = (d, rel, t) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), t); };
@@ -189,4 +189,21 @@ test('visual-check: Claude recommends up to 3 with reasons, shown at the top of 
   assert.throws(() => recommend({ dir: d, change: 'a-page', picks: ['settings-phone-before.jpg::x'] }), /isn't one of the final pictures/);
   const out = cli('recommend', '--dir', d, '--change', 'a-page', '--rec', 'header-phone.jpg::Header on a phone');
   assert.match(out.stdout, /^recommended header-phone\.jpg: Header on a phone\n.*index\.html\nfile:\/\/\//);
+});
+
+test('visual-check: the keep choice is made once at the check and close reads it (trial on Acme)', () => {
+  const { d } = checked({ archived: true });
+  assert.equal(closeFacts(d, 'a-page').mode, 'ask', 'no choice yet: close asks');
+  keepMode({ dir: d, change: 'a-page', mode: 'claude' });
+  assert.equal(closeFacts(d, 'a-page').mode, 'claude');
+  assert.match(cli('keep-mode', '--dir', d, '--change', 'a-page', '--mode', 'none').stdout, /a-page: no pictures kept/);
+  assert.equal(closeFacts(d, 'a-page').mode, 'none');
+  assert.throws(() => keepMode({ dir: d, change: 'a-page', mode: 'later' }), /--mode must be claude, ask, none/);
+  assert.equal(closeFacts(project({ archived: true }).d, 'a-page').mode, null, 'no pictures, no mode');
+});
+
+test('visual-check: on the page, recommended desktop pictures get the wide column and phone pictures the narrow one', () => {
+  const html = renderPage('a-page', { ...MANIFEST, recommended: [{ file: 'settings-desktop.jpg', why: 'a' }, { file: 'settings-phone.jpg', why: 'b' }] });
+  assert.match(html, /<figure class="rec desktop"><img src="settings-desktop\.jpg"/);
+  assert.match(html, /<figure class="rec phone"><img src="settings-phone\.jpg"/);
 });

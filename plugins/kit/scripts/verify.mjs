@@ -516,7 +516,8 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
     .map(i => (i.source === 'security' && i.severity === 'medium' ? { ...i, level: weighted(safeguards) ? 'HARD' : 'ADVISORY' } : i));
   const all = [...items, ...findings];
   const overrides = (prev?.overrides ?? []).filter(o => all.some(i => i.id === o.item));
-  return save(file, { change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), ...(safeguards ? { safeguards } : {}), ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
+  // Start from what was saved, so a field added later (reviews, OK, browser check...) survives a re-run (health check 2026-12-18).
+  return save(file, { ...(prev ?? {}), change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), ...(safeguards ? { safeguards } : {}), ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
 }
 
 export function setReview({ dir, change, source, how, note }) {

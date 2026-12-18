@@ -718,3 +718,9 @@ test('worktree-cleanup: worktreeState on a real repo reads kit worktrees and arc
   assert.equal(g('status', '--porcelain').stdout.includes('kit-worktree-reminders'), false);
   g('worktree', 'remove', '--force', path.join(path.dirname(d), `${path.basename(d)}-other`));
 });
+
+test('openspec/ folder but the program could not be run -> /kit:setup, not "set the project up" (health check 2026-12-18)', () => {
+  const s = suggest({ openspec: { root: null, changes: [], unavailable: true }, statusOf: () => null, map });
+  assert.equal(s.use, '/kit:setup');
+  assert.match(s.reason, /openspec program couldn't be run/);
+});

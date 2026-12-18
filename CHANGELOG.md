@@ -2,6 +2,11 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.2.1 (2026-12-18)
+- **`/kit:next` names the right problem when OpenSpec can't run.** A project with an `openspec/` folder whose `openspec` program is missing or fails now gets "install or repair it with `/kit:setup`", not "set the project up first".
+- **`/kit:verify` keeps everything it saved.** A re-run now starts from the saved report, so a recorded detail it doesn't work out itself can't be wiped.
+- Both were found by the kit's first health check of its own code (`knowledge/health/2026-12-18-ac-workbench.md`).
+
 ## 2.2.0 (2026-12-18)
 - **Pictures on the docs page.** Each feature page shows "How it looks": the pictures kept by the newest change that touched it, each opening full size, with links to the pictures of older changes. A change's pictures show on every feature it touched. A change that touched no spec lists its pictures under "Other archived changes". The page links to the files, so it stays small. A feature with no pictures looks as before.
 - **Mockups while planning.** While exploring, writing a PRD or planning a change, Claude offers a rough page when a layout is hard to picture, or makes one when you ask ("show me how it would look"). It opens on your computer and lives inside `.git`, so nothing is left in the repository. What you decide goes into the plan in words. Projects get it on `/kit:start` re-sync.

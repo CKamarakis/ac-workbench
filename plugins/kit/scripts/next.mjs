@@ -174,6 +174,9 @@ export function oldSkillsLine(layout) {
  *   map: laneMap(registry)
  */
 export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null }) {
+  if (openspec?.unavailable) {
+    return { phase: 'setup', owner: 'kit', use: '/kit:setup', alternatives: [], reason: "This project uses OpenSpec, but the openspec program couldn't be run (not installed, not on PATH, or it failed). Install or repair it with /kit:setup." };
+  }
   if (!openspec || openspec.root == null) {
     return { phase: 'setup', owner: 'kit', use: '/kit:start', alternatives: [], reason: 'No OpenSpec here yet: set the project up first.' };
   }
@@ -448,7 +451,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const change = ci >= 0 ? args[ci + 1] : null;
   const ri = args.indexOf('--registry');
   const registry = loadRegistry(ri >= 0 ? args[ri + 1] : undefined);
-  const openspec = fs.existsSync(path.join(dir, 'openspec')) ? openspecJson('list --json', dir) : { root: null, changes: [] };
+  // An openspec/ folder with no answer from the CLI means the program is missing or failed, not "not set up" (health check 2026-12-18).
+  const openspec = fs.existsSync(path.join(dir, 'openspec')) ? (openspecJson('list --json', dir) ?? { root: null, changes: [], unavailable: true }) : { root: null, changes: [] };
   let docs = null;
   try { docs = docsLine(pageStatus(dir), pageStatus(dir, REPORTS_PAGE)); } catch { /* no docs reminder */ }
   const wts = worktreeState(dir);

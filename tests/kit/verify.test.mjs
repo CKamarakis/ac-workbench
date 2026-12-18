@@ -636,3 +636,13 @@ test('UI review not chosen: the report says so in a web-ui project, and no ui ro
   runVerify({ dir: cli, change: 'add-x', registry, run: runner({}) });
   assert.doesNotMatch(md(cli), /ui review/);
 });
+
+test('a field verify does not know about survives a re-run (health check 2026-12-18)', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  const f = path.join(d, 'openspec/changes/add-x/verify.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('"change":"add-x"', '"change":"add-x","future":{"kept":true}'));
+  assert.deepEqual(readState(f).future, { kept: true }, 'set up');
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.deepEqual(readState(f).future, { kept: true });
+});

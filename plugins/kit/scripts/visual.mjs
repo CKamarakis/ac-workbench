@@ -26,13 +26,16 @@ const FILE = new RegExp(`(?<![\\w./-])((?:[\\w@.-]+/)*[\\w@-][\\w@.-]*\\.(?:${EX
 const UI_EXT = /\.(tsx|jsx|vue|svelte|astro|css|scss|sass|less|html)$/;
 const NOT_UI_EXT = /\.(md|json|ya?ml|sql|prisma|toml|sh|ps1|py|txt|mjs|cjs)$/;
 const UI_FOLDER = /(^|\/)(app|pages?|components?|routes|views|layouts?|styles|ui)\//;
-const NOT_UI_FOLDER = /(^|\/)(api|server|db|database|migrations|scripts|supabase|\.github|tests?|__tests__)\//;
+const NOT_UI_FOLDER = /(^|\/)(api|server|db|database|migrations|scripts|supabase|\.github)\//;
+const TEST_FOLDER = /(^|\/)(tests?|__tests__)\//;
 const TEST = /\.(test|spec)\.\w+$/;
 
-/** 'ui', 'not-ui' or 'unclear' for one file named in the plan. A helper that pages may use is unclear (spec: "Unclear whether it touches a screen"). */
+/** 'ui', 'not-ui' or 'unclear' for one file named in the plan. A helper that pages may use is unclear (spec: "Unclear whether
+ *  it touches a screen"). So is a test: a plan that names only the tests of a page still changes that page (trial on Acme). */
 export function classify(file) {
   const f = file.replace(/\\/g, '/');
-  if (TEST.test(f) || NOT_UI_FOLDER.test(f)) return 'not-ui';
+  if (TEST.test(f) || TEST_FOLDER.test(f)) return 'unclear';
+  if (NOT_UI_FOLDER.test(f)) return 'not-ui';
   if (UI_EXT.test(f) || UI_FOLDER.test(f)) return 'ui';
   if (NOT_UI_EXT.test(f)) return 'not-ui';
   return 'unclear';
@@ -40,7 +43,8 @@ export function classify(file) {
 
 /** The files a plan's text names, without repeats. */
 export function namedFiles(text) {
-  return [...new Set([...String(text ?? '').matchAll(FILE)].map(m => m[1]).filter(f => !/^\d/.test(f)))];
+  // Library names such as Next.js or Node.js aren't files.
+  return [...new Set([...String(text ?? '').matchAll(FILE)].map(m => m[1]).filter(f => !/^\d/.test(f) && !/^[A-Z][A-Za-z]*\.js$/.test(f)))];
 }
 
 /** Ask about a visual check at the start of apply, or not (D3). { offer: 'ask'|'no', why, files }. */
@@ -55,7 +59,7 @@ export function offer({ dir, change }) {
   const ui = kinds.filter(x => x.k === 'ui').map(x => x.f);
   if (ui.length) return { offer: 'ask', why: `the plan names screen files: ${ui.slice(0, 5).join(', ')}${ui.length > 5 ? ` and ${ui.length - 5} more` : ''}`, files };
   const unclear = kinds.filter(x => x.k === 'unclear').map(x => x.f);
-  if (unclear.length) return { offer: 'ask', why: `unclear whether a screen changes: ${unclear.slice(0, 5).join(', ')} may be used by pages`, files };
+  if (unclear.length) return { offer: 'ask', why: `unclear whether a screen changes: the plan names helpers or tests that pages may use (${unclear.slice(0, 5).join(', ')})`, files };
   return { offer: 'no', why: `the plan names no screen files (${files.slice(0, 5).join(', ')}${files.length > 5 ? ', ...' : ''})`, files };
 }
 

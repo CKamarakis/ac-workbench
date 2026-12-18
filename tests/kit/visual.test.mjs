@@ -29,6 +29,12 @@ test('visual-check: Change with a screen - a new settings page gets the question
   assert.match(o.why, /screen files: app\/settings\/page\.tsx/);
 });
 
+test('visual-check: a plan naming only a page\'s tests gets the question (trial on Acme)', () => {
+  const o = offer({ dir: project({ tasks: '- [ ] 1.1 Update `tests/browser/item-page-header.test.ts` and `item-view.dom.test.ts`\n' }).d, change: 'a-page' });
+  assert.equal(o.offer, 'ask');
+  assert.match(o.why, /unclear/);
+});
+
 test('visual-check: Change without a screen - a database script gets no question', () => {
   const { d } = project({ tasks: '- [ ] 1.1 Write `supabase/migrations/0042_add_index.sql`\n- [ ] 1.2 Update `scripts/backfill.mjs`\n', design: 'See design.md and README.md.\n' });
   const o = offer({ dir: d, change: 'a-page' });
@@ -58,9 +64,10 @@ test('visual-check: Not a web-ui project - no question, whatever the plan names'
 
 test('visual-check: files are sorted into screen, not a screen and unclear', () => {
   for (const f of ['app/settings/page.tsx', 'src/components/Header.ts', 'styles/main.css', 'src/App.vue', 'index.html', 'src/routes/home.js']) assert.equal(classify(f), 'ui', f);
-  for (const f of ['app/api/users/route.ts', 'scripts/seed.mjs', 'db/schema.sql', 'src/components/Header.test.tsx', 'package.json', 'server/index.ts']) assert.equal(classify(f), 'not-ui', f);
-  for (const f of ['src/lib/format.ts', 'utils/money.js']) assert.equal(classify(f), 'unclear', f);
-  assert.deepEqual(namedFiles('Edit `a/b.tsx`, then a/b.tsx again and c.css. Version 0.1.26, e.g. nothing.'), ['a/b.tsx', 'c.css']);
+  for (const f of ['app/api/users/route.ts', 'scripts/seed.mjs', 'db/schema.sql', 'package.json', 'server/index.ts']) assert.equal(classify(f), 'not-ui', f);
+  // a test says nothing certain: a plan naming only a page's tests still changes that page (trial on Acme)
+  for (const f of ['src/lib/format.ts', 'utils/money.js', 'src/components/Header.test.tsx', 'item-view.dom.test.ts', 'tests/browser/item-page-header.test.ts', 'tests/e2e/helpers.ts']) assert.equal(classify(f), 'unclear', f);
+  assert.deepEqual(namedFiles('Edit `a/b.tsx`, then a/b.tsx again and c.css. Version 0.1.26, e.g. nothing. Built on Next.js and Node.js.'), ['a/b.tsx', 'c.css']);
 });
 
 const MANIFEST = {

@@ -21,6 +21,7 @@ Claude Code still asks for its own permissions as usual. The kit doesn't change 
   - When a session starts in the kit's own repo, it says when a tool review is due. It's silent in your projects.
 - **It saves what an explore decided** at the end of `/openspec-explore`. It only ever adds to that record, and you can say "don't keep it" to undo the save.
 - **It reads your project and runs your tests** when you call `/kit:verify`.
+- **It keeps a list of your kit projects** on your computer, in `~/.claude/kit/projects.json`: each project's name, its folder and the date `/kit:start` set it up. It's kept for a planned page that shows all your projects together, and nothing reads it yet. It never leaves your computer, and you can delete it any time.
 
 ## When it goes online
 

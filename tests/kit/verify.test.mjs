@@ -646,3 +646,13 @@ test('a field verify does not know about survives a re-run (health check 2026-12
   runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
   assert.deepEqual(readState(f).future, { kept: true });
 });
+
+test('safeguards removed from the design leave the report on a re-run (verify 2.2.1 review)', () => {
+  const d = project();
+  w(d, 'openspec/changes/add-x/design.md', '# D\n');
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  const f = path.join(d, 'openspec/changes/add-x/verify.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('"change":"add-x"', '"change":"add-x","safeguards":{"chosen":["spec-review"]}'));
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.equal(readState(f).safeguards, undefined);
+});

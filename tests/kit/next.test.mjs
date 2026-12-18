@@ -720,7 +720,10 @@ test('worktree-cleanup: worktreeState on a real repo reads kit worktrees and arc
 });
 
 test('openspec/ folder but the program could not be run -> /kit:setup, not "set the project up" (health check 2026-12-18)', () => {
-  const s = suggest({ openspec: { root: null, changes: [], unavailable: true }, statusOf: () => null, map });
+  const s = suggest({ openspec: { root: null, changes: [], unavailable: 'missing' }, statusOf: () => null, map });
   assert.equal(s.use, '/kit:setup');
-  assert.match(s.reason, /openspec program couldn't be run/);
+  assert.match(s.reason, /couldn't be found/);
+  const f = suggest({ openspec: { root: null, changes: [], unavailable: 'failed' }, statusOf: () => null, map });
+  assert.equal(f.use, 'openspec list');
+  assert.match(f.reason, /is installed, but its answer couldn't be read/);
 });

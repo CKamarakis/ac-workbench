@@ -284,5 +284,5 @@ test('visual-check: Spec mismatch - listed on the page under its own heading, no
   const html = renderPage('a-page', MANIFEST);
   assert.match(html, /The spec says a &quot;Cancel&quot; link, the page has none|The spec says a "Cancel" link, the page has none/);
   assert.match(html, /1 mismatch with the spec/);
-  assert.match(html, /Doesn't match the spec \(not changed, your call\)/);
+  assert.match(html, /Doesn(&#39;|')t match the spec \(not changed, your call\)/);
 });

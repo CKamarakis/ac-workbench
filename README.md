@@ -72,6 +72,8 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     v
     |   /openspec-propose     the plan: proposal, specs with Given/When/Then,
     |                     design, tasks
+    |                     (while planning, a rough mockup when a layout is hard
+    |                     to picture, opened on your computer and never kept)
     v
     |   /kit:ready        the decisions the build would otherwise make alone,
     |                     asked in one batch, and how careful the build should be

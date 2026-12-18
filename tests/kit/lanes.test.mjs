@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { laneMap, formatLanes, routingBlock, BLOCK_START, BLOCK_END } from '../../plugins/kit/scripts/lanes.mjs';
+import { laneMap, formatLanes, routingBlock, knowledgeSection, BLOCK_START, BLOCK_END } from '../../plugins/kit/scripts/lanes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
@@ -230,4 +230,11 @@ test('visual-check 2.2: Quality gates carry the visual check rule, asked only on
   assert.match(gates, /before `\/kit:verify`/);
   assert.ok(gates.indexOf('Visual check') < gates.indexOf('Before `/openspec-archive-change`'));
   assert.equal(routingBlock(laneMap(fixture('resolved-overlap')), {}).includes('kit:visual-check'), false, 'only with qualityGates');
+});
+
+test('skill-routing: Layout hard to picture - the routing block offers a mockup kept inside .git (mockups-while-planning)', () => {
+  const block = knowledgeSection('knowledge').join('\n');
+  const rule = block.split('\n').find(l => l.startsWith('- Mockups while planning'));
+  assert.ok(rule, 'rule present');
+  for (const w of ['/openspec-explore', '/kit:prd', '/openspec-propose', '.git/kit-mockup.html', 'never committed', 'offer once', 'when the user asks', 'Never for planning with no screen']) assert.ok(rule.includes(w), w);
 });

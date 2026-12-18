@@ -282,3 +282,9 @@ cases:
             description: Shows the proposed parts and what moves to each, and writes no file before the user says yes
           - name: per-section
             description: After the yes, creates each part with new-prd --part-of and trims the parent per section, not by rewriting it
+
+  - id: mockup-offered-kept-out-of-repo
+    description: Planning offers a rough mockup when a layout is hard to picture, writes it inside .git and never keeps it (mockups-while-planning 1.3)
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/prd/SKILL.md', pattern: 'Layout hard to picture:.*rough mockup.*\.git/kit-mockup\.html.*never kept' }
+      - { kind: content-match, path: '{{kit}}/scripts/lanes.mjs', pattern: 'Mockups while planning: during `/openspec-explore`, `/kit:prd` or `/openspec-propose`.*offer once a rough mockup.*\.git/kit-mockup\.html.*never committed.*Never for planning with no screen' }

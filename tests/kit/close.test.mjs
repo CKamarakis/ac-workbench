@@ -253,3 +253,47 @@ test('change-close: a detached worktree gets no branch -d in the summary', () =>
   assert.ok(!s.some(l => l.includes('branch -d null')));
 });
 
+
+// ---------- visual-check 2.3: pictures kept at close (spec: visual-check "Pictures kept at close")
+import { keep as keepPictures } from '../../plugins/kit/scripts/visual.mjs';
+
+function withPictures(d, folder, n = 6) {
+  const shots = [];
+  for (let i = 1; i <= n / 2; i++) shots.push({ name: `Screen ${i}`, caption: `Screen ${i}`, desktop: `s${i}-desktop.jpg`, phone: `s${i}-phone.jpg` });
+  w(d, `openspec/changes/archive/${folder}/visual/manifest.json`, JSON.stringify({ screens: shots }));
+  for (const s of shots) for (const f of [s.desktop, s.phone]) w(d, `openspec/changes/archive/${folder}/visual/${f}`, 'jpg');
+}
+
+test('visual-check: No pictures - close reports none and leaves nothing to ask', () => {
+  const d = repo();
+  archive(d, 'add-x');
+  const f = facts({ dir: d });
+  assert.deepEqual([f.pictures.final, f.left.includes('pictures')], [0, false]);
+});
+
+test('visual-check: Two pictures kept - close offers the final pictures once, then they are part of the close commit', () => {
+  const d = repo();
+  fs.writeFileSync(path.join(d, '.gitignore'), 'openspec/changes/**/visual/\n');
+  archive(d, 'add-x');
+  withPictures(d, '2026-12-06-add-x');
+  let f = facts({ dir: d });
+  assert.equal(f.pictures.final, 6);
+  assert.ok(f.left.includes('pictures'));
+  keepPictures({ dir: d, change: 'add-x', pick: 's1-desktop.jpg,s1-phone.jpg' });
+  f = facts({ dir: d });
+  assert.equal(f.left.includes('pictures'), false, 'not asked again');
+  assert.ok(f.uncommitted.own.includes('openspec/changes/archive/2026-12-06-add-x/pictures/s1-desktop.jpg'), JSON.stringify(f.uncommitted));
+  assert.equal(f.uncommitted.own.some(p => p.includes('/visual/')), false, 'working pictures stay out of the commit');
+  assert.ok(summary({ dir: d }).some(l => /^- Pictures: kept 2 in openspec\/changes\/archive\/2026-12-06-add-x\/pictures\/ \(s1-desktop\.jpg, s1-phone\.jpg\)$/.test(l)));
+});
+
+test('visual-check: None kept - close remembers the answer and makes no pictures folder', () => {
+  const d = repo();
+  archive(d, 'add-x');
+  withPictures(d, '2026-12-06-add-x', 2);
+  keepPictures({ dir: d, change: 'add-x', pick: '' });
+  const f = facts({ dir: d });
+  assert.equal(f.left.includes('pictures'), false);
+  assert.equal(fs.existsSync(path.join(d, 'openspec/changes/archive/2026-12-06-add-x/pictures')), false);
+  assert.ok(summary({ dir: d }).includes('- Pictures: none kept'));
+});

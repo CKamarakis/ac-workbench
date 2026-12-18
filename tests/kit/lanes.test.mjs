@@ -221,3 +221,13 @@ test('worktree-cleanup 1.1: after the merge back, the routing block offers to re
   assert.match(block, /git worktree remove \.claude\/worktrees\/<change>` and `git branch -d wt\/<change>`, never `--force` or `-D`/);
   assert.match(block, /if git refuses .* name what is left and remove nothing\. On a no, keep both\./);
 });
+
+test('visual-check 2.2: Quality gates carry the visual check rule, asked only on "ask", run before verify', () => {
+  const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
+  const gates = block.split('### Quality gates')[1];
+  assert.match(gates, /start of `\/openspec-apply-change`, load `\/kit:visual-check` and run its offer step \(`visual\.mjs offer`\)/);
+  assert.match(gates, /Only when it says `ask`, ask once/);
+  assert.match(gates, /before `\/kit:verify`/);
+  assert.ok(gates.indexOf('Visual check') < gates.indexOf('Before `/openspec-archive-change`'));
+  assert.equal(routingBlock(laneMap(fixture('resolved-overlap')), {}).includes('kit:visual-check'), false, 'only with qualityGates');
+});

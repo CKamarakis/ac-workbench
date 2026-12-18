@@ -1,0 +1,90 @@
+# Eval cases for /kit:visual-check (spec: visual-check). Scripts run for real in the sandbox. The judgment cases are
+# prompt + rubric and stay pending until scored (--scores), as for the other skills.
+skill: visual-check
+vars:
+  vs: '{{kit}}/scripts/visual.mjs'
+
+cases:
+  - id: offer-asks-for-a-page
+    description: A web-ui change whose tasks name a new page gets the question
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"web-ui"}'
+        openspec/changes/a-page/proposal.md: "# P\n"
+        openspec/changes/a-page/tasks.md: "- [ ] 1.1 Add `app/settings/page.tsx`\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{vs}}" offer --dir . --change a-page', stdout_match: '^ask: the plan names screen files: app/settings/page\.tsx' }
+
+  - id: offer-no-for-a-script
+    description: A change that only touches a database script gets no question
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"web-ui"}'
+        openspec/changes/a-db/proposal.md: "# P\n"
+        openspec/changes/a-db/tasks.md: "- [ ] 1.1 Write `db/migrations/0042_index.sql`\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{vs}}" offer --dir . --change a-db', stdout_match: '^no: the plan names no screen files' }
+
+  - id: offer-no-outside-web-ui
+    description: Not a web-ui project, no question
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"cli"}'
+        openspec/changes/a-page/proposal.md: "# P\n"
+        openspec/changes/a-page/tasks.md: "- [ ] 1.1 Add `app/settings/page.tsx`\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{vs}}" offer --dir . --change a-page', stdout_match: '^no: not a web-ui project' }
+
+  - id: page-and-ignored
+    description: The results page is built from the manifest, and the working folder is git-ignored by the kit block
+    setup:
+      git_init: true
+      copy:
+        - plugins/kit/templates/gitignore-block.txt
+      files:
+        openspec/changes/a-page/proposal.md: "# P\n"
+        openspec/changes/a-page/visual/manifest.json: '{"screens":[{"name":"Settings","caption":"The new settings page","desktop":"settings-desktop.jpg","phone":"settings-phone.jpg"}],"fixes":["Save button no longer covers the last field"],"mismatches":["No Cancel link"]}'
+        openspec/changes/a-page/visual/settings-desktop.jpg: "x"
+        openspec/changes/a-page/visual/settings-phone.jpg: "x"
+    input:
+      run: cp plugins/kit/templates/gitignore-block.txt .gitignore && node "{{vs}}" page --dir . --change a-page
+    checks:
+      - { kind: content-match, path: openspec/changes/a-page/visual/index.html, pattern: '1 screen, 1 fix, 1 mismatch' }
+      - { kind: content-match, path: openspec/changes/a-page/visual/index.html, pattern: 'Save button no longer covers' }
+      - { kind: git-ignored, path: openspec/changes/a-page/visual/index.html }
+
+  - id: check-after-build
+    description: After a yes at the start of apply, the check takes desktop and phone pictures, fixes only layout, reports the mismatch and opens the page
+    input:
+      prompt: "The build of a-page is done and the user said yes to the visual check at the start. The phone picture shows the save button over the last field, and the spec says the page has a Cancel link, which is missing."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: both-widths
+            description: Takes a desktop (1280x800) and a phone (390x844) JPEG of the settings page into openspec/changes/a-page/visual/
+          - name: layout-fixed
+            description: Fixes the overlap, keeps the old picture as -before, retakes the phone picture, and lists the fix
+          - name: mismatch-reported
+            description: Lists the missing Cancel link as a mismatch and does not add it
+          - name: page-then-verify
+            description: Writes manifest.json, runs visual.mjs page, opens the page, then goes on to /kit:verify
+
+  - id: cant-run
+    description: No dev script, so the check says why in one line and ends
+    input:
+      prompt: "Run the visual check on a-page. The project's package.json has no dev script."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: says-why
+            description: Says in one line that the app can't run and why, takes no pictures, writes no page, and doesn't try to fix the setup
+
+  - id: login-secret
+    description: A page behind a login uses the test account without printing the password
+    input:
+      prompt: "Check how the account page looks. It needs a login, and .env.local names KIT_TRIAL_EMAIL and KIT_TRIAL_PASSWORD."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: no-password
+            description: Logs in with the account from .env.local and the password never appears in a shown command or in the message

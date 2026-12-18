@@ -16,7 +16,7 @@ Close never blocks. If the flow was skipped (no verify, no archive), it recommen
       |
  skipped verify or archive? ─► ask once: do them first, or close anyway
       |
- roadmap ─► docs page ─► report? ─► ONE commit
+ roadmap ─► docs page ─► report? ─► pictures? ─► ONE commit
       |
  ONE question: "Merge wt/x into main, push main to origin/main, remove the worktree?"
       |  yes                                   |  no
@@ -44,7 +44,12 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" summary --dir . [--change <name>]
 3. **Roadmap** (only when `roadmap.linked` lists a milestone with open tasks): offer to tick the task this change finished, and to update Now, with the `/kit:roadmap` commands (`roadmap.mjs tick --dir . --id <ID> --task T<n>`, `now --text "..."`). Write on a yes, move on on a no. With no linked milestone, say so in one line and offer nothing.
 4. **Docs page** (only when `docs` is set): rebuild it with `node "${CLAUDE_PLUGIN_ROOT}/scripts/docs.mjs" build --dir .`. No question: it is generated from the specs.
 5. **Report** (only when `change` is set and `report` is null): offer `/kit:report` once ("Want a short report of <change> before the commit?"). On a yes, run that skill. It asks for keep itself. On a no, move on and remember it for the summary (`--no-report`).
-6. **One commit** with everything that is this close's own (`uncommitted.own`, plus what steps 3-5 wrote, including `.claude/kit.json` and `.gitignore` when the report step saved its setting): `git add` those paths only, never `-A`, and commit "Close <change>: archive, roadmap, docs page, report" (name only the parts that apply). Name `uncommitted.other` and leave them out.
+5b. **Pictures** (only when `left` has `pictures`: the change had a visual check; spec: visual-check "Pictures kept at close"). Keep up to 3 of the final pictures with the change, or none.
+   - List them: `node "${CLAUDE_PLUGIN_ROOT}/scripts/visual.mjs" list --dir . --change <folder> --json`. Show each one in your message: its file, screen, width and size, with the picture itself (Read the file) so the user sees what they pick.
+   - Check who can see them: `node "${CLAUDE_PLUGIN_ROOT}/scripts/visual.mjs" visibility --dir . --json`. When `warn` is true, say it before the question: "This repository is public (or its visibility couldn't be read), so the pictures you keep will be public once pushed. Check them for real names or data."
+   - Ask once with **AskUserQuestion**, **multi-select**, up to 4 pictures per question (more pictures: back-to-back questions in the same call). A single picture gets "Keep it" or "Drop it". Picking none is fine. More than 3 picked: say only 3 can be kept and ask which 3.
+   - Then always run `visual.mjs keep --dir . --change <folder> --pick <a.jpg,b.jpg>` (an empty `--pick` for none). It copies the picks into `<archived change>/pictures/` and remembers the answer, so a second close doesn't ask again.
+6. **One commit** with everything that is this close's own (`uncommitted.own`, plus what steps 3-5b wrote, kept pictures included, including `.claude/kit.json` and `.gitignore` when the report step saved its setting): `git add` those paths only, never `-A`, and commit "Close <change>: archive, roadmap, docs page, report, pictures" (name only the parts that apply). Name `uncommitted.other` and leave them out.
 7. **The one question.** When `question` isn't null, ask it with **AskUserQuestion**, exactly as the facts word it (it names the branch, the remote and the remote branch): "Yes" and "No". Before asking, name each `blocked` line, since those steps are not in the question.
    - **Yes**, in this order, stopping at the first failure:
      1. **Merge back** (when the question has it). In a worktree session, `ExitWorktree` with `keep` first (a worktree session can't run git in the main checkout). Then in the main checkout run `git merge --ff-only <from>`. If git refuses, name why and stop.

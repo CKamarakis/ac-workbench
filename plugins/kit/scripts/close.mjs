@@ -14,6 +14,7 @@ import { readState, result } from './verify.mjs';
 import { readDecisions } from './decisions.mjs';
 import { knowledgeDir } from './knowledge.mjs';
 import { parseRoadmap } from './roadmap.mjs';
+import { closeFacts as pictureFacts } from './visual.mjs';
 
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 const BRANCH = /^(?!-)[A-Za-z0-9._/-]+$/; // no leading "-": never read as a git option (security review S1)
@@ -172,8 +173,11 @@ export function facts({ dir, change, pushTo }) {
   const files = uncommitted(here, dir, c);
 
   const reportKept = c ? fs.existsSync(path.join(c.path, 'report.md')) : false;
+  // Pictures from a visual check (visual-check D6): ask to keep them once, before the commit.
+  const pictures = c ? pictureFacts(dir, c.folder) : null;
   // What's left (decision D4: a second close does only what's left).
   const left = [];
+  if (pictures?.final && !pictures.asked) left.push('pictures');
   if (files.own.length) left.push('commit');
   if (merge && !merge.merged && merge.ff) left.push('merge');
   if (push.target && push.remote && !push.reason && (push.ahead == null || push.ahead > 0 || (merge && !merge.merged))) left.push('push');
@@ -203,6 +207,7 @@ export function facts({ dir, change, pushTo }) {
     docs: fs.existsSync(path.join(dir, 'knowledge', 'docs')) ? 'knowledge/docs/index.html' : null,
     report: reportKept ? `${c.rel}/report.md` : null,
     reports: kit.reports ?? null,
+    pictures,
     uncommitted: files,
     left,
     blocked,
@@ -244,6 +249,7 @@ function factsText(f) {
     `roadmap: ${f.roadmap.exists ? (f.roadmap.linked.length ? f.roadmap.linked.map(m => `${m.id} (${m.open.length} open task(s))`).join(', ') : 'no milestone links this change') : 'none'}`,
     `docs page: ${f.docs ?? 'none (no living docs)'}`,
     `report: ${f.report ?? 'not kept'}${f.reports ? ` (reports: ${f.reports})` : ''}`,
+    `pictures: ${!f.pictures?.final ? 'none' : f.pictures.asked ? `asked already (kept ${f.pictures.kept.length})` : `${f.pictures.final} final picture(s) to offer (visual.mjs list)`}`,
     `uncommitted: ${f.uncommitted.own.length} for this close${f.uncommitted.other.length ? `. Others, left out: ${f.uncommitted.other.join(', ')}` : ''}`,
     `open decisions: ${f.decisions.length ? f.decisions.map(d => `${d.id} ${d.text}`).join(' | ') : 'none'}`,
     `left: ${f.left.join(', ') || 'nothing'}`,
@@ -262,6 +268,7 @@ export function summary({ dir, change, pushTo, roadmap, docs, report, merged, re
   L.push(`- Roadmap: ${roadmap ? `ticked ${roadmap}` : f.roadmap.exists ? 'not changed' : 'none in this project'}`);
   L.push(`- Docs page: ${docs && f.docs ? `rebuilt (${f.docs})` : f.docs ? 'not rebuilt' : 'none in this project'}`);
   if (f.change) L.push(`- Report: ${f.report ? `kept (${f.report})` : report === false ? 'skipped' : 'none'}`);
+  if (f.pictures?.final) L.push(`- Pictures: ${f.pictures.asked ? (f.pictures.kept.length ? `kept ${f.pictures.kept.length} in ${f.rel}/pictures/ (${f.pictures.kept.join(', ')})` : 'none kept') : 'not asked yet'}`);
   if (f.merge) L.push(`- Merge: ${f.merge.merged ? `${f.merge.from} is in ${f.merge.into}` : f.merge.ff ? `not merged. Run git merge --ff-only ${f.merge.from} in ${f.mainCheckout}` : `not merged (${f.merge.into} moved on)`}`);
   else if (merged) L.push(`- Merge: ${merged} merged back`);
   if (f.push.target && !f.push.reason) L.push(`- Push: ${f.push.ahead === 0 ? `${f.push.branch} is on ${f.push.remote}/${f.push.target}` : `not pushed. Run git push ${f.push.remote} ${f.push.branch === f.push.target ? f.push.target : `${f.push.branch}:${f.push.target}`}`}`);

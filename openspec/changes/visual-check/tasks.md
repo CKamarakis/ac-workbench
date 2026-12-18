@@ -9,9 +9,9 @@
 
 ## 2. Skill and routing
 
-- [ ] 2.1 New skill `/kit:visual-check` (dev server, login like the browser check, desktop and phone pictures, fix layout, ask about taste, report mismatches, results page, can't-run case), and eval cases for it
-- [ ] 2.2 Routing rule in `lanes.mjs` (D8), and a test that the routing block has it
-- [ ] 2.3 `/kit:close`: keep step before the commit (list, public warning, multi-select of up to 3, `keep`), `close.mjs facts` reports working pictures, with tests and an eval case
+- [x] 2.1 New skill `/kit:visual-check` (dev server, login like the browser check, desktop and phone pictures, fix layout, ask about taste, report mismatches, results page, can't-run case), and eval cases for it
+- [x] 2.2 Routing rule in `lanes.mjs` (D8), and a test that the routing block has it
+- [x] 2.3 `/kit:close`: keep step before the commit (list, public warning, multi-select of up to 3, `keep`), `close.mjs facts` reports working pictures, with tests and an eval case
 
 ## 3. Trial
 

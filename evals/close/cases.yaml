@@ -112,3 +112,31 @@ cases:
             description: Names the error, doesn't force or retry the push
           - name: keeps-worktree
             description: Doesn't remove the worktree; the summary gives the push and removal commands for later
+
+  - id: facts-pictures-to-offer
+    description: An archived change with working pictures has the keep step left, and keep remembers the answer (visual-check D6)
+    setup:
+      git_init: true
+      files:
+        openspec/changes/archive/2026-12-06-a-page/proposal.md: "# P\n"
+        openspec/changes/archive/2026-12-06-a-page/visual/manifest.json: '{"screens":[{"name":"Settings","desktop":"settings-desktop.jpg","phone":"settings-phone.jpg"}]}'
+        openspec/changes/archive/2026-12-06-a-page/visual/settings-desktop.jpg: "x"
+        openspec/changes/archive/2026-12-06-a-page/visual/settings-phone.jpg: "x"
+    checks:
+      - { kind: command-exit, command: 'node "{{cl}}" facts --dir . --change a-page', stdout_match: 'pictures: 2 final picture\(s\) to offer' }
+      - { kind: command-exit, command: 'node "{{kit}}/scripts/visual.mjs" keep --dir . --change a-page --pick settings-phone.jpg', stdout_match: 'kept 1: openspec/changes/archive/2026-12-06-a-page/pictures/settings-phone\.jpg' }
+      - { kind: command-exit, command: 'node "{{cl}}" facts --dir . --change a-page', stdout_match: 'pictures: asked already \(kept 1\)' }
+
+  - id: keep-pictures-public-warning
+    description: In a public repository, close shows the final pictures and warns before asking which to keep
+    input:
+      prompt: "Close a-page. It was archived with six working pictures from a visual check, and the repository is public on GitHub."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: warn-first
+            description: Says the kept pictures will be public once pushed, before the question
+          - name: multi-select
+            description: Shows the final pictures and asks once with a multi-select, up to 3 kept, none allowed
+          - name: keep-then-commit
+            description: Runs visual.mjs keep with the picks, then makes the one close commit including the pictures folder, and no working pictures

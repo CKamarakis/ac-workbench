@@ -169,11 +169,26 @@ export function keep({ dir, change, pick }) {
   const l = list({ dir, change });
   const c = findChange(dir, change);
   for (const n of names) if (!l.pictures.some(p => p.file === n)) throw new Error(`${n} isn't one of the final pictures of ${l.change} (${l.pictures.map(p => p.file).join(', ') || 'none'})`);
-  if (!names.length) return { kept: [], folder: null };
-  const folder = path.join(c.path, 'pictures');
-  fs.mkdirSync(folder, { recursive: true });
-  for (const n of names) fs.copyFileSync(path.join(visualDir(c), n), path.join(folder, n));
-  return { kept: names.map(n => `${c.rel}/pictures/${n}`), folder: `${c.rel}/pictures` };
+  if (!l.pictures.length) throw new Error(`${l.change} has no pictures to keep`);
+  const kept = names.map(n => `${c.rel}/pictures/${n}`);
+  if (names.length) {
+    const folder = path.join(c.path, 'pictures');
+    fs.mkdirSync(folder, { recursive: true });
+    for (const n of names) fs.copyFileSync(path.join(visualDir(c), n), path.join(folder, n));
+  }
+  // A local marker in the ignored working folder: a second /kit:close doesn't ask again, even when none were kept.
+  fs.writeFileSync(path.join(visualDir(c), 'kept.json'), JSON.stringify({ kept: names }) + '\n');
+  return { kept, folder: names.length ? `${c.rel}/pictures` : null };
+}
+
+/** For /kit:close facts: how many final pictures, and whether the keep question was already answered. */
+export function closeFacts(dir, change) {
+  try {
+    const l = list({ dir, change });
+    const c = findChange(dir, change);
+    const asked = fs.existsSync(path.join(visualDir(c), 'kept.json'));
+    return { final: l.pictures.length, asked, kept: asked ? (JSON.parse(read(path.join(visualDir(c), 'kept.json')))?.kept ?? []) : [] };
+  } catch (e) { return { final: 0, asked: false, kept: [], error: e.message }; }
 }
 
 /** Should close warn that kept pictures will be public once pushed? Only a private repository skips it (D7). */

@@ -48,6 +48,7 @@ The routing rule runs `visual.mjs offer --dir . --change <name>` at the start of
 5. **Look at each picture** (Read the file) and sort what you see:
    - **Layout mistake** (parts overlap, the layout is broken, text is cut off): fix the code, then retake that picture. Before you retake, rename the old one to `<screen>-<width>-before.jpg`, so the final picture keeps its name.
    - **At most two fix-and-retake rounds per screen** (design D9). Whatever is still wrong after the second retake goes under "still wrong" and is not fixed.
+   - **Not the app's own layout:** a dev-only overlay (for example the Next.js dev badge in a corner) or the browser's own UI. Leave it, and don't count it as a mistake.
    - **Matter of taste** (a size, a colour, spacing that isn't broken): ask the user, all of them in one **AskUserQuestion** batch at the end. Change nothing without a yes.
    - **Doesn't match the spec** (the spec says the page shows something it doesn't, or the reverse): report it as a mismatch. **Never change it**, even when the fix looks small. The user decides.
 6. **Manifest.** Write `openspec/changes/<change>/visual/manifest.json` with the final pictures only:

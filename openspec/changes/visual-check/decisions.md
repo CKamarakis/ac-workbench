@@ -1,0 +1,14 @@
+# Decisions: visual-check
+
+Written by the kit (`decisions.mjs`); edits to this table are overwritten.
+
+open: 0
+readiness check: 2026-12-18 at b15d105 (3 items)
+
+| Id | Kind | Question or finding | From | Options | Status | Answer | Written to | Dates |
+|---|---|---|---|---|---|---|---|---|
+| D1 | difference | The PRD part says pictures are picked when the change is archived. The design picks them in /kit:close, right after the archive. Keep it in close? | knowledge/prds/screenshots-in-the-workflow/visual-check-and-kept-pictures.md (Pictures kept) vs design.md D6 | **In close** (recommended) / In the archive / Later | decided | In close | openspec/changes/visual-check/design.md | opened 2026-12-18, decided 2026-12-18 |
+| D2 | gap | How many times may the check fix and retake one screen before it stops and reports? | specs/visual-check/spec.md: Layout mistakes fixed | **Twice, then report** (recommended) / Once, then report / Later | decided | Twice, then report | openspec/changes/visual-check/specs/visual-check/spec.md | opened 2026-12-18, decided 2026-12-18 |
+| D3 | gap | At close, which pictures are offered to keep: only the final ones, or also the before-fix ones? | design.md D6 | **Final ones only** (recommended) / Final and before-fix / Later | decided | Final ones only | openspec/changes/visual-check/design.md | opened 2026-12-18, decided 2026-12-18 |
+
+<!-- kit-decisions-data {"change":"visual-check","next":4,"items":[{"id":"D1","kind":"difference","text":"The PRD part says pictures are picked when the change is archived. The design picks them in /kit:close, right after the archive. Keep it in close?","from":"knowledge/prds/screenshots-in-the-workflow/visual-check-and-kept-pictures.md (Pictures kept) vs design.md D6","status":"decided","dates":{"opened":"2026-12-18","decided":"2026-12-18"},"options":["In close","In the archive","Later"],"recommended":"In close","answer":"In close","written":"openspec/changes/visual-check/design.md"},{"id":"D2","kind":"gap","text":"How many times may the check fix and retake one screen before it stops and reports?","from":"specs/visual-check/spec.md: Layout mistakes fixed","status":"decided","dates":{"opened":"2026-12-18","decided":"2026-12-18"},"options":["Twice, then report","Once, then report","Later"],"recommended":"Twice, then report","answer":"Twice, then report","written":"openspec/changes/visual-check/specs/visual-check/spec.md"},{"id":"D3","kind":"gap","text":"At close, which pictures are offered to keep: only the final ones, or also the before-fix ones?","from":"design.md D6","status":"decided","dates":{"opened":"2026-12-18","decided":"2026-12-18"},"options":["Final ones only","Final and before-fix","Later"],"recommended":"Final ones only","answer":"Final ones only","written":"openspec/changes/visual-check/design.md"}],"readyAt":{"date":"2026-12-18","commit":"b15d105","items":3}} -->

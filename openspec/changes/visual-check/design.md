@@ -34,8 +34,11 @@
 - **D5 Spec mismatches are reported, never fixed.** Only overlap, broken layout and cut-off text are fixed without asking (the user's answer to the PRD review). A mismatch goes on the page and in the summary, and the user decides.
 - **D6 Keeping happens in `/kit:close`, before its one commit.** `visual.mjs list --dir . --change <archived folder>` lists working pictures. The user picks with one multi-select question. `visual.mjs keep --change <folder> --pick a.jpg,b.jpg` copies at most 3 into `<archived change>/pictures/`, and refuses more than 3 or a name that isn't in the working folder. The close commit includes them. Nothing is asked when `list` is empty.
   - Alternative: pick during the archive. Rejected: the archive is OpenSpec's own skill, and close already owns the one commit.
+  - The PRD part says "when it's archived". The user confirmed close, which runs right after the archive (ready, 2026-12-18).
+  - Only the final pictures are offered: the ones the manifest lists for each screen, not the before-fix ones (user's choice at ready). `list` reads the manifest, and `keep` refuses a name the manifest doesn't list.
 - **D7 Public warning from the repository's visibility.** `visual.mjs visibility` asks `gh repo view --json visibility` (found through `locate.mjs`). `PUBLIC`, or no answer (no `gh`, no remote, not signed in), means the warning is shown. Only `PRIVATE` or `INTERNAL` skip it.
 - **D8 Routing rule wording**, in the Quality gates section: "At the start of `/openspec-apply-change` in a web-ui project, run `visual.mjs offer`. On `ask`, ask once whether to run `/kit:visual-check` when the build is done. Run it before `/kit:verify`. The user can ask for it at any time."
+- **D9 At most two fix-and-retake rounds per screen.** After the second retake, anything still wrong is reported on the results page and in the summary, not fixed. It keeps the picture tokens in check (user's choice at ready).
 
 ## Risks / Trade-offs
 
@@ -44,3 +47,19 @@
 - **Dev server trouble** (port taken, missing env, slow start). The check says why and ends, the build is unaffected.
 - **A picture shows real data.** Only kept pictures are committed, the user sees each one, and the public warning is shown.
 - **The question at apply depends on the agent following the routing rule.** The script makes the decision testable, the eval cases check the rule text.
+
+## Safeguards
+
+Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-12-18. Re-run the readiness check to change it.
+
+| Dimension | Rating | Why |
+|---|---|---|
+| Reach | medium | Several modules change: close.mjs facts, the lanes.mjs routing block, the gitignore template and a new skill. All are additions. |
+| Undo | low | Reverting the commits undoes it. Other projects get the rule and the gitignore line only on re-sync. |
+| Safety | high | The check logs in with the test account from .env.local, and kept pictures can show real data and go public once pushed. |
+
+- **Recommended:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge, UI review (Impeccable critique + audit)
+- **Chosen:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge, UI review (Impeccable critique + audit)
+- **UI review because:** plugins/kit/scripts/visual.mjs (results page index.html)
+
+<!-- kit-safeguards-data {"date":"2026-12-18","ratings":{"reach":{"level":"medium","why":"Several modules change: close.mjs facts, the lanes.mjs routing block, the gitignore template and a new skill. All are additions."},"undo":{"level":"low","why":"Reverting the commits undoes it. Other projects get the rule and the gitignore line only on re-sync."},"safety":{"level":"high","why":"The check logs in with the test account from .env.local, and kept pictures can show real data and go public once pushed."}},"recommended":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","ui-review"],"chosen":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","ui-review"],"uiWhy":"plugins/kit/scripts/visual.mjs (results page index.html)"} -->

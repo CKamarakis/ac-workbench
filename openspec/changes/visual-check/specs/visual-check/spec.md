@@ -52,12 +52,17 @@ When the user chose the check and the build is done, or when the user asks for o
 - **THEN** the agent says why in one line, takes no pictures, and the build ends as usual
 
 ### Requirement: Layout mistakes fixed, everything else asked or reported
-For each picture, the agent SHALL fix a clear layout mistake (overlapping parts, a broken layout, cut-off text) and take the picture again. It SHALL ask the user about matters of taste and not change them on its own. A screen that doesn't match the spec SHALL be reported as a mismatch and not changed, so the user decides.
+For each picture, the agent SHALL fix a clear layout mistake (overlapping parts, a broken layout, cut-off text) and take the picture again, at most twice per screen. What is still wrong after that SHALL be reported, not fixed. It SHALL ask the user about matters of taste and not change them on its own. A screen that doesn't match the spec SHALL be reported as a mismatch and not changed, so the user decides.
 
 #### Scenario: Overlap fixed
 - **GIVEN** the phone picture shows the save button over the last field
 - **WHEN** the agent reviews it
 - **THEN** it fixes the layout, takes the phone picture again, and lists the fix
+
+#### Scenario: Still wrong after two retakes
+- **GIVEN** the agent fixed the same screen twice and the phone picture still shows cut-off text
+- **WHEN** it reviews the second retake
+- **THEN** it stops fixing that screen and lists what is still wrong on the results page
 
 #### Scenario: Matter of taste
 - **GIVEN** the agent thinks the heading would look better smaller
@@ -82,7 +87,7 @@ When the check ends, the agent SHALL open one local page with the desktop and ph
 - **THEN** the working pictures and the results page are not listed, because the kit's `.gitignore` block covers them
 
 ### Requirement: Pictures kept at close
-When `/kit:close` runs for a change that has working pictures, before its one commit, the agent SHALL show the pictures and let the user pick 1 to 3 to keep, or none. When the repository is public, or its visibility can't be read, the agent SHALL say that kept pictures will be public once pushed. Kept pictures SHALL be copied into the archived change's `pictures/` folder and committed with the close. A change with no working pictures SHALL get no question.
+When `/kit:close` runs for a change that has working pictures, before its one commit, the agent SHALL show the final pictures (not the before-fix ones) and let the user pick 1 to 3 to keep, or none. When the repository is public, or its visibility can't be read, the agent SHALL say that kept pictures will be public once pushed. Kept pictures SHALL be copied into the archived change's `pictures/` folder and committed with the close. A change with no working pictures SHALL get no question.
 
 #### Scenario: Two pictures kept
 - **GIVEN** an archived change with six working pictures

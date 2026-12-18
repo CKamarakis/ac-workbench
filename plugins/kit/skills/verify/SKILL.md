@@ -90,7 +90,7 @@ If it prints `error:`, show it and stop.
      node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" resolve --dir . --change <name> --item <id> --note "fixed in <commit>"
      ```
      It moves to the report's Resolved list. Findings the user decided to keep stay as they are. A fixed HARD **review finding** (security, code, spec) is resolved the same way, and then the re-run passes. A HARD item the run generates (a failing or missing test) clears only on a passing re-run, or with the user's override.
-   - **Code changed after the run** (any fix, advisory or HARD): run step 2 again before the archive. The archive gate compares the report's commit with the code, and blocks when files outside `openspec/` and `knowledge/` changed since. A re-run keeps the reviews, resolved items and docs sync.
+   - **Code changed after the run** (any fix, advisory or HARD): run step 2 again before the archive. The archive gate compares a fingerprint of the code saved with the report, and blocks when the project's code changed since (everything but `openspec/`, the knowledge folder, `.claude/`, `.gitignore`, `.impeccable/`, `PRODUCT.md` and `DESIGN.md`). Committing the verified code is fine. A re-run keeps the reviews, resolved items and docs sync.
 
 ## Browser check (on request)
 

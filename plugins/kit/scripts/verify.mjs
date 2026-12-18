@@ -25,6 +25,7 @@ import { locate } from './locate.mjs';
 import { decisionStatus, openLine } from './decisions.mjs';
 import { parseSafeguards, chose } from './safeguards-data.mjs';
 import { webUi } from './project.mjs';
+import { knowledgeDir } from './knowledge.mjs';
 import { localDate } from './local-date.mjs';
 
 // Time limit per test command (spec: quality-gates "Test command time limit"). To allow longer runs, raise this
@@ -517,7 +518,7 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const all = [...items, ...findings];
   const overrides = (prev?.overrides ?? []).filter(o => all.some(i => i.id === o.item));
   // Start from what was saved, so a field added later (reviews, OK, browser check...) survives a re-run (health check 2026-12-18).
-  return save(file, { ...(prev ?? {}), change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
+  return save(file, { ...(prev ?? {}), change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', code: codeTree(dir) ?? undefined, type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
 }
 
 export function setReview({ dir, change, source, how, note }) {
@@ -620,20 +621,58 @@ export function setOk({ dir, change, note }) {
   return save(file, state);
 }
 
-/** Files changed since the verify run (committed or not, tracked only), outside openspec/ and knowledge/.
- *  null when it can't tell: no commit recorded, or one git no longer knows (a rewritten history). Health trial F01, 2026-12-18. */
-export function changedAfterVerify(dir, commit) {
-  if (!commit || commit === 'none') return null;
-  const out = gitq(dir, ['diff', '--name-only', commit, '--']);
-  if (out == null) return null;
-  return out.split('\n').map(s => s.trim()).filter(p => p && !p.startsWith('openspec/') && !p.startsWith('knowledge/'));
+/**
+ * A fingerprint of the project's code as it is now: a git tree id of every tracked and new (not ignored) file
+ * in the project folder, without the plan, the notes and the tools' settings (NOT_CODE). The same code gives the same id, committed or not,
+ * and whatever the history. Built in a scratch index inside .git, so the real index and the files are untouched.
+ * null without git. Review of the 2.2.1 gate, 2026-12-18: comparing commits blocked verified-but-uncommitted code.
+ */
+// Written by the kit, the agent and verify's own later steps (reports, settings, the plan, design context): never the
+// project's code. Found by the smoke test (.claude/kit.json) and a review (Impeccable's files, a custom knowledge folder).
+const NOT_CODE = ['openspec', 'knowledge', '.claude', '.gitignore', '.impeccable', 'PRODUCT.md', 'DESIGN.md'];
+
+function notCode(dir) {
+  const k = path.relative(dir, knowledgeDir(dir)).split(path.sep).join('/');
+  return [...new Set([...NOT_CODE, ...(k && !k.startsWith('..') ? [k] : [])])];
+}
+
+export function codeTree(dir) {
+  const g = locate('git')?.path ?? 'git';
+  const real = gitq(dir, ['rev-parse', '--git-path', 'index']);
+  const where = gitq(dir, ['rev-parse', '--git-path', `kit-code-index-${process.pid}-${Date.now()}`]); // one per run: runs at once never share it
+  const prefix = gitq(dir, ['rev-parse', '--show-prefix']);
+  if (!real || !where || prefix == null) return null;
+  const file = path.resolve(dir, where);
+  const skip = notCode(dir);
+  const run = args => { const r = spawnSync(g, ['-c', 'core.quotePath=false', ...args], { cwd: dir, encoding: 'utf8', timeout: 60000, env: { ...process.env, GIT_INDEX_FILE: file } }); return r.status === 0 ? r.stdout.trim() : null; };
+  try {
+    // A copy of the real index: its file times let git skip files that haven't changed. Without one, every file is hashed.
+    try { fs.copyFileSync(path.resolve(dir, real), file); } catch { /* no commits or no index yet */ }
+    if (run(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...skip]) == null) return null;
+    if (run(['add', '-A', '--', '.', ...skip.map(p => `:(exclude)${p}`)]) == null) return null;
+    return run(['write-tree', ...(prefix ? [`--prefix=${prefix}`] : [])]);
+  } finally { fs.rmSync(file, { force: true }); fs.rmSync(`${file}.lock`, { force: true }); }
+}
+
+const HEX = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** Files whose code changed since the verify run ([] when none), or null when the report has no fingerprint (older reports) or git can't tell. */
+export function changedAfterVerify(dir, tree) {
+  // Only an object id: the report is a file in the repo, so a value like --output=x must never reach git as an option.
+  if (!HEX.test(String(tree ?? ''))) return null;
+  const now = codeTree(dir);
+  if (!now) return null;
+  if (now === tree) return [];
+  const out = gitq(dir, ['diff', '--name-only', tree, now, '--']);
+  const names = (out ?? '').split('\n').map(x => x.trim()).filter(Boolean);
+  return names.length ? names : ['(the file list is no longer available)'];
 }
 
 export function verifyStatus({ dir, change, checkCode = false }) {
   const file = path.join(dir, 'openspec', 'changes', change, 'verify.md');
   const state = readState(file);
   if (!state) return { change, status: 'missing' };
-  return { change, status: result(state), reviews: state.reviews ?? {}, hard: state.items.filter(i => i.level === 'HARD' && !state.overrides.some(o => o.item === i.id)).map(i => i.what), okPending: state.items.some(i => i.id === 'K:ok'), ...(checkCode ? { commit: state.commit, changedAfter: changedAfterVerify(dir, state.commit) } : {}) };
+  return { change, status: result(state), reviews: state.reviews ?? {}, hard: state.items.filter(i => i.level === 'HARD' && !state.overrides.some(o => o.item === i.id)).map(i => i.what), okPending: state.items.some(i => i.id === 'K:ok'), ...(checkCode ? { commit: state.commit, changedAfter: changedAfterVerify(dir, state.code) } : {}) };
 }
 
 export function installPrepush({ dir, registry = loadRegistry() }) {

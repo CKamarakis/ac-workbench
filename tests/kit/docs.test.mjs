@@ -376,3 +376,41 @@ test('name order uses a fixed locale (same on every machine)', () => {
   const names = ['beta', 'Alpha', 'alpha', 'Beta'].map(name => ({ name }));
   assert.deepEqual(names.sort(compareNodes('name', 'asc')).map(n => n.name), ['alpha', 'Alpha', 'beta', 'Beta']);
 });
+
+const pic = (d, folder, name) => w(d, `openspec/changes/archive/${folder}/pictures/${name}`, 'jpg');
+
+test('living-docs: Newest pictures shown - the newest change with pictures leads, older ones are links (docs-page-pictures)', () => {
+  const d = tmp();
+  w(d, 'openspec/specs/settings/spec.md', SPEC('settings'));
+  archive(d, '2026-10-07-a', { specs: { settings: `## ADDED Requirements\n\n${REQ('R')}` } });
+  archive(d, '2026-10-12-b', { specs: { settings: `## MODIFIED Requirements\n\n${REQ('R')}` } });
+  archive(d, '2026-10-20-c', { specs: { settings: `## MODIFIED Requirements\n\n${REQ('R')}` } });
+  pic(d, '2026-10-07-a', 'old-desktop.jpg');
+  pic(d, '2026-10-12-b', 'new-desktop.jpg'); pic(d, '2026-10-12-b', 'new-phone.png');
+  const p = buildModel({ dir: d }).pages.settings.pictures;
+  assert.equal(p.newest.change, 'b', 'c kept none, so b is the newest with pictures');
+  assert.deepEqual(p.newest.files.map(f => f.src), ['../../openspec/changes/archive/2026-10-12-b/pictures/new-desktop.jpg', '../../openspec/changes/archive/2026-10-12-b/pictures/new-phone.png']);
+  assert.deepEqual(p.older.map(o => [o.change, o.date, o.files.map(f => f.name)]), [['a', '2026-10-07', ['old-desktop.jpg']]]);
+});
+
+test('living-docs: Pictures belong to every touched spec, and only picture files count (docs-page-pictures)', () => {
+  const d = tmp();
+  w(d, 'openspec/specs/one/spec.md', SPEC('one'));
+  w(d, 'openspec/specs/two/spec.md', SPEC('two'));
+  archive(d, '2026-10-07-a', { specs: { one: `## ADDED Requirements\n\n${REQ('R')}`, two: `## ADDED Requirements\n\n${REQ('R')}` } });
+  pic(d, '2026-10-07-a', 'shot.jpg');
+  w(d, 'openspec/changes/archive/2026-10-07-a/pictures/notes.md', 'x');
+  const m = buildModel({ dir: d });
+  for (const s of ['one', 'two']) assert.deepEqual(m.pages[s].pictures.newest.files.map(f => f.name), ['shot.jpg'], s);
+});
+
+test('living-docs: No pictures - no pictures in the model, and a change that touched no spec keeps its pictures as links (docs-page-pictures)', () => {
+  const d = tmp();
+  w(d, 'openspec/specs/one/spec.md', SPEC('one'));
+  archive(d, '2026-10-07-a', { specs: { one: `## ADDED Requirements\n\n${REQ('R')}` } });
+  archive(d, '2026-10-08-tidy', {});
+  pic(d, '2026-10-08-tidy', 'tidy.webp');
+  const m = buildModel({ dir: d });
+  assert.equal(m.pages.one.pictures, null);
+  assert.deepEqual(m.noSpecChanges.find(c => c.change === 'tidy').pictures.map(f => f.src), ['../../openspec/changes/archive/2026-10-08-tidy/pictures/tidy.webp']);
+});

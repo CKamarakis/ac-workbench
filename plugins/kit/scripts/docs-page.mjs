@@ -168,6 +168,10 @@ aside p{margin:0 0 10px}
 aside .for{font-size:13px;font-weight:600;margin:0}
 .und{background:var(--und-bg);border:1px solid var(--und-line);color:var(--und-ink);border-radius:8px;padding:8px 12px;margin:0 0 8px;font-size:15px}
 .und small{display:block;font-size:13px}
+.looks{margin-top:24px}.looks .from{color:var(--muted,#666);margin:0 0 8px;font-size:.9em}
+.pics{display:flex;flex-wrap:wrap;gap:16px}.pics figure{margin:0;flex:1 1 260px;max-width:100%}
+.pics img{display:block;width:auto;max-width:100%;max-height:480px;height:auto;border:1px solid var(--line);border-radius:8px}
+.pics figcaption{font-size:.85em;color:var(--muted,#666);margin-top:4px}.looks .older{font-size:.9em;margin-top:10px}
 .history{margin-top:32px}
 .history ol{padding-left:18px}
 .history li{margin-bottom:6px}
@@ -318,6 +322,16 @@ function story(sc, i) {
   return `<li class="story"><div class="story-t"><span class="story-n">${i + 1}</span>${esc(sc.name)}</div>${rows}</li>`;
 }
 
+/** How it looks (spec: living-docs "Pictures per feature"): the newest kept pictures, each opening full size, and the
+ *  older ones as links. Nothing at all when the feature has none. */
+function looks(pics) {
+  if (!pics) return '';
+  const fig = f => `<figure><a href="${esc(f.src)}" target="_blank" title="Open full size"><img src="${esc(f.src)}" alt="${esc(f.name)}" loading="lazy"></a><figcaption>${esc(f.name)}</figcaption></figure>`;
+  const when = c => `${esc(c.change)}${c.date ? ` · ${esc(c.date)}` : ''}`;
+  const older = pics.older.length ? `<p class="older">Earlier: ${pics.older.map(c => `${when(c)} (${c.files.map(f => `<a href="${esc(f.src)}" target="_blank">${esc(f.name)}</a>`).join(', ')})`).join('; ')}</p>` : '';
+  return `<section class="looks"><h3 class="ih">How it looks</h3><p class="from">From ${when(pics.newest)}</p><div class="pics">${pics.newest.files.map(fig).join('')}</div>${older}</section>`;
+}
+
 function subPage(p, path) {
   const reqs = p.requirements.map(r => `<article class="req"><h3>${esc(r.name)}</h3>${r.text ? inlineMd(r.text) : ''}${r.change ? `<div class="changed">Changed by ${esc(r.change.change)}${r.change.date ? ` · ${esc(r.change.date)}` : ''}</div>` : ''}${r.scenarios.length ? `<ol class="stories">${r.scenarios.map(story).join('')}</ol>` : ''}</article>`).join('');
   const why = p.requirements.filter(r => r.why?.length).map(r => `<p class="for">${esc(r.name)}</p>${r.why.map(w => `<p>${linkCards(w.text)}</p>`).join('')}`).join('');
@@ -333,7 +347,7 @@ ${p.crumb.length > 1 ? `<div class="crumb">${p.crumb.map(esc).join(' › ')}</di
 ${intro.short ? `<div class="lead">${inlineMd(intro.short)}</div>` : ''}${intro.when ? `<h3 class="ih">You use it when</h3>${inlineMd(intro.when)}` : ''}
 ${p.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('')}${p.how ? `<div class="how"><b>How it works, roughly</b>${linkCards(p.how)}</div>` : ''}
 ${intro.points ? `<h3 class="ih">Key points</h3>${inlineMd(intro.points)}` : ''}
-${reqs || '<p class="empty">No requirements yet.</p>'}${history}</div>
+${looks(p.pictures)}${reqs || '<p class="empty">No requirements yet.</p>'}${history}</div>
 <aside>${p.undecided.length ? `<section><h3 class="sh">Undecided</h3>${p.undecided.map(undItem).join('')}</section>` : ''}
 ${why ? `<section><h3 class="sh">Why</h3>${why}</section>` : ''}${orphan}
 ${last ? `<section><h3 class="sh">Changed by</h3><p>${esc(last.change)}${last.date ? ` · ${esc(last.date)}` : ''}</p></section>` : ''}
@@ -363,7 +377,7 @@ function overview(m) {
 ${m.empty ? '<p class="purpose">No specs yet. Behaviors appear here once a change is archived.</p>' : `<p class="purpose">${plural(Object.keys(m.pages).length, 'sub-feature')}. Pick one on the left.</p>`}
 ${m.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join('')}
 <h3 style="margin-top:28px">Undecided${count ? ` (${count})` : ''}</h3>${count ? list : '<p class="empty">Nothing undecided.</p>'}
-${m.noSpecChanges?.length ? `<section class="history"><h3>Other archived changes</h3><ol>${m.noSpecChanges.map(h => `<li><b>${esc(h.change)}</b>${h.date ? ` · ${esc(h.date)}` : ''} · no spec changes${h.why ? ` — ${esc(h.why)}` : ''}</li>`).join('')}</ol></section>` : ''}</div></section>`;
+${m.noSpecChanges?.length ? `<section class="history"><h3>Other archived changes</h3><ol>${m.noSpecChanges.map(h => `<li><b>${esc(h.change)}</b>${h.date ? ` · ${esc(h.date)}` : ''} · no spec changes${h.why ? ` — ${esc(h.why)}` : ''}${h.pictures?.length ? ` · pictures: ${h.pictures.map(f => `<a href="${esc(f.src)}" target="_blank">${esc(f.name)}</a>`).join(', ')}` : ''}</li>`).join('')}</ol></section>` : ''}</div></section>`;
 }
 
 // ---------- Reports tab (spec: living-docs "Reports tab", "Search on each tab", "Reports and capabilities linked both ways") ----------

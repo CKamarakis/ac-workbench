@@ -142,6 +142,15 @@ function archiveFolders(dir) {
   });
 }
 
+const PICTURE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/i;
+
+/** A change's kept pictures as links relative to the docs page (docs-page-pictures D2: linked, never embedded). */
+function pictureLinks(a) {
+  if (!a.pictures?.length) return null;
+  const from = PAGE.slice(0, -1).join('/');
+  return { folder: a.folder, change: a.change, date: a.date, files: a.pictures.map(f => ({ name: f, src: path.posix.relative(from, `openspec/changes/archive/${a.folder}/pictures/${f}`) })) };
+}
+
 /** Archived changes, newest first (dated folders by date, then undated by name). History is read, never stored (D9).
  *  `requirements` maps each touched spec path to the requirement names its delta names. */
 export function archivedChanges(dir) {
@@ -151,7 +160,9 @@ export function archivedChanges(dir) {
     const why = (sections(read(path.join(root, e.name, 'proposal.md')) ?? '').Why ?? '').split('\n').find(l => l.trim()) ?? '';
     const specs = findSpecs(dir, path.join(root, e.name, 'specs'));
     const requirements = Object.fromEntries(specs.map(sp => [sp.path, parseSpec(read(sp.file)).requirements.map(r => r.name)]));
-    return { folder: e.name, date: m ? m[1] : null, change: m ? m[2] : e.name, why: why.trim(), specPaths: specs.map(sp => sp.path), requirements };
+    // Pictures kept at close (visual-check D6). Only picture files count (docs-page-pictures D5).
+    const pictures = list(path.join(root, e.name, 'pictures')).filter(f => f.isFile() && PICTURE.test(f.name)).map(f => f.name).sort();
+    return { folder: e.name, date: m ? m[1] : null, change: m ? m[2] : e.name, why: why.trim(), specPaths: specs.map(sp => sp.path), requirements, pictures };
   });
 }
 
@@ -400,6 +411,8 @@ export function buildModel({ dir }) {
         return { ...r, why: note.why.filter(w => w.requirement === r.name).map(({ text, cards }) => ({ text, cards })), change: a ? { folder: a.folder, date: a.date, change: a.change } : null };
       }),
       orphanWhy: note.why.filter(w => !names.has(w.requirement)).map(({ requirement, text }) => ({ requirement, text })),
+      // How it looks (docs-page-pictures D1, D3): the newest touching change that kept pictures, the older ones as links.
+      pictures: (() => { const all = touched.map(pictureLinks).filter(Boolean); return all.length ? { newest: all[0], older: all.slice(1) } : null; })(),
       history: touched.map(({ folder, date, change, why }) => ({ folder, date, change, why, ...(reported.has(folder) ? { report: folder } : {}) })),
       undecided: und.filter(u => u.specPath === s.path).map(({ specPath, ...u }) => u),
       warnings: spec.warnings,
@@ -432,7 +445,7 @@ export function buildModel({ dir }) {
     reports,
     reportsLocal,
     // Archived changes that touched no spec still belong in the history (spec: living-docs "Missing sources degrade").
-    noSpecChanges: archives.filter(a => !a.specPaths.length).map(({ folder, date, change, why }) => ({ folder, date, change, why })),
+    noSpecChanges: archives.filter(a => !a.specPaths.length).map(a => ({ folder: a.folder, date: a.date, change: a.change, why: a.why, ...(pictureLinks(a) ? { pictures: pictureLinks(a).files } : {}) })),
   };
 }
 

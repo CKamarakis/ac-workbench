@@ -140,3 +140,21 @@ test('rc-fixes: `code` in How it works, Why and cards renders as code, still esc
   assert.match(html, /Saved by <code>save\(\)<\/code>; see <a href="#foundations\/acme-canvas">acme-canvas<\/a>\./);
   assert.doesNotMatch(html, /`\/kit:ready`/);
 });
+
+test('living-docs: How it looks - pictures open full size, older ones are links, nothing when there are none (docs-page-pictures)', () => {
+  const m = model();
+  const key = Object.keys(m.pages)[0];
+  const before = renderPage(m);
+  assert.equal(before.includes('How it looks'), false, 'no pictures: no section');
+  m.pages[key].pictures = {
+    newest: { change: 'b', date: '2026-10-12', files: [{ name: 'new.jpg', src: '../../openspec/changes/archive/2026-10-12-b/pictures/new.jpg' }] },
+    older: [{ change: 'a', date: '2026-10-07', files: [{ name: 'old.jpg', src: '../../openspec/changes/archive/2026-10-07-a/pictures/old.jpg' }] }],
+  };
+  m.noSpecChanges = [{ folder: '2026-10-08-tidy', date: '2026-10-08', change: 'tidy', why: '', pictures: [{ name: 't.jpg', src: '../../x/t.jpg' }] }];
+  const html = renderPage(m);
+  assert.match(html, /<h3 class="ih">How it looks<\/h3><p class="from">From b · 2026-10-12<\/p>/);
+  assert.match(html, /<a href="\.\.\/\.\.\/openspec\/changes\/archive\/2026-10-12-b\/pictures\/new\.jpg" target="_blank" title="Open full size"><img src="\.\.\/\.\.\/openspec[^"]*new\.jpg" alt="new\.jpg"/);
+  assert.match(html, /Earlier: a · 2026-10-07 \(<a href="[^"]*old\.jpg" target="_blank">old\.jpg<\/a>\)/);
+  assert.match(html, /tidy<\/b> · 2026-10-08 · no spec changes · pictures: <a href="\.\.\/\.\.\/x\/t\.jpg"/);
+  assert.equal(html.includes('data:image'), false, 'linked, never embedded');
+});

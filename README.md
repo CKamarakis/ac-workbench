@@ -108,7 +108,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     /kit:next         the next step from where you are
 
     /kit:docs         your docs page: what's built, why, what's undecided,
-                      and a Reports tab with the reports you kept
+                      how it looks, and a Reports tab with the reports you kept
 
     /kit:roadmap      your roadmap: goals in order, Now, decisions waiting on you
 
@@ -127,8 +127,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 
 ## Coming next
 
-- **Next (2.2):** screenshots that let Claude check its own UI work, show you what it built and keep a picture history of each feature.
-- **After that:** evals that prove the kit's skills do good work, a "did it work?" check against a shipped PRD's target, research with sources and dates, rules that are actually enforced, and help with launches.
+- **Next:** evals that prove the kit's skills do good work, a "did it work?" check against a shipped PRD's target, research with sources and dates, rules that are actually enforced, and help with launches.
 - **Later:** Python and Node backend project types, mobile testing, docs drafted from an existing codebase, help deploying and sharing your app, and small teams.
 
 ---
@@ -185,7 +184,7 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | `/kit:visual-check` | Web apps: after the build (asked once at the start of apply) or when you say "check how it looks". Claude takes desktop and phone pictures of the changed screens, fixes clear layout mistakes, asks you about taste, reports what doesn't match the spec, and shows it all on a local page. You keep up to 3 pictures at `/kit:close` |
 | `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
 | `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
-| `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided) and Reports. Each tab has its own search |
+| `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided, and how it looks in the pictures kept at close) and Reports. Each tab has its own search |
 | `/kit:harness-review` | Read-only check-up of the project's Claude Code setup, at most three fixes |
 | `/kit:setup` | Install or check the machine tools |
 | `/kit:tool-review` | Monthly check of the kit's tools: update, hold or drop each one |

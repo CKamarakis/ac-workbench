@@ -166,6 +166,8 @@ function main() {
     { name: 'decisions: decide after archive', ...node('scripts/decisions.mjs', ['decide', ...c, '--id', 'D1', '--answer', 'Show a hint']), expect: { line: /decided D1/ } },
     { name: 'docs: build (decided)', ...node('scripts/docs.mjs', ['build', ...d]), expect: { line: /0 undecided/ } },
     { name: 'docs: scan', ...node('scripts/docs.mjs', ['scan', ...d]), expect: { line: /page: up to date/ } },
+    // docs-page-pictures 1.3: the picture kept above shows on the feature page, linked, not embedded (spec: living-docs "Pictures per feature")
+    { name: 'docs: kept picture shown', ...local('check How it looks', () => { const html = fs.readFileSync(path.join(proj, 'knowledge', 'docs', 'index.html'), 'utf8'); if (!/How it looks[\s\S]*<img src="\.\.\/\.\.\/openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-smoke-change\/pictures\/board-phone\.jpg"/.test(html)) throw new Error('kept picture not on the docs page'); }) },
     { name: 'report: build (Reports tab)', ...node('scripts/report.mjs', ['build', ...d]), expect: { line: /wrote knowledge\/docs\/index\.html: .*1 report$/m } },
     { name: 'report: on the docs page', ...local('check the Reports tab', () => { const html = fs.readFileSync(path.join(proj, 'knowledge', 'docs', 'index.html'), 'utf8'); if (!/data-report="\d{4}-\d{2}-\d{2}-smoke-change"/.test(html) || !html.includes('data-tab="reports"')) throw new Error('report not in the Reports tab'); }) },
     { name: 'harness: scan', ...node('scripts/harness.mjs', ['scan', ...d]), expect: { line: /routing block: current/ } },

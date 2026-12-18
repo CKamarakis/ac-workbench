@@ -78,6 +78,9 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |                     (worktree, review against the spec)
     v
     |   /openspec-apply-change       code and tests
+    |   /kit:visual-check (web apps, if you say yes at the start) desktop and
+    |                     phone pictures of the changed screens, layout fixed,
+    |                     the results on a local page
     v
     |   /kit:verify       tests, security and code review, every scenario
     |                     mapped to a test
@@ -88,7 +91,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     v
     |   /openspec-archive-change     done: the specs are updated
     v
-    |   /kit:close        roadmap, docs page and report, one commit, then one
+    |   /kit:close        roadmap, docs page, report and up to 3 pictures, one commit, then one
     |                     question before merging back, pushing and removing
     |                     the worktree ("close and push to dev" picks the branch)
     v
@@ -177,6 +180,7 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | `/kit:loose-ends` | Things left behind while building: debt, friction, kept findings, ideas |
 | `/kit:roadmap` | Optional roadmap: goals in order, Now, decisions waiting on you |
 | `/kit:ready` | Before apply: ask the open decisions in one batch, pick the build safeguards. Never blocks |
+| `/kit:visual-check` | Web apps: after the build (asked once at the start of apply) or when you say "check how it looks". Claude takes desktop and phone pictures of the changed screens, fixes clear layout mistakes, asks you about taste, reports what doesn't match the spec, and shows it all on a local page. You keep up to 3 pictures at `/kit:close` |
 | `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
 | `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
 | `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided) and Reports. Each tab has its own search |
@@ -197,6 +201,7 @@ Planning and building use [OpenSpec](https://github.com/Fission-AI/OpenSpec): `/
   - secrets: `/kit:setup` installs [gitleaks](https://github.com/gitleaks/gitleaks), but the kit doesn't add a check before each commit. To check every commit, add `gitleaks git --pre-commit --staged` to a git pre-commit hook in your project.
   - tests and reviews: `/kit:verify`. A kit hook blocks `openspec archive` until the change has a passing report.
   - tests before every push: opt-in per project.
+  - a **visual check** (web apps): asked once at the start of apply, when the change has screens. Pictures at desktop and phone width, before verify. Only clear layout mistakes are fixed. Working pictures stay on your computer.
   - a **browser check** (Playwright: log in, click through the changed flows, screenshots): only when you ask, e.g. before a release. Its findings are advisory.
 - **When a build or test fails on a library API,** the kit tells the agent to look up current docs (context7, no sign-in).
 
@@ -229,7 +234,7 @@ Skills load only when called. Hooks and workflow plugins act on their own, so th
 | **`/code-review`, `/security-review`** | built into Claude Code | From `/kit:verify`, or when you call them |
 | **context7** | nothing to install | When the agent needs current library docs |
 | **Impeccable** | per project, type `web-ui` | UI design checks from `/kit:prd`, `/kit:ready` and `/kit:verify`. Its hooks run on their own in that project |
-| **Playwright CLI** | per project, type `web-ui` (CLI per machine) | Only when you ask for a browser check |
+| **Playwright CLI** | per project, type `web-ui` (CLI per machine) | For the visual check after a build you said yes to, and when you ask for a browser check |
 | **Superpowers** | on demand | When a change's safeguards choose a subagent build or test-first |
 
 Everything else in [`toolkit.yaml`](toolkit.yaml) was evaluated and is **not in use**. Its verdict says why.

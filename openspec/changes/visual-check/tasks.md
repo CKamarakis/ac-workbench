@@ -20,5 +20,5 @@
 
 ## 4. Release pieces
 
-- [ ] 4.1 Smoke steps for `visual.mjs offer`, `page` and `keep`
-- [ ] 4.2 README (skill row, words) and CHANGELOG under 2.2.0, plugin version stays 2.2.0
+- [x] 4.1 Smoke steps for `visual.mjs offer`, `page` and `keep`
+- [x] 4.2 README (skill row, words) and CHANGELOG under 2.2.0, plugin version stays 2.2.0

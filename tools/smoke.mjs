@@ -119,6 +119,8 @@ function main() {
     { name: 'decisions: later', ...node('scripts/decisions.mjs', ['later', ...c, '--id', 'D1']), expect: { line: /later D1/ } },
     { name: 'decisions: ready-done', ...node('scripts/decisions.mjs', ['ready-done', ...c]), expect: { line: /readiness recorded/ } },
     { name: 'next: apply', ...node('scripts/next.mjs', d), expect: { line: /Next: \/openspec-apply-change/ } },
+    // visual-check 4.1: no question outside web-ui projects (spec: visual-check "Not a web-ui project")
+    { name: 'visual: offer (not web-ui)', ...node('scripts/visual.mjs', ['offer', ...c]), expect: { line: /^no: not a web-ui project/ } },
     // change-reports 6.1: facts, keep and the reports-only page while the project has no living docs (spec: change-reports)
     { name: 'report: facts (not verified)', ...node('scripts/report.mjs', ['facts', ...c]), expect: { line: /verify: missing -> no report until \/kit:verify passes/ } },
     { name: 'report: draft', ...local('write report-draft.md', () => fs.writeFileSync(path.join(proj, 'report-draft.md'), `---\nchange: ${CHANGE}\ndate: 2026-01-02\nmode: short\ncategories: Feature, Added\n---\n# Sticky notes on the board\n\n## What\nSticky notes you can drag.\n\n## Why\nUsers asked for them.\n\n## You should know\n- An empty board shows a hint.\n\n## Still open\nNothing.\n\n## How it was checked\nnpm test.\n\n## Capabilities\n- board\n`)) },
@@ -142,6 +144,12 @@ function main() {
     { name: 'gate: allows after verify', ...hook(), expect: { line: /decision still open/, noLine: /"deny"/ } },
     { name: 'openspec: archive', ...openspec(['archive', CHANGE, '-y']), expect: { line: /archived as/, file: 'openspec/specs/canvas/stickies/spec.md' } },
     { name: 'archive: flat spec', ...local('check flat spec', () => { if (!fs.existsSync(path.join(proj, 'openspec/specs/board/spec.md'))) throw new Error('missing openspec/specs/board/spec.md'); }) },
+    // visual-check 4.1: working pictures in the archived change, the results page, git-ignored, and one kept at close
+    { name: 'visual: pictures', ...local('write visual/', () => { const a = path.join(proj, 'openspec', 'changes', 'archive'); const v = path.join(a, fs.readdirSync(a).find(n => n.endsWith(`-${CHANGE}`)), 'visual'); fs.mkdirSync(v, { recursive: true }); fs.writeFileSync(path.join(v, 'manifest.json'), JSON.stringify({ screens: [{ name: 'Board', caption: 'The board with two notes', desktop: 'board-desktop.jpg', phone: 'board-phone.jpg' }], fixes: ['Notes no longer overlap on phone'] })); for (const f of ['board-desktop.jpg', 'board-phone.jpg']) fs.writeFileSync(path.join(v, f), 'jpg'); }) },
+    { name: 'visual: page', ...node('scripts/visual.mjs', ['page', ...c]), expect: { line: /visual[\\/]index\.html$/m } },
+    { name: 'visual: ignored', ...local('git status shows no visual/', () => { const r = spawnSync('git', ['status', '--porcelain', '-uall'], { cwd: proj, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); if (/\/visual\//.test(r.stdout)) throw new Error(`working pictures not ignored:\n${r.stdout}`); }) },
+    { name: 'visual: close offers them', ...node('scripts/close.mjs', ['facts', ...c]), expect: { line: /pictures: 2 final picture\(s\) to offer/ } },
+    { name: 'visual: keep one', ...node('scripts/visual.mjs', ['keep', ...c, '--pick', 'board-phone.jpg']), expect: { line: /kept 1: openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-smoke-change\/pictures\/board-phone\.jpg/ } },
     // kit-close 6.1: close facts on the archived change (spec: change-close); no remote here, so nothing to push
     { name: 'close: facts', ...node('scripts/close.mjs', ['facts', ...c]), expect: { line: /^(?=[\s\S]*change: smoke-change \(\d{4}-\d{2}-\d{2}-smoke-change\))(?=[\s\S]*verify: pass)(?=[\s\S]*push: none \(no remote\))(?=[\s\S]*left: commit)/ } },
     { name: 'report: moved with the archive', ...node('scripts/report.mjs', ['facts', ...c]), expect: { line: /^(?=[\s\S]*\(archived )(?=[\s\S]*report\.md: openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-smoke-change\/report\.md)/ } },

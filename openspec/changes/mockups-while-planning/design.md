@@ -12,6 +12,7 @@ Planning happens in three places: `/openspec-explore` and `/openspec-propose` (O
 
 - **D1 A rule in the routing block, plus one line in `/kit:prd`.** The routing block is the only way to reach explore and propose. The PRD skill gets a pointer where screens are described.
 - **D2 Written to `$(git rev-parse --git-dir)/kit-mockup.html`.** Inside `.git` it is never committed and leaves nothing in the working tree, the same place verify uses for its review diff. One file, overwritten each time, so nothing piles up. Outside a git repository, the session's scratch folder.
+- **D2b In a worktree** the git folder is `.git/worktrees/<name>`, so the rule names `git rev-parse --git-dir`, not the literal `.git` (verify).
 - **D3 Offered, never automatic.** Claude offers it once when a layout is hard to picture (several elements whose placement matters, or the user can't tell which of two layouts is meant), and makes it on a yes or when the user asks. Plain HTML and CSS, no libraries, rough on purpose.
 - **D4 The decision is written down.** What the user picked from the mockup goes into the explore record, the PRD's UX notes or the design, in words.
 

@@ -236,5 +236,5 @@ test('skill-routing: Layout hard to picture - the routing block offers a mockup 
   const block = knowledgeSection('knowledge').join('\n');
   const rule = block.split('\n').find(l => l.startsWith('- Mockups while planning'));
   assert.ok(rule, 'rule present');
-  for (const w of ['/openspec-explore', '/kit:prd', '/openspec-propose', '.git/kit-mockup.html', 'never committed', 'offer once', 'when the user asks', 'Never for planning with no screen']) assert.ok(rule.includes(w), w);
+  for (const w of ['/openspec-explore', '/kit:prd', '/openspec-propose', '<git-dir>/kit-mockup.html', 'git rev-parse --git-dir', 'scratch folder', 'xdg-open', 'never committed', 'offer once', 'when the user asks', 'Never for planning with no screen']) assert.ok(rule.includes(w), w);
 });

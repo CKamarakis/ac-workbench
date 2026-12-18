@@ -62,7 +62,7 @@ The routing rule runs `visual.mjs offer --dir . --change <name>` at the start of
    }
    ```
    Captions say what the screen shows, in plain words. Each fix says what was wrong and where, in one line.
-7. **Results page.** Run `visual.mjs page --dir . --change <change>`. It prints the page's path. Open it on the user's computer: `start "" "<path>"` on Windows, `open "<path>"` on macOS, `xdg-open "<path>"` on Linux.
+7. **Results page.** Run `visual.mjs page --dir . --change <change>`. It prints the page's path and its `file:///` link. Give the link in your message too, so the user can open it again later. Open it on the user's computer: `start "" "<path>"` on Windows, `open "<path>"` on macOS, `xdg-open "<path>"` on Linux.
 8. **Summary**, in a few bullets: the screens checked, what was fixed, the mismatches, anything still wrong, and the page's path. Note the tokens and minutes the check took when you can tell. Then go on to `/kit:verify`, so the fixes are verified once.
 
 ## Rules

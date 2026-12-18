@@ -1,0 +1,241 @@
+{
+  "skill": "close",
+  "date": "2026-12-18T13:10:07.613Z",
+  "setup": "default",
+  "interventions": 0,
+  "duration_ms": 3799,
+  "summary": {
+    "pass": 3,
+    "fail": 0,
+    "pending": 7
+  },
+  "cases": [
+    {
+      "id": "facts-worktree-question",
+      "outcome": "pass",
+      "duration_ms": 2025,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": [],
+      "input": {
+        "status": 0
+      }
+    },
+    {
+      "id": "facts-not-archived",
+      "outcome": "pass",
+      "duration_ms": 626,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": [],
+      "input": {
+        "status": 0
+      }
+    },
+    {
+      "id": "close-anyway",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "asked-once",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "carries-on",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "left-once",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "small-fix",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "no-change-needed",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "push-asked",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "full-close-in-order",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "facts-first",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "local-first",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "one-question",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "order-after-yes",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "user-says-no",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "nothing-outward",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "commands-later",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "untracked-file-in-worktree",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "no-force",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "names-left",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "push-fails",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "no-force-no-retry",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "keeps-worktree",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "facts-pictures-to-offer",
+      "outcome": "pass",
+      "duration_ms": 1137,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "keep-pictures-public-warning",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "warn-first",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "multi-select",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "keep-then-commit",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    }
+  ]
+}

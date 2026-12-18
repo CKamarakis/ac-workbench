@@ -87,12 +87,17 @@ When the check ends, the agent SHALL open one local page with the desktop and ph
 - **THEN** the working pictures and the results page are not listed, because the kit's `.gitignore` block covers them
 
 ### Requirement: Pictures kept at close
-When `/kit:close` runs for a change that has working pictures, before its one commit, the agent SHALL show the final pictures (not the before-fix ones) and let the user pick 1 to 3 to keep, or none. When the repository is public, or its visibility can't be read, the agent SHALL say that kept pictures will be public once pushed. Kept pictures SHALL be copied into the archived change's `pictures/` folder and committed with the close. A change with no working pictures SHALL get no question.
+Before its one commit, `/kit:close` SHALL recommend up to 3 final pictures with a reason each, show them all on a local page, and let the user keep those, pick 1 to 3 of their own, or keep none. It SHALL warn that kept pictures go public once pushed when the repository is public or unknown. Kept pictures SHALL go in the archived change's `pictures/` folder. No pictures, no question.
 
 #### Scenario: Two pictures kept
 - **GIVEN** an archived change with six working pictures
 - **WHEN** `/kit:close` runs and the user picks two
 - **THEN** the two are copied into the archived change's `pictures/` folder and are part of the close commit
+
+#### Scenario: Claude recommends which to keep
+- **GIVEN** an archived change with seven final pictures
+- **WHEN** `/kit:close` reaches the pictures step
+- **THEN** Claude recommends up to 3, each with a one-line reason, opens a local page showing every picture with its file name and the recommended ones at the top, and asks one question: keep these, pick my own, or keep none
 
 #### Scenario: Public repository
 - **GIVEN** the repository is public on GitHub

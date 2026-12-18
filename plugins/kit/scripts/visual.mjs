@@ -5,11 +5,12 @@
 //   offer --change <name>                       ask or no, with the reason (D3)
 //   page --change <name>                        build visual/index.html from visual/manifest.json and print its path (D4)
 //   list --change <name>                        the final pictures, the ones the manifest lists (D6)
+//   recommend --change <name> --rec "a.jpg::why" [--rec ...]   Claude's pick of up to 3 to keep, shown on the rebuilt page
 //   keep --change <name> --pick a.jpg,b.jpg    copy at most 3 final pictures into <change>/pictures/ (D6)
 //   visibility                                  is the repository public? Unknown counts as public (D7)
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findChange, repoVisibility } from './report.mjs';
 import { webUi } from './project.mjs';
 
@@ -69,8 +70,10 @@ const visualDir = c => path.join(c.path, 'visual');
 
 /**
  * The manifest the skill writes in visual/manifest.json:
- * { screens: [{ name, caption, desktop: "x.jpg", phone: "y.jpg" }], fixes: [".."], mismatches: [".."], stillWrong: [".."], taste: [".."] }
- * desktop and phone are the final pictures (after any fix). Checked here, so the page and keep never trust a bad name.
+ * { screens: [{ name, caption, desktop: "x.jpg", phone: "y.jpg" }], fixes: [".."], mismatches: [".."], stillWrong: [".."], taste: [".."],
+ *   recommended: [{ file: "x.jpg", why: ".." }] }
+ * desktop and phone are the final pictures (after any fix). recommended is written by `recommend` at close (at most 3, final
+ * pictures only). Checked here, so the page and keep never trust a bad name.
  */
 export function readManifest(c) {
   const file = path.join(visualDir(c), 'manifest.json');
@@ -87,15 +90,19 @@ export function readManifest(c) {
     }
     return { name: s.name.trim(), caption: typeof s.caption === 'string' ? s.caption : '', desktop: s.desktop ?? null, phone: s.phone ?? null };
   });
-  return { screens, fixes: list('fixes'), mismatches: list('mismatches'), stillWrong: list('stillWrong'), taste: list('taste') };
+  const finals = new Set(screens.flatMap(s => [s.desktop, s.phone]).filter(Boolean));
+  const recommended = (Array.isArray(m.recommended) ? m.recommended : []).filter(r => r && finals.has(r.file)).slice(0, MAX_KEEP)
+    .map(r => ({ file: r.file, why: typeof r.why === 'string' ? r.why : '' }));
+  return { screens, fixes: list('fixes'), mismatches: list('mismatches'), stillWrong: list('stillWrong'), taste: list('taste'), recommended };
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 /** The results page as HTML (spec: "Results on one local page"). Text is escaped, pictures are local names checked by readManifest. */
 export function renderPage(change, m) {
+  const rec = new Set((m.recommended ?? []).map(r => r.file));
   const shot = (s, k, label) => s[k]
-    ? `<figure><img src="${esc(s[k])}" alt="${esc(`${s.name}, ${label}`)}" loading="lazy"><figcaption>${esc(label)}</figcaption></figure>`
+    ? `<figure${rec.has(s[k]) ? ' class="rec"' : ''}><img src="${esc(s[k])}" alt="${esc(`${s.name}, ${label}`)}" loading="lazy"><figcaption>${esc(label)} · <code>${esc(s[k])}</code>${rec.has(s[k]) ? ' · <strong>recommended to keep</strong>' : ''}</figcaption></figure>`
     : `<figure class="none"><p>No ${esc(label.toLowerCase())} picture</p></figure>`;
   const section = (title, items, empty) => `<section><h2>${esc(title)}</h2>${items.length ? `<ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : `<p class="empty">${esc(empty)}</p>`}</section>`;
   return `<!DOCTYPE html>
@@ -120,11 +127,15 @@ export function renderPage(change, m) {
   figcaption { font-size: .875rem; opacity: .8; margin-top: 4px; }
   .none p, .empty { opacity: .7; font-style: italic; }
   li { margin: 4px 0; overflow-wrap: anywhere; }
+  .recs { display: flex; gap: 16px; flex-wrap: wrap; }
+  .recs figure { flex: 0 1 260px; }
+  figure.rec img { outline: 3px solid #2a7de1; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <h1>Visual check: ${esc(change)}</h1>
 <p class="lead">${m.screens.length} screen${m.screens.length === 1 ? '' : 's'}, ${m.fixes.length} fix${m.fixes.length === 1 ? '' : 'es'}, ${m.mismatches.length} mismatch${m.mismatches.length === 1 ? '' : 'es'} with the spec. This page stays on your computer.</p>
+${m.recommended?.length ? `<section><h2>Recommended to keep</h2><div class="recs">${m.recommended.map(r => `<figure class="rec"><img src="${esc(r.file)}" alt="${esc(r.file)}" loading="lazy"><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div></section>` : ''}
 ${section('What Claude fixed', m.fixes, 'Nothing needed fixing.')}
 ${section("Doesn't match the spec (not changed, your call)", m.mismatches, 'Everything matches the spec.')}
 ${m.stillWrong.length ? section('Still wrong after two tries (not fixed)', m.stillWrong, '') : ''}
@@ -145,7 +156,21 @@ export function page({ dir, change }) {
   const m = readManifest(c);
   const out = path.join(visualDir(c), 'index.html');
   fs.writeFileSync(out, renderPage(c.change, m));
-  return { path: out, rel: `${c.rel}/visual/index.html`, screens: m.screens.length, fixes: m.fixes.length, mismatches: m.mismatches.length };
+  return { path: out, url: pathToFileURL(out).href, rel: `${c.rel}/visual/index.html`, screens: m.screens.length, fixes: m.fixes.length, mismatches: m.mismatches.length };
+}
+
+/** Saves Claude's pick of up to 3 pictures to keep, each with its reason, in the manifest, and rebuilds the page (close step). */
+export function recommend({ dir, change, picks }) {
+  const c = findChange(dir, change);
+  const recs = (picks ?? []).map(p => { const i = String(p).indexOf('::'); return i < 0 ? { file: String(p).trim(), why: '' } : { file: p.slice(0, i).trim(), why: p.slice(i + 2).trim() }; });
+  if (recs.length > MAX_KEEP) throw new Error(`at most ${MAX_KEEP} pictures can be recommended, got ${recs.length}`);
+  const finals = list({ dir, change }).pictures.map(p => p.file);
+  for (const r of recs) if (!finals.includes(r.file)) throw new Error(`${r.file} isn't one of the final pictures of ${c.change} (${finals.join(', ') || 'none'})`);
+  const file = path.join(visualDir(c), 'manifest.json');
+  const raw = JSON.parse(read(file));
+  raw.recommended = recs;
+  fs.writeFileSync(file, JSON.stringify(raw, null, 2) + '\n');
+  return { ...page({ dir, change }), recommended: recs };
 }
 
 // ---------- list and keep (D6)
@@ -210,7 +235,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const say = (obj, text) => console.log(json ? JSON.stringify(obj, null, 2) : text);
   try {
     if (args[0] === 'offer') { const o = offer({ dir, change }); say(o, `${o.offer}: ${o.why}`); }
-    else if (args[0] === 'page') { const p = page({ dir, change }); say(p, p.path); }
+    else if (args[0] === 'page') { const p = page({ dir, change }); say(p, `${p.path}\n${p.url}`); }
+    else if (args[0] === 'recommend') {
+      const picks = args.flatMap((a, i) => (a === '--rec' ? [args[i + 1]] : []));
+      const r = recommend({ dir, change, picks });
+      say(r, `${r.recommended.map(x => `recommended ${x.file}${x.why ? `: ${x.why}` : ''}`).join('\n') || 'recommended none'}\n${r.path}\n${r.url}`);
+    }
     else if (args[0] === 'list') {
       const l = list({ dir, change });
       say(l, l.pictures.length ? l.pictures.map(p => `${p.file}  ${p.screen}, ${p.width}, ${p.kb} KB`).join('\n') : `no pictures for ${l.change}`);
@@ -220,6 +250,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } else if (args[0] === 'visibility') {
       const v = visibility(dir);
       say(v, `repo: ${v.visibility}${v.why ? ` (${v.why})` : ''}\nwarn: ${v.warn ? 'yes, kept pictures will be public once pushed' : 'no, the repository is private'}`);
-    } else throw new Error('usage: visual.mjs <offer|page|list|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--json]');
+    } else throw new Error('usage: visual.mjs <offer|page|recommend|list|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

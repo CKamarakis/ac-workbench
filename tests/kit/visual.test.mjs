@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { classify, namedFiles, offer, page, renderPage, readManifest, list, keep, visibility, MAX_KEEP } from '../../plugins/kit/scripts/visual.mjs';
+import { classify, namedFiles, offer, page, recommend, renderPage, readManifest, list, keep, visibility, MAX_KEEP } from '../../plugins/kit/scripts/visual.mjs';
 import { tmpDir } from '../../tools/test-root.mjs';
 
 const w = (d, rel, t) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), t); };
@@ -97,7 +97,7 @@ test('visual-check: Page after the check - screens at both widths with captions,
   assert.ok(html.includes('Header &lt;b&gt;') && html.includes('Header &amp; menu'), 'text is escaped');
   assert.ok(!html.includes('<b>'), 'no raw HTML from the manifest');
   assert.ok(!html.includes('settings-phone-before.jpg'), 'before-fix pictures are not on the page');
-  assert.equal(cli('page', '--dir', d, '--change', 'a-page').stdout.trim(), r.path);
+  assert.equal(cli('page', '--dir', d, '--change', 'a-page').stdout.split(/\r?\n/)[0], r.path);
 });
 
 test('visual-check: Still wrong after two retakes - listed on the page, not as a fix', () => {
@@ -174,4 +174,19 @@ test('visual-check: readManifest keeps missing lists empty', () => {
   const m = readManifest({ path: path.join(d, 'openspec/changes/a-page'), rel: 'openspec/changes/a-page', change: 'a-page' });
   assert.deepEqual([m.fixes, m.mismatches, m.stillWrong, m.taste], [[], [], [], []]);
   assert.match(renderPage('a-page', m), /No phone picture/);
+});
+
+test('visual-check: Claude recommends up to 3 with reasons, shown at the top of the page with file names (trial on Acme)', () => {
+  const { d, rel } = checked({ archived: true });
+  const r = recommend({ dir: d, change: 'a-page', picks: ['settings-desktop.jpg::The new settings page', 'settings-phone.jpg::The fixed phone layout'] });
+  assert.match(r.url, /^file:\/\/\/.*index\.html$/);
+  const html = fs.readFileSync(r.path, 'utf8');
+  assert.match(html, /<h2>Recommended to keep<\/h2>[\s\S]*settings-desktop\.jpg[\s\S]*The new settings page[\s\S]*The fixed phone layout/);
+  assert.match(html, /Desktop · <code>header-desktop\.jpg<\/code><\/figcaption>/, 'every picture shows its file name');
+  assert.equal((html.match(/recommended to keep<\/strong>/g) ?? []).length, 2);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, rel, 'visual/manifest.json'), 'utf8')).recommended.map(x => x.file), ['settings-desktop.jpg', 'settings-phone.jpg']);
+  assert.throws(() => recommend({ dir: d, change: 'a-page', picks: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] }), /at most 3/);
+  assert.throws(() => recommend({ dir: d, change: 'a-page', picks: ['settings-phone-before.jpg::x'] }), /isn't one of the final pictures/);
+  const out = cli('recommend', '--dir', d, '--change', 'a-page', '--rec', 'header-phone.jpg::Header on a phone');
+  assert.match(out.stdout, /^recommended header-phone\.jpg: Header on a phone\n.*index\.html\nfile:\/\/\//);
 });

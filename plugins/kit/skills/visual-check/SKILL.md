@@ -33,6 +33,7 @@ The routing rule runs `visual.mjs offer --dir . --change <name>` at the start of
 ## Steps (when the build is done, or when the user asks)
 
 1. **Which screens.** From the change's tasks, design and the files the build changed, list the screens to look at (a page, or a page that shows a changed part, such as the header). Name them in one line. When the user asked directly ("check how it looks"), take the screens from what they named or from the last change.
+   - **At most 5 screens per check** (the cost limit, set from the Acme trial: about 217k tokens and 24 minutes for one mid-size change). More than 5: name the 5 that changed most, and ask with **AskUserQuestion** before checking the rest.
    - **Which change gets the pictures, and can the app run:** `visual.mjs start --dir . [--change <name>]`. It names the change: the active one, or the change archived last when none is active (say that in one line, since its pictures can still be kept by running `/kit:close` for it again). With several active it lists them: ask which, with **AskUserQuestion**, and pass it as `--change`.
 2. **The app.** Reuse a dev server that is already running. When `start` says the app can't run, say its line and end (below). Otherwise start `npm run dev` in the background and wait until the page answers. **Stop only a server you started**, by its own task, at the end.
    - **Can't run** (no `dev` script, it fails to start, a setting is missing): say why in one line, take no pictures, write no page, and end. The build ends as usual. Don't try to fix the setup.

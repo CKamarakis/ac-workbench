@@ -2,13 +2,14 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
-## 2.2.0 (unreleased)
+## 2.2.0 (2026-12-18)
 - **Pictures on the docs page.** Each feature page shows "How it looks": the pictures kept by the newest change that touched it, each opening full size, with links to the pictures of older changes. A change's pictures show on every feature it touched. A change that touched no spec lists its pictures under "Other archived changes". The page links to the files, so it stays small. A feature with no pictures looks as before.
 - **Mockups while planning.** While exploring, writing a PRD or planning a change, Claude offers a rough page when a layout is hard to picture, or makes one when you ask ("show me how it would look"). It opens on your computer and lives inside `.git`, so nothing is left in the repository. What you decide goes into the plan in words. Projects get it on `/kit:start` re-sync.
 - **Visual check (web apps).** At the start of `/openspec-apply-change`, when the change has screens or it's unclear, the kit asks once whether to run a visual check when the build is done. Changes without screens, and projects that aren't web apps, get no question. A new `/kit:visual-check` opens each changed screen with the Playwright CLI at desktop (1280×800) and phone (390×844) width and takes a picture of each. Say "check how it looks" to run it at any time.
   - Claude fixes only clear layout mistakes (overlap, a broken layout, cut-off text), at most twice per screen, and takes the picture again. It asks you about matters of taste. A screen that doesn't match the spec is reported, never changed.
   - The results open on one local page: each screen at both widths with a caption, what was fixed and what doesn't match. Working pictures live in the change's `visual/` folder, which the kit's `.gitignore` block now leaves out (re-sync with `/kit:start` to add the line).
   - **Pictures kept with a change.** `/kit:close` keeps up to 3 final pictures, or none, in the archived change's `pictures/` folder, committed with the close. In a public repository, or when the kit can't tell, it warns you first that they will be public once pushed.
+  - At most 5 screens per check, then it asks: one check on a mid-size change took about 217k tokens and 24 minutes in the trial. Desktop pictures are 1280×800 JPEG (up to about 126 KB on busy pages).
   - The keep choice is asked once, at the end of the check: Claude picks, ask at close, or keep none. Claude's pick comes with a reason for each picture, at the top of the results page, and every picture opens full size.
   - The browser login, here and in the `/kit:verify` browser check, now hides the password: the Playwright CLI prints the value it types, so that output is thrown away.
   - `/kit:close` run from the main checkout without a change name now picks a change archived in its worktree, not an older one.

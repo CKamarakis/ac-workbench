@@ -1,7 +1,7 @@
 ---
 id: M27
 title: Screenshots in the workflow
-status: active
+status: done
 notes:
   - notes/2026-12-14-screenshots-to-check-work-explain-ideas-and-keep-a-history.md
 ---

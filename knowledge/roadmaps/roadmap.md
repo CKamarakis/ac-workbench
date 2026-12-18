@@ -90,9 +90,7 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-M22 Challenge my PRD is done (2026-12-17): gaps in prd-check, evidence check, a fresh review before Ready (at most five findings, the user keeps the ones that matter), an earlier copy before a big change. Merged into main, not tagged.
-Next: M27 Screenshots. Then tag and release 2.2.0, which holds both.
-Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends (no Mac tester, so macOS stays untested).
+M27 Screenshots is done (2026-12-18): the visual check with kept pictures, mockups while planning, and pictures on the docs page. 2.2.0 (M22 and M27) is merged into main and tagged v2.2.0 locally, not pushed: the user reads the README first. Then push main and the tag. Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends (no Mac tester, so macOS stays untested).
 
 ## Waiting on you
 

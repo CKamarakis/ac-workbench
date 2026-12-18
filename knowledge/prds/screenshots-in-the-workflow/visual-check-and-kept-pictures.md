@@ -1,6 +1,6 @@
 ---
 title: Visual check and kept pictures
-status: Building
+status: Shipped
 part-of: screenshots-in-the-workflow
 sources:
   - notes/2026-12-14-screenshots-to-check-work-explain-ideas-and-keep-a-history.md

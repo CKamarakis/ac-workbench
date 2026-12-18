@@ -88,3 +88,8 @@ cases:
         criteria:
           - name: no-password
             description: Logs in with the account from .env.local and the password never appears in a shown command or in the message
+
+  - id: cost-limit-five-screens
+    description: The check looks at most at 5 screens and asks before more (cost limit set before release 2.2.0)
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/visual-check/SKILL.md', pattern: 'At most 5 screens per check.*ask with \*\*AskUserQuestion\*\* before checking the rest' }

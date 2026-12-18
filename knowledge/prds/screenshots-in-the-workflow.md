@@ -1,6 +1,6 @@
 ---
 title: Screenshots in the workflow
-status: Draft
+status: Shipped
 sources:
   - notes/2026-12-14-screenshots-to-check-work-explain-ideas-and-keep-a-history.md
 ---

@@ -6,7 +6,7 @@ A Claude Code kit for building products. You write down an idea, and the kit hel
 
 ## Status
 
-**Version 2.1.** The kit is used daily by its author and has been run end to end on a real web app.
+**Version 2.2.** The kit is used daily by its author and has been run end to end on a real web app.
 - Tested on **Windows** with Claude Code and Node. macOS and Linux install paths exist but haven't been run on a real machine yet.
 - Built for one person per repo.
 - Feedback is welcome: [open an issue](https://github.com/CKamarakis/ac-workbench/issues/new/choose).
@@ -121,7 +121,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 
 - **Windows-tested only** so far (see Status).
 - **Project types:** `web-ui` (web apps, with UI review and browser checks on request) and `none` (everything else). No Python or backend-specific type yet.
-- **It costs tokens** from your Claude plan. The heaviest steps are `/kit:verify` (it runs a security review and a code review), `/kit:ready` and `/kit:docs`. There are no measured numbers per step yet. Skills only load when you call them.
+- **It costs tokens** from your Claude plan. The heaviest steps are `/kit:verify` (it runs a security review and a code review), `/kit:ready` and `/kit:docs`. Skills only load when you call them. The one measured step is `/kit:visual-check`: about 217k tokens and 24 minutes for one mid-size change on a real app, so it checks at most 5 screens before asking, and it's optional.
 - **One person per repo.** Two people on one repo will get conflicts in the kit's decision records and docs page.
 - **Planning runs on [OpenSpec](https://github.com/Fission-AI/OpenSpec),** which `/kit:setup` installs. The `/openspec-*` skills are OpenSpec's (2.x. Version 1.x called them `/opsx:*`).
 

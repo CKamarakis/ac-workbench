@@ -1,9 +1,10 @@
 ---
 title: Visual check and kept pictures
-status: Ready
+status: Building
 part-of: screenshots-in-the-workflow
 sources:
   - notes/2026-12-14-screenshots-to-check-work-explain-ideas-and-keep-a-history.md
+change: visual-check
 ---
 
 <!-- One part of a bigger PRD. The parent holds Problem, Users, Goals and Out of scope; this part holds only what one change builds. Keep it short. -->

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { classify, namedFiles, offer, page, recommend, keepMode, closeFacts, renderPage, readManifest, list, keep, visibility, MAX_KEEP } from '../../plugins/kit/scripts/visual.mjs';
+import { classify, start, namedFiles, offer, page, recommend, keepMode, closeFacts, renderPage, readManifest, list, keep, visibility, MAX_KEEP } from '../../plugins/kit/scripts/visual.mjs';
 import { tmpDir } from '../../tools/test-root.mjs';
 
 const w = (d, rel, t) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), t); };
@@ -253,4 +253,36 @@ test('visual-check: after close the page shows what was kept, and pictures have 
   assert.match(html, /settings-desktop\.jpg<\/code> · <strong>kept<\/strong>/);
   keep({ dir: d, change: 'a-page', pick: '' });
   assert.match(fs.readFileSync(path.join(d, rel, 'visual', 'index.html'), 'utf8'), /None: no pictures were kept/);
+});
+
+test("visual-check: Asked for directly - start picks the change that gets the pictures (verify X4)", () => {
+  const { d } = project({});
+  assert.deepEqual([start({ dir: d }).change, start({ dir: d }).why], ['a-page', 'the active change']);
+  fs.mkdirSync(path.join(d, 'openspec', 'changes', 'b-page'));
+  const two = start({ dir: d });
+  assert.equal(two.change, null);
+  assert.deepEqual(two.ask, ['a-page', 'b-page']);
+  assert.equal(start({ dir: d, change: 'b-page' }).change, 'b-page');
+  fs.rmSync(path.join(d, 'openspec', 'changes', 'a-page'), { recursive: true });
+  fs.rmSync(path.join(d, 'openspec', 'changes', 'b-page'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'openspec', 'changes', 'archive', '2026-12-01-old'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'openspec', 'changes', 'archive', '2026-12-18-new'), { recursive: true });
+  assert.match(start({ dir: d }).why, /no active change, so the pictures go with 2026-12-18-new, archived last/);
+});
+
+test("visual-check: App can't run - start says why in one line when there's no dev script", () => {
+  const { d } = project({});
+  fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ scripts: { build: 'x' } }));
+  assert.deepEqual(start({ dir: d }).app, { run: null, why: "the app can't run here: package.json has no dev script" });
+  fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ scripts: { dev: 'next dev' } }));
+  assert.equal(start({ dir: d }).app.run, 'npm run dev');
+  fs.rmSync(path.join(d, 'package.json'));
+  assert.match(start({ dir: d }).app.why, /no readable package\.json/);
+});
+
+test('visual-check: Spec mismatch - listed on the page under its own heading, not as a fix', () => {
+  const html = renderPage('a-page', MANIFEST);
+  assert.match(html, /The spec says a &quot;Cancel&quot; link, the page has none|The spec says a "Cancel" link, the page has none/);
+  assert.match(html, /1 mismatch with the spec/);
+  assert.match(html, /Doesn't match the spec \(not changed, your call\)/);
 });

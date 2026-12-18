@@ -10,7 +10,7 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
   - The keep choice is asked once, at the end of the check: Claude picks, ask at close, or keep none. Claude's pick comes with a reason for each picture, at the top of the results page, and every picture opens full size.
   - The browser login, here and in the `/kit:verify` browser check, now hides the password: the Playwright CLI prints the value it types, so that output is thrown away.
   - `/kit:close` run from the main checkout without a change name now picks a change archived in its worktree, not an older one.
-  - New script `visual.mjs` (`offer`, `page`, `recommend`, `list`, `keep-mode`, `keep`, `visibility`).
+  - New script `visual.mjs` (`start`, `offer`, `page`, `recommend`, `list`, `keep-mode`, `keep`, `visibility`).
 - **Challenge my PRD.** Before a PRD is marked Ready, `/kit:prd` offers a fresh review, once, and says it uses extra tokens. A new read-only agent, `prd-reviewer`, reads only the PRD, its parent for a part, and its notes. It has not seen your chat. It looks for holes from seven angles (value, users, scope, feasibility, missing cases, safety and privacy, and the case for not building it) and returns at most five findings, each with the question that would close it. Say "challenge this PRD" to get one at any time.
   - You pick which findings to keep. Kept ones go into Open questions, and the rest aren't written anywhere in the PRD.
   - If the review fails, the kit says so and offers one retry. It never passes off a failed review as a clean one, and Ready is still possible.

@@ -83,6 +83,33 @@ const visualDir = c => path.join(c.path, 'visual');
  * desktop and phone are the final pictures (after any fix). recommended is written by `recommend` at close (at most 3, final
  * pictures only). Checked here, so the page and keep never trust a bad name.
  */
+/**
+ * What the check starts from (verify X4, scenarios "Asked for directly" and "App can't run"): which change gets the
+ * pictures, and whether the app can run. Named change > the only active one > several active: ask > none active: the
+ * change archived last, said in one line. The app runs when package.json has a dev script.
+ */
+export function start({ dir, change }) {
+  const root = path.join(dir, 'openspec', 'changes');
+  const subdirs = p => { try { return fs.readdirSync(p, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
+  let target;
+  if (change) target = { change: findChange(dir, change).change, why: 'named' };
+  else {
+    const active = subdirs(root).filter(n => n !== 'archive').sort();
+    if (active.length === 1) target = { change: active[0], why: 'the active change' };
+    else if (active.length > 1) target = { change: null, ask: active, why: `${active.length} active changes: ask which one gets the pictures` };
+    else {
+      const last = subdirs(path.join(root, 'archive')).filter(n => /^\d{4}-\d{2}-\d{2}-/.test(n)).sort().pop();
+      target = last ? { change: last, why: `no active change, so the pictures go with ${last}, archived last` } : { change: null, why: 'no OpenSpec change to put the pictures in' };
+    }
+  }
+  let pkg = null;
+  try { pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { /* none or broken */ }
+  const app = !pkg ? { run: null, why: "the app can't run here: there's no readable package.json" }
+    : !pkg.scripts?.dev ? { run: null, why: "the app can't run here: package.json has no dev script" }
+    : { run: 'npm run dev', why: `dev script: ${pkg.scripts.dev}` };
+  return { ...target, app };
+}
+
 export function readManifest(c) {
   const file = path.join(visualDir(c), 'manifest.json');
   const text = read(file);
@@ -289,7 +316,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const change = opt('--change');
   const say = (obj, text) => console.log(json ? JSON.stringify(obj, null, 2) : text);
   try {
-    if (args[0] === 'offer') { const o = offer({ dir, change }); say(o, `${o.offer}: ${o.why}`); }
+    if (args[0] === 'start') {
+      const r = start({ dir, change });
+      say(r, `${r.change ? `pictures go with: ${r.change} (${r.why})` : r.why}${r.ask ? `\n  ${r.ask.join(', ')}` : ''}\n${r.app.run ? `app: ${r.app.run} (${r.app.why})` : r.app.why}`);
+    } else if (args[0] === 'offer') { const o = offer({ dir, change }); say(o, `${o.offer}: ${o.why}`); }
     else if (args[0] === 'page') { const p = page({ dir, change }); say(p, `${p.path}\n${p.url}`); }
     else if (args[0] === 'recommend') {
       const picks = args.flatMap((a, i) => (a === '--rec' ? [args[i + 1]] : []));
@@ -308,6 +338,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } else if (args[0] === 'visibility') {
       const v = visibility(dir);
       say(v, `repo: ${v.visibility}${v.why ? ` (${v.why})` : ''}\nwarn: ${v.warn ? 'yes, kept pictures will be public once pushed' : 'no, the repository is private'}`);
-    } else throw new Error('usage: visual.mjs <offer|page|recommend|list|keep-mode|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--rec "a.jpg::why"]... [--mode claude|ask|none] [--json]');
+    } else throw new Error('usage: visual.mjs <start|offer|page|recommend|list|keep-mode|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--rec "a.jpg::why"]... [--mode claude|ask|none] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

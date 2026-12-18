@@ -414,3 +414,11 @@ test('living-docs: No pictures - no pictures in the model, and a change that tou
   assert.equal(m.pages.one.pictures, null);
   assert.deepEqual(m.noSpecChanges.find(c => c.change === 'tidy').pictures.map(f => f.src), ['../../openspec/changes/archive/2026-10-08-tidy/pictures/tidy.webp']);
 });
+
+test('living-docs: Newest pictures shown - links survive # and % in a folder name (docs-page-pictures verify probe)', () => {
+  const d = tmp();
+  w(d, 'openspec/specs/one/spec.md', SPEC('one'));
+  archive(d, '2026-10-07-a#b%c', { specs: { one: `## ADDED Requirements\n\n${REQ('R')}` } });
+  pic(d, '2026-10-07-a#b%c', 'x.jpg');
+  assert.equal(buildModel({ dir: d }).pages.one.pictures.newest.files[0].src, '../../openspec/changes/archive/2026-10-07-a%23b%25c/pictures/x.jpg');
+});

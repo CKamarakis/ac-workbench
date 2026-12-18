@@ -148,7 +148,7 @@ const PICTURE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/i;
 function pictureLinks(a) {
   if (!a.pictures?.length) return null;
   const from = PAGE.slice(0, -1).join('/');
-  return { folder: a.folder, change: a.change, date: a.date, files: a.pictures.map(f => ({ name: f, src: path.posix.relative(from, `openspec/changes/archive/${a.folder}/pictures/${f}`) })) };
+  return { folder: a.folder, change: a.change, date: a.date, files: a.pictures.map(f => ({ name: f, src: path.posix.relative(from, `openspec/changes/archive/${a.folder}/pictures/${f}`).split('/').map(encodeURIComponent).join('/') })) };
 }
 
 /** Archived changes, newest first (dated folders by date, then undated by name). History is read, never stored (D9).

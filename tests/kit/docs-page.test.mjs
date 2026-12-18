@@ -158,3 +158,12 @@ test('living-docs: How it looks - pictures open full size, older ones are links,
   assert.match(html, /tidy<\/b> · 2026-10-08 · no spec changes · pictures: <a href="\.\.\/\.\.\/x\/t\.jpg"/);
   assert.equal(html.includes('data:image'), false, 'linked, never embedded');
 });
+
+test('living-docs: How it looks shows at most 3 pictures, the rest as links (docs-page-pictures D3)', () => {
+  const m = model();
+  const key = Object.keys(m.pages)[0];
+  m.pages[key].pictures = { newest: { change: 'b', date: '', files: ['1', '2', '3', '4'].map(n => ({ name: `${n}.jpg`, src: `p/${n}.jpg` })) }, older: [] };
+  const html = renderPage(m);
+  assert.equal(count(html, /<img src="p\//g), 3);
+  assert.match(html, /Also: <a href="p\/4\.jpg"/);
+});

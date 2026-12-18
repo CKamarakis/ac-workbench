@@ -329,7 +329,7 @@ function looks(pics) {
   const fig = f => `<figure><a href="${esc(f.src)}" target="_blank" title="Open full size"><img src="${esc(f.src)}" alt="${esc(f.name)}" loading="lazy"></a><figcaption>${esc(f.name)}</figcaption></figure>`;
   const when = c => `${esc(c.change)}${c.date ? ` · ${esc(c.date)}` : ''}`;
   const older = pics.older.length ? `<p class="older">Earlier: ${pics.older.map(c => `${when(c)} (${c.files.map(f => `<a href="${esc(f.src)}" target="_blank">${esc(f.name)}</a>`).join(', ')})`).join('; ')}</p>` : '';
-  return `<section class="looks"><h3 class="ih">How it looks</h3><p class="from">From ${when(pics.newest)}</p><div class="pics">${pics.newest.files.map(fig).join('')}</div>${older}</section>`;
+  return `<section class="looks"><h3 class="ih">How it looks</h3><p class="from">From ${when(pics.newest)}</p><div class="pics">${pics.newest.files.slice(0, 3).map(fig).join('')}</div>${pics.newest.files.length > 3 ? `<p class="older">Also: ${pics.newest.files.slice(3).map(f => `<a href="${esc(f.src)}" target="_blank">${esc(f.name)}</a>`).join(', ')}</p>` : ''}${older}</section>`;
 }
 
 function subPage(p, path) {

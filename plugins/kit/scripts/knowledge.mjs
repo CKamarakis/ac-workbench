@@ -44,7 +44,8 @@ export const STATUSES = ['Draft', 'Review', 'Ready', 'Building', 'Shipped', 'Dro
 export const FINISHED = ['Shipped', 'Dropped'];
 
 const posix = p => p.split(path.sep).join('/');
-const norm = s => s.replace(/\r\n/g, '\n');
+// A BOM (some Windows editors add one) would hide the frontmatter: drop it (health trial F02, 2026-12-18).
+const norm = s => s.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 const read = p => { try { return norm(fs.readFileSync(p, 'utf8')); } catch { return null; } };
 
 // ---------- location (D1) ----------

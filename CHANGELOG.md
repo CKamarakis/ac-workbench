@@ -6,6 +6,9 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - **`/kit:next` names the right problem when OpenSpec can't run.** A project with an `openspec/` folder whose `openspec` program is missing or fails now gets "install or repair it with `/kit:setup`", not "set the project up first".
 - **`/kit:verify` keeps everything it saved.** A re-run now starts from the saved report, so a recorded detail it doesn't work out itself can't be wiped.
 - A review of those fixes found two more, also fixed: when OpenSpec is installed but its answer can't be read, `/kit:next` says so and points to `openspec list` instead of reinstalling, and safeguards removed from a change's design no longer linger in its verify report.
+- **The archive gate now notices code changed after `/kit:verify`.** It compares the commit the report was made at with the code, and blocks the archive when files outside `openspec/` and `knowledge/` changed since (committed or not), naming them. Re-run `/kit:verify` and archive. Edits to the plan, notes and the report itself don't count. A report with no commit, or one git no longer knows, still passes as before.
+- **A BOM no longer hides a note's or PRD's frontmatter.** Some Windows editors add this invisible mark at the start of a file. The kit's readers now skip it.
+- These last two were found by a trial of tech-debt-skill on this repository (`evals/trials/health-check-reuse.md`).
 - The first two were found by the kit's first health check of its own code (`knowledge/health/2026-12-18-ac-workbench.md`).
 
 ## 2.2.0 (2026-12-18)

@@ -517,7 +517,7 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const all = [...items, ...findings];
   const overrides = (prev?.overrides ?? []).filter(o => all.some(i => i.id === o.item));
   // Start from what was saved, so a field added later (reviews, OK, browser check...) survives a re-run (health check 2026-12-18).
-  return save(file, { ...(prev ?? {}), change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), ...(safeguards ? { safeguards } : {}), ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
+  return save(file, { ...(prev ?? {}), change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
 }
 
 export function setReview({ dir, change, source, how, note }) {
@@ -620,11 +620,20 @@ export function setOk({ dir, change, note }) {
   return save(file, state);
 }
 
-export function verifyStatus({ dir, change }) {
+/** Files changed since the verify run (committed or not, tracked only), outside openspec/ and knowledge/.
+ *  null when it can't tell: no commit recorded, or one git no longer knows (a rewritten history). Health trial F01, 2026-12-18. */
+export function changedAfterVerify(dir, commit) {
+  if (!commit || commit === 'none') return null;
+  const out = gitq(dir, ['diff', '--name-only', commit, '--']);
+  if (out == null) return null;
+  return out.split('\n').map(s => s.trim()).filter(p => p && !p.startsWith('openspec/') && !p.startsWith('knowledge/'));
+}
+
+export function verifyStatus({ dir, change, checkCode = false }) {
   const file = path.join(dir, 'openspec', 'changes', change, 'verify.md');
   const state = readState(file);
   if (!state) return { change, status: 'missing' };
-  return { change, status: result(state), reviews: state.reviews ?? {}, hard: state.items.filter(i => i.level === 'HARD' && !state.overrides.some(o => o.item === i.id)).map(i => i.what), okPending: state.items.some(i => i.id === 'K:ok') };
+  return { change, status: result(state), reviews: state.reviews ?? {}, hard: state.items.filter(i => i.level === 'HARD' && !state.overrides.some(o => o.item === i.id)).map(i => i.what), okPending: state.items.some(i => i.id === 'K:ok'), ...(checkCode ? { commit: state.commit, changedAfter: changedAfterVerify(dir, state.commit) } : {}) };
 }
 
 export function installPrepush({ dir, registry = loadRegistry() }) {

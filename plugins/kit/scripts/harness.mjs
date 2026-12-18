@@ -48,7 +48,7 @@ function unquote(v) {
 
 /** Frontmatter fields we need (name, description, type or metadata.type); no YAML parser needed. */
 function frontmatter(text) {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const m = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
   if (!m) return {};
   const lines = m[1].split(/\r?\n/), out = {};
   for (let i = 0; i < lines.length; i++) {

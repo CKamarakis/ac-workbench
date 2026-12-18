@@ -197,8 +197,13 @@ export function gate(event, projectDir) {
   const hit = archived(event, projectDir); // null when it isn't one, or the change doesn't exist (openspec reports it)
   if (!hit) return null;
   const { change, dir } = hit;
-  const s = verifyStatus({ dir, change });
-  if (s.status === 'pass' || s.status === 'overridden') return null;
+  const s = verifyStatus({ dir, change, checkCode: true });
+  if (s.status === 'pass' || s.status === 'overridden') {
+    // Code changed after verify: its result no longer speaks for this code (health trial F01, 2026-12-18).
+    const c = s.changedAfter ?? [];
+    if (!c.length) return null;
+    return `Archive blocked by the kit: code changed after /kit:verify for "${change}" (verified at ${s.commit}; changed since: ${c.slice(0, 5).join(', ')}${c.length > 5 ? ` and ${c.length - 5} more` : ''}). Re-run /kit:verify, then archive.`;
+  }
   if (s.status === 'missing') return `Archive blocked by the kit: change "${change}" has no verify report. Run /kit:verify first, then archive.`;
   return `Archive blocked by the kit: /kit:verify failed for "${change}" (${s.hard.join('; ')}). Fix it and re-run /kit:verify, or ask the user whether to override with a reason.`;
 }

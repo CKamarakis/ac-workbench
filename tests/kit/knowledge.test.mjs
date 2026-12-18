@@ -773,3 +773,10 @@ test('snapshot: a date that is not YYYY-MM-DD is refused, so the copy cannot lan
   assert.throws(() => prdSnapshot(r, { file: 'prds/acme-v1.md', findings: FINDINGS, date: '../../x' }), /--date must be YYYY-MM-DD/);
   assert.ok(!fs.existsSync(path.join(r, 'archive')));
 });
+
+test('a BOM before the frontmatter is ignored (health trial F02)', () => {
+  const fm = parseFrontmatter('﻿---\r\ntitle: T\r\nstatus: Draft\r\n---\r\n# x\r\n');
+  assert.equal(fm.hasFrontmatter, true);
+  assert.equal(fm.data.title, 'T');
+  assert.equal(fm.data.status, 'Draft');
+});

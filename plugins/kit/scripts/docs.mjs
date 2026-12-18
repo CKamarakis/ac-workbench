@@ -266,7 +266,7 @@ export function parseCard(text, rel) {
 
 /** Simple `key: value` frontmatter (cards, PRDs) and the body after it. */
 function frontmatter(text) {
-  const t = lines(text ?? '').join('\n');
+  const t = lines(text ?? '').join('\n').replace(/^\uFEFF/, '');
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(t);
   const fm = {};
   if (m) for (const l of m[1].split('\n')) { const kv = /^([\w-]+):\s*(.*)$/.exec(l); if (kv) fm[kv[1]] = kv[2].trim().replace(/^["']|["']$/g, ''); }

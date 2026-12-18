@@ -4,6 +4,7 @@ sources:
   - notes/2026-12-18-self-review-of-code-health-and-metrics-for-the-kit-s-checks.md
   - notes/2026-11-20-project-health-docs-match-the-build-tests-cover-it-code-qual.md
   - notes/2026-11-20-research-tools-for-docs-drift-spec-to-test-tracing-and-code.md
+prd: prds/project-health-check.md
 ---
 
 # Project health: know the condition, sleep well
@@ -22,5 +23,3 @@ Written by the kit (`explore.mjs`) at the end of `/openspec-explore`; saves only
 
 - Q1 Which signals from the by-hand run are worth building into the kit?
 - Q2 Where the health page lives in a user's project, and how often it runs
-
-<!-- kit-explore-undo {"new":true} -->

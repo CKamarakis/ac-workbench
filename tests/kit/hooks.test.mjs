@@ -380,3 +380,31 @@ test('tool review reminder: Review due, Not due, Other project; exit 0 always', 
   assert.equal(run(due, 'not json').status, 0, 'a bad event never fails the session');
   assert.equal(run(tmpDir('kit-trr-'), '{}').stdout, '');
 });
+
+test('code changed after verify blocks the archive; plan, knowledge and report edits do not (health trial F01)', () => {
+  const d = kitProject();
+  const g = (...a) => assert.equal(spawnSync('git', a, { cwd: d }).status, 0, a.join(' '));
+  g('init', '-q'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'code');
+  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  // the verify report, a task tick and a note after verify: still allowed, committed or not
+  w(d, 'openspec/changes/add-x/tasks.md', '- [x] t\n'); w(d, 'knowledge/notes/n.md', 'n\n');
+  g('add', '-A'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'report');
+  assert.equal(gate(bash('openspec archive add-x'), d), null);
+  // an uncommitted code edit after verify
+  w(d, 'src/a.js', 'y\n');
+  assert.match(gate(bash('openspec archive add-x'), d), /code changed after \/kit:verify for "add-x" \(verified at \w+; changed since: src\/a\.js\)\. Re-run \/kit:verify/);
+  // committed: still blocked; a re-run clears it
+  g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-am', 'fix');
+  assert.match(gate(bash('openspec archive add-x'), d), /code changed after/);
+  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  assert.equal(gate(bash('openspec archive add-x'), d), null);
+});
+
+test('a verify commit git no longer knows (rewritten history) does not block', () => {
+  const d = kitProject();
+  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  const f = path.join(d, 'openspec/changes/add-x/verify.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/"commit":"[^"]*"/, '"commit":"deadbee"'));
+  assert.equal(gate(bash('openspec archive add-x'), d), null);
+});

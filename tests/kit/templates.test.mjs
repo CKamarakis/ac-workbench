@@ -25,7 +25,7 @@ test('.gitignore block keeps personal Claude Code settings and build worktrees p
   assert.equal(ignored(d, '.claude/settings.json'), false);
   assert.equal(ignored(d, 'src/app.js'), false);
   const block = fs.readFileSync(path.join(templates, 'gitignore-block.txt'), 'utf8');
-  assert.equal(block.split(/\r?\n/).filter(l => l && !l.startsWith('#')).length, 2);
+  assert.equal(block.split(/\r?\n/).filter(l => l && !l.startsWith('#')).length, 3);
 });
 
 test('.gitignore block has exactly one start and one end marker', () => {

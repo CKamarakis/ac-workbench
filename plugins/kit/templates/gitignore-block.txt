@@ -3,4 +3,6 @@
 .claude/settings.local.json
 # Worktrees for builds whose Safeguards choose one (/kit:ready)
 .claude/worktrees/
+# Working pictures and the results page of /kit:visual-check (kept pictures go in pictures/)
+openspec/changes/**/visual/
 # kit:end

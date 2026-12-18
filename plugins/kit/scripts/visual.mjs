@@ -1,0 +1,206 @@
+// /kit:visual-check and the keep step in /kit:close: the files side (visual-check design D1, D3, D4, D6, D7, D9; spec: visual-check).
+// The skill drives the app and looks at the pictures. This script decides whether to offer the check, builds the local
+// results page from the manifest the skill writes, and keeps up to 3 final pictures with an archived change. Zero dependencies.
+// Usage: node visual.mjs <command> --dir <project> [--json]
+//   offer --change <name>                       ask or no, with the reason (D3)
+//   page --change <name>                        build visual/index.html from visual/manifest.json and print its path (D4)
+//   list --change <name>                        the final pictures, the ones the manifest lists (D6)
+//   keep --change <name> --pick a.jpg,b.jpg    copy at most 3 final pictures into <change>/pictures/ (D6)
+//   visibility                                  is the repository public? Unknown counts as public (D7)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findChange, repoVisibility } from './report.mjs';
+import { webUi } from './project.mjs';
+
+export const MAX_KEEP = 3;
+export const MAX_RETAKES = 2; // D9: at most two fix-and-retake rounds per screen
+const PICTURE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/;
+const read = f => { try { return fs.readFileSync(f, 'utf8').replace(/^﻿/, ''); } catch { return null; } };
+
+// ---------- offer (D3)
+
+// File names a plan can mention: a path or a bare name with one of these extensions.
+const EXT = ['tsx', 'jsx', 'ts', 'js', 'mjs', 'cjs', 'vue', 'svelte', 'astro', 'css', 'scss', 'sass', 'less', 'html', 'md', 'json', 'yaml', 'yml', 'sql', 'prisma', 'toml', 'sh', 'ps1', 'py', 'txt'];
+const FILE = new RegExp(`(?<![\\w./-])((?:[\\w@.-]+/)*[\\w@-][\\w@.-]*\\.(?:${EXT.join('|')}))(?![\\w-])`, 'g');
+const UI_EXT = /\.(tsx|jsx|vue|svelte|astro|css|scss|sass|less|html)$/;
+const NOT_UI_EXT = /\.(md|json|ya?ml|sql|prisma|toml|sh|ps1|py|txt|mjs|cjs)$/;
+const UI_FOLDER = /(^|\/)(app|pages?|components?|routes|views|layouts?|styles|ui)\//;
+const NOT_UI_FOLDER = /(^|\/)(api|server|db|database|migrations|scripts|supabase|\.github|tests?|__tests__)\//;
+const TEST = /\.(test|spec)\.\w+$/;
+
+/** 'ui', 'not-ui' or 'unclear' for one file named in the plan. A helper that pages may use is unclear (spec: "Unclear whether it touches a screen"). */
+export function classify(file) {
+  const f = file.replace(/\\/g, '/');
+  if (TEST.test(f) || NOT_UI_FOLDER.test(f)) return 'not-ui';
+  if (UI_EXT.test(f) || UI_FOLDER.test(f)) return 'ui';
+  if (NOT_UI_EXT.test(f)) return 'not-ui';
+  return 'unclear';
+}
+
+/** The files a plan's text names, without repeats. */
+export function namedFiles(text) {
+  return [...new Set([...String(text ?? '').matchAll(FILE)].map(m => m[1]).filter(f => !/^\d/.test(f)))];
+}
+
+/** Ask about a visual check at the start of apply, or not (D3). { offer: 'ask'|'no', why, files }. */
+export function offer({ dir, change }) {
+  const c = findChange(dir, change);
+  const w = webUi(dir);
+  if (!w.webUi) return { offer: 'no', why: `not a web-ui project (${w.why})`, files: [] };
+  // Docs (.md, .txt) say nothing about screens: a plan naming only those names no files.
+  const files = namedFiles(['design.md', 'tasks.md'].map(f => read(path.join(c.path, f)) ?? '').join('\n')).filter(f => !/\.(md|txt)$/.test(f));
+  if (!files.length) return { offer: 'ask', why: 'design.md and tasks.md name no files, so it is unclear whether a screen changes', files };
+  const kinds = files.map(f => ({ f, k: classify(f) }));
+  const ui = kinds.filter(x => x.k === 'ui').map(x => x.f);
+  if (ui.length) return { offer: 'ask', why: `the plan names screen files: ${ui.slice(0, 5).join(', ')}${ui.length > 5 ? ` and ${ui.length - 5} more` : ''}`, files };
+  const unclear = kinds.filter(x => x.k === 'unclear').map(x => x.f);
+  if (unclear.length) return { offer: 'ask', why: `unclear whether a screen changes: ${unclear.slice(0, 5).join(', ')} may be used by pages`, files };
+  return { offer: 'no', why: `the plan names no screen files (${files.slice(0, 5).join(', ')}${files.length > 5 ? ', ...' : ''})`, files };
+}
+
+// ---------- manifest and page (D4)
+
+const visualDir = c => path.join(c.path, 'visual');
+
+/**
+ * The manifest the skill writes in visual/manifest.json:
+ * { screens: [{ name, caption, desktop: "x.jpg", phone: "y.jpg" }], fixes: [".."], mismatches: [".."], stillWrong: [".."], taste: [".."] }
+ * desktop and phone are the final pictures (after any fix). Checked here, so the page and keep never trust a bad name.
+ */
+export function readManifest(c) {
+  const file = path.join(visualDir(c), 'manifest.json');
+  const text = read(file);
+  if (text == null) throw new Error(`no visual check for ${c.change}: ${c.rel}/visual/manifest.json is missing`);
+  let m;
+  try { m = JSON.parse(text); } catch (e) { throw new Error(`${c.rel}/visual/manifest.json isn't valid JSON (${e.message})`); }
+  if (!m || !Array.isArray(m.screens)) throw new Error(`${c.rel}/visual/manifest.json needs a "screens" list`);
+  const list = k => (Array.isArray(m[k]) ? m[k].map(String) : []);
+  const screens = m.screens.map((s, i) => {
+    if (!s || typeof s.name !== 'string' || !s.name.trim()) throw new Error(`screen ${i + 1} in manifest.json has no name`);
+    for (const k of ['desktop', 'phone']) {
+      if (s[k] != null && (typeof s[k] !== 'string' || !PICTURE.test(s[k]))) throw new Error(`screen "${s.name}": ${k} must be a picture file name in visual/ (got ${JSON.stringify(s[k])})`);
+    }
+    return { name: s.name.trim(), caption: typeof s.caption === 'string' ? s.caption : '', desktop: s.desktop ?? null, phone: s.phone ?? null };
+  });
+  return { screens, fixes: list('fixes'), mismatches: list('mismatches'), stillWrong: list('stillWrong'), taste: list('taste') };
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+/** The results page as HTML (spec: "Results on one local page"). Text is escaped, pictures are local names checked by readManifest. */
+export function renderPage(change, m) {
+  const shot = (s, k, label) => s[k]
+    ? `<figure><img src="${esc(s[k])}" alt="${esc(`${s.name}, ${label}`)}" loading="lazy"><figcaption>${esc(label)}</figcaption></figure>`
+    : `<figure class="none"><p>No ${esc(label.toLowerCase())} picture</p></figure>`;
+  const section = (title, items, empty) => `<section><h2>${esc(title)}</h2>${items.length ? `<ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : `<p class="empty">${esc(empty)}</p>`}</section>`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual check: ${esc(change)}</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; padding: 24px; max-width: 1400px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 8px; }
+  .lead { margin: 0 0 24px; opacity: .8; }
+  .screen { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 24px; }
+  .screen h2 { margin-top: 0; }
+  .shots { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figure:first-child { flex: 1 1 560px; min-width: 0; }
+  figure:last-child { flex: 0 1 300px; }
+  img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+  figcaption { font-size: .875rem; opacity: .8; margin-top: 4px; }
+  .none p, .empty { opacity: .7; font-style: italic; }
+  li { margin: 4px 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Visual check: ${esc(change)}</h1>
+<p class="lead">${m.screens.length} screen${m.screens.length === 1 ? '' : 's'}, ${m.fixes.length} fix${m.fixes.length === 1 ? '' : 'es'}, ${m.mismatches.length} mismatch${m.mismatches.length === 1 ? '' : 'es'} with the spec. This page stays on your computer.</p>
+${section('What Claude fixed', m.fixes, 'Nothing needed fixing.')}
+${section("Doesn't match the spec (not changed, your call)", m.mismatches, 'Everything matches the spec.')}
+${m.stillWrong.length ? section('Still wrong after two tries (not fixed)', m.stillWrong, '') : ''}
+${m.taste.length ? section('Questions of taste (asked, not changed)', m.taste, '') : ''}
+${m.screens.map(s => `<section class="screen">
+<h2>${esc(s.name)}</h2>
+${s.caption ? `<p>${esc(s.caption)}</p>` : ''}
+<div class="shots">${shot(s, 'desktop', 'Desktop')}${shot(s, 'phone', 'Phone')}</div>
+</section>`).join('\n')}
+</body>
+</html>
+`;
+}
+
+/** Writes visual/index.html and returns its path. */
+export function page({ dir, change }) {
+  const c = findChange(dir, change);
+  const m = readManifest(c);
+  const out = path.join(visualDir(c), 'index.html');
+  fs.writeFileSync(out, renderPage(c.change, m));
+  return { path: out, rel: `${c.rel}/visual/index.html`, screens: m.screens.length, fixes: m.fixes.length, mismatches: m.mismatches.length };
+}
+
+// ---------- list and keep (D6)
+
+/** The final pictures of a change: the ones the manifest lists that exist. Empty when there was no check. */
+export function list({ dir, change }) {
+  const c = findChange(dir, change);
+  if (!fs.existsSync(path.join(visualDir(c), 'manifest.json'))) return { change: c.change, rel: c.rel, pictures: [] };
+  const m = readManifest(c);
+  const pictures = [];
+  for (const s of m.screens) for (const k of ['desktop', 'phone']) {
+    const f = s[k];
+    if (!f || pictures.some(p => p.file === f)) continue;
+    const abs = path.join(visualDir(c), f);
+    if (!fs.existsSync(abs)) continue;
+    pictures.push({ file: f, screen: s.name, width: k, caption: s.caption, kb: Math.round(fs.statSync(abs).size / 1024), path: abs });
+  }
+  return { change: c.change, rel: c.rel, pictures };
+}
+
+/** Copies the picked final pictures into <change>/pictures/. Refuses more than MAX_KEEP or a name that isn't a final picture. */
+export function keep({ dir, change, pick }) {
+  const names = [...new Set(String(pick ?? '').split(',').map(s => s.trim()).filter(Boolean))];
+  if (names.length > MAX_KEEP) throw new Error(`at most ${MAX_KEEP} pictures can be kept, got ${names.length}`);
+  const l = list({ dir, change });
+  const c = findChange(dir, change);
+  for (const n of names) if (!l.pictures.some(p => p.file === n)) throw new Error(`${n} isn't one of the final pictures of ${l.change} (${l.pictures.map(p => p.file).join(', ') || 'none'})`);
+  if (!names.length) return { kept: [], folder: null };
+  const folder = path.join(c.path, 'pictures');
+  fs.mkdirSync(folder, { recursive: true });
+  for (const n of names) fs.copyFileSync(path.join(visualDir(c), n), path.join(folder, n));
+  return { kept: names.map(n => `${c.rel}/pictures/${n}`), folder: `${c.rel}/pictures` };
+}
+
+/** Should close warn that kept pictures will be public once pushed? Only a private repository skips it (D7). */
+export function visibility(dir, run) {
+  const v = repoVisibility(dir, run);
+  return { ...v, warn: v.visibility !== 'private' };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
+  const dir = path.resolve(opt('--dir') ?? '.');
+  const json = args.includes('--json');
+  const change = opt('--change');
+  const say = (obj, text) => console.log(json ? JSON.stringify(obj, null, 2) : text);
+  try {
+    if (args[0] === 'offer') { const o = offer({ dir, change }); say(o, `${o.offer}: ${o.why}`); }
+    else if (args[0] === 'page') { const p = page({ dir, change }); say(p, p.path); }
+    else if (args[0] === 'list') {
+      const l = list({ dir, change });
+      say(l, l.pictures.length ? l.pictures.map(p => `${p.file}  ${p.screen}, ${p.width}, ${p.kb} KB`).join('\n') : `no pictures for ${l.change}`);
+    } else if (args[0] === 'keep') {
+      const k = keep({ dir, change, pick: opt('--pick') });
+      say(k, k.kept.length ? `kept ${k.kept.length}: ${k.kept.join(', ')}` : 'kept none');
+    } else if (args[0] === 'visibility') {
+      const v = visibility(dir);
+      say(v, `repo: ${v.visibility}${v.why ? ` (${v.why})` : ''}\nwarn: ${v.warn ? 'yes, kept pictures will be public once pushed' : 'no, the repository is private'}`);
+    } else throw new Error('usage: visual.mjs <offer|page|list|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--json]');
+  } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
+}

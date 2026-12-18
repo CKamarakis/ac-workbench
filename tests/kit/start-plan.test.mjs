@@ -410,3 +410,13 @@ test('project-starter: Saved type reused (savedType from .claude/kit.json; none 
   assert.equal(savedType({ project_type: 'web-ui' }), 'web-ui');
   assert.equal(savedType({ project_type: null }), 'none');
 });
+
+test('visual-check 1.4: re-sync adds the working pictures line to an older kit block, other lines kept', () => {
+  const d = tmpDir('kit-start-');
+  fs.writeFileSync(path.join(d, '.gitignore'), "node_modules/\n# kit:start (managed by the kit; edit outside this block)\n.claude/settings.local.json\n.claude/worktrees/\n# kit:end\n");
+  const a = planProject({ dir: d, registry, version: '9.9.9', today: '2026-12-18', deps: deps() }).actions.find(x => x.id === '.gitignore');
+  assert.equal(a.action, 'differs');
+  assert.match(a.content, /^openspec\/changes\/\*\*\/visual\/$/m);
+  assert.match(a.content, /^node_modules\/$/m);
+  assert.equal(a.content.match(/^# kit:start/gm).length, 1, "block replaced, not appended");
+});

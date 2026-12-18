@@ -2,10 +2,10 @@
 
 ## 1. Script
 
-- [ ] 1.1 `visual.mjs offer`: `ask` or `no` with a reason from `webUi` and the files `design.md` and `tasks.md` name (D3), with tests for web-ui with UI files, web-ui with only non-UI files, web-ui naming no files, and a non-web-ui project
-- [ ] 1.2 `visual.mjs page`: build `visual/index.html` from `visual/manifest.json` (screens with desktop and phone pictures and captions, fixes, mismatches), escaping text, and print its path, with tests
-- [ ] 1.3 `visual.mjs list`, `keep` (at most 3, only names in the working folder, copies into `pictures/`) and `visibility` (gh, unknown counts as public), with tests
-- [ ] 1.4 `.gitignore` block gains `openspec/changes/**/visual/`, and `/kit:start` re-sync adds it to existing projects, with a test
+- [x] 1.1 `visual.mjs offer`: `ask` or `no` with a reason from `webUi` and the files `design.md` and `tasks.md` name (D3), with tests for web-ui with UI files, web-ui with only non-UI files, web-ui naming no files, and a non-web-ui project
+- [x] 1.2 `visual.mjs page`: build `visual/index.html` from `visual/manifest.json` (screens with desktop and phone pictures and captions, fixes, mismatches), escaping text, and print its path, with tests
+- [x] 1.3 `visual.mjs list`, `keep` (at most 3, only names in the working folder, copies into `pictures/`) and `visibility` (gh, unknown counts as public), with tests
+- [x] 1.4 `.gitignore` block gains `openspec/changes/**/visual/`, and `/kit:start` re-sync adds it to existing projects, with a test
 
 ## 2. Skill and routing
 

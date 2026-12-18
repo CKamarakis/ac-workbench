@@ -207,3 +207,11 @@ test('visual-check: on the page, recommended desktop pictures get the wide colum
   assert.match(html, /<figure class="rec desktop"><img src="settings-desktop\.jpg"/);
   assert.match(html, /<figure class="rec phone"><img src="settings-phone\.jpg"/);
 });
+
+test('visual-check: recommended pictures go at most two to a row, sized like the screens below (trial on Acme)', () => {
+  const recs = ['settings-desktop.jpg', 'settings-phone.jpg', 'header-desktop.jpg'].map(file => ({ file, why: 'x' }));
+  const html = renderPage('a-page', { ...MANIFEST, recommended: recs });
+  const rows = html.split('<div class="recs">')[1].split('</section>')[0].match(/<div class="row">/g);
+  assert.equal(rows.length, 2);
+  assert.match(html, /\.recs figure\.desktop \{ flex: 1 1 560px/);
+});

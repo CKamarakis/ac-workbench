@@ -106,6 +106,8 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 export function renderPage(change, m) {
   const rec = new Set((m.recommended ?? []).map(r => r.file));
   const phones = new Set(m.screens.map(s => s.phone).filter(Boolean));
+  // Recommended pictures sized like the screens below, at most two to a row (the user's ask in the Acme trial).
+  const rows = recs => recs.reduce((acc, r, i) => (i % 2 ? acc[acc.length - 1].push(r) : acc.push([r]), acc), []);
   const shot = (s, k, label) => s[k]
     ? `<figure${rec.has(s[k]) ? ' class="rec"' : ''}><img src="${esc(s[k])}" alt="${esc(`${s.name}, ${label}`)}" loading="lazy"><figcaption>${esc(label)} · <code>${esc(s[k])}</code>${rec.has(s[k]) ? ' · <strong>recommended to keep</strong>' : ''}</figcaption></figure>`
     : `<figure class="none"><p>No ${esc(label.toLowerCase())} picture</p></figure>`;
@@ -132,16 +134,17 @@ export function renderPage(change, m) {
   figcaption { font-size: .875rem; opacity: .8; margin-top: 4px; }
   .none p, .empty { opacity: .7; font-style: italic; }
   li { margin: 4px 0; overflow-wrap: anywhere; }
-  .recs { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
-  .recs figure.desktop { flex: 1 1 520px; max-width: 900px; }
-  .recs figure.phone { flex: 0 1 260px; }
+  .recs .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 24px; }
+  .recs figure.desktop { flex: 1 1 560px; min-width: 0; max-width: calc(100% - 324px); }
+  .recs figure.phone { flex: 0 1 300px; }
+  @media (max-width: 900px) { .recs figure.desktop { max-width: 100%; } }
   figure.rec img { outline: 3px solid #2a7de1; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <h1>Visual check: ${esc(change)}</h1>
 <p class="lead">${m.screens.length} screen${m.screens.length === 1 ? '' : 's'}, ${m.fixes.length} fix${m.fixes.length === 1 ? '' : 'es'}, ${m.mismatches.length} mismatch${m.mismatches.length === 1 ? '' : 'es'} with the spec. This page stays on your computer.</p>
-${m.recommended?.length ? `<section><h2>Recommended to keep</h2><div class="recs">${m.recommended.map(r => `<figure class="rec ${phones.has(r.file) ? 'phone' : 'desktop'}"><img src="${esc(r.file)}" alt="${esc(r.file)}" loading="lazy"><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div></section>` : ''}
+${m.recommended?.length ? `<section><h2>Recommended to keep</h2><div class="recs">${rows(m.recommended).map(row => `<div class="row">${row.map(r => `<figure class="rec ${phones.has(r.file) ? 'phone' : 'desktop'}"><img src="${esc(r.file)}" alt="${esc(r.file)}" loading="lazy"><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div>`).join('')}</div></section>` : ''}
 ${section('What Claude fixed', m.fixes, 'Nothing needed fixing.')}
 ${section("Doesn't match the spec (not changed, your call)", m.mismatches, 'Everything matches the spec.')}
 ${m.stillWrong.length ? section('Still wrong after two tries (not fixed)', m.stillWrong, '') : ''}

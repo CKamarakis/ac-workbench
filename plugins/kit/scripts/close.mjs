@@ -110,6 +110,15 @@ function uncommitted(top, project, c) {
 /** Picks the change (spec: change-close "Close runs when the user asks"): named, else archived last, else the only active one. */
 function pickChange(dir, change) {
   if (change) return { c: findChange(dir, change), pick: null };
+  // From the main checkout, an active change archived in its worktree comes first: it's the one being closed (loose end
+  // from the Acme trial, where the default picked an older change archived in the main checkout).
+  const here = path.resolve(git(dir, ['rev-parse', '--show-toplevel']) ?? dir);
+  const wts = worktrees(dir);
+  if (wts[0] && wts[0].path === here) {
+    for (const name of activeChanges(dir)) {
+      if (wts.slice(1).some(w => dirs(path.join(w.path, 'openspec', 'changes', 'archive')).some(n => DATED.exec(n)?.[2] === name))) return { c: findChange(dir, name), pick: null };
+    }
+  }
   const last = lastArchived(dir);
   if (last) return { c: findChange(dir, last), pick: null };
   const active = activeChanges(dir);

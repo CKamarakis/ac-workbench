@@ -86,6 +86,15 @@ When the check ends, the agent SHALL open one local page with the desktop and ph
 - **WHEN** the user runs `git status`
 - **THEN** the working pictures and the results page are not listed, because the kit's `.gitignore` block covers them
 
+#### Scenario: Project not re-synced yet
+- **GIVEN** a project whose `.gitignore` doesn't cover the working pictures yet
+- **WHEN** `/kit:close` runs
+- **THEN** the working pictures stay out of its commit, and close says to re-sync with `/kit:start`
+
+#### Scenario: Picture opened full size
+- **WHEN** the user clicks a picture on the results page
+- **THEN** it opens at full size in a new tab
+
 ### Requirement: Pictures kept at close
 Before its one commit, `/kit:close` SHALL recommend up to 3 final pictures with a reason each, show them all on a local page, and let the user keep those, pick 1 to 3 of their own, or keep none. It SHALL warn that kept pictures go public once pushed when the repository is public or unknown. Kept pictures SHALL go in the archived change's `pictures/` folder. No pictures, no question.
 
@@ -108,6 +117,16 @@ Before its one commit, `/kit:close` SHALL recommend up to 3 final pictures with 
 - **GIVEN** the repository is public on GitHub
 - **WHEN** the agent asks which pictures to keep
 - **THEN** it says the kept pictures will be public once pushed
+
+#### Scenario: Pictures swapped
+- **GIVEN** three pictures kept at close
+- **WHEN** the user keeps a different one instead
+- **THEN** only the new one is in the `pictures/` folder
+
+#### Scenario: Pictures can't be read
+- **GIVEN** a change whose picture list is broken
+- **WHEN** `/kit:close` runs
+- **THEN** it says the pictures can't be read, instead of skipping them as if there were none
 
 #### Scenario: None kept
 - **WHEN** the user keeps no pictures

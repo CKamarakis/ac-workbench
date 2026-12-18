@@ -25,10 +25,11 @@
 
 - **D1 Working folder lives with the change.** Pictures and the results page go in `openspec/changes/<change>/visual/`. The `.gitignore` block gains `openspec/changes/**/visual/`, so the folder is never committed, and it moves with the change at archive, so `/kit:close` finds it in the archived folder without a lookup.
   - Alternative: a separate `.kit/visual/<change>/` folder. Rejected: it needs a mapping to the archived name and outlives the change.
-- **D2 Pictures are JPEG at CSS pixels.** Desktop 1280×800 and phone 390×844, visible part of the page (`--full-page` only when the changed part is below the fold). No `--hires`. Zero dependencies means no resizing library, so size is set by the viewport and the format. The target is about 50 KB a picture (measured on Acme during explore, **unverified** for JPEG at these sizes). The trial measures it.
+- **D2 Pictures are JPEG at CSS pixels.** Desktop 1280×800 and phone 390×844, visible part of the page (`--full-page` only when the changed part is below the fold). No `--hires`. Zero dependencies means no resizing library, so size is set by the viewport and the format. The target was about 50 KB a picture. Measured on Acme (2026-12-18): phone 20 to 56 KB, desktop 52 to 126 KB on busy pages, over the target. The fallback (webp or a smaller desktop size) is still open.
 - **D3 One question, decided by a script.** `visual.mjs offer --dir . --change <name>` returns `ask` or `no` with a reason:
   - `no` when the project isn't web-ui (`webUi`), or when `design.md` and `tasks.md` name files and none of them is a UI file.
   - `ask` when they name a UI file (pages, components, styles, or `ts`, `tsx`, `js`, `jsx`, `vue`, `svelte`, `css`, `html` under app, page or component folders), or name no files at all (unclear).
+  - Tests and helpers count as unclear. A plan with no screen file that still mentions a page, screen, component, form, menu or similar in words gets `ask` too (verify V3), since missing a screen costs more than one extra question.
   - The routing rule tells apply to run it at the start and ask only on `ask`. Testable without a model.
 - **D4 The skill does the looking, the script does the files.** `/kit:visual-check` drives the app (reuses a running dev server, else `npm run dev`, and stops only the server it started), logs in like the browser check, takes the pictures, reviews them, fixes layout mistakes and asks about taste. `visual.mjs` keeps a `manifest.json` (screens with desktop and phone files and a caption, fixes, mismatches), builds `index.html` from it (`visual.mjs page`) and prints its path. The skill opens it with the system's open command.
 - **D5 Spec mismatches are reported, never fixed.** Only overlap, broken layout and cut-off text are fixed without asking (the user's answer to the PRD review). A mismatch goes on the page and in the summary, and the user decides.
@@ -39,6 +40,8 @@
 - **D7 Public warning from the repository's visibility.** `visual.mjs visibility` asks `gh repo view --json visibility` (found through `locate.mjs`). `PUBLIC`, or no answer (no `gh`, no remote, not signed in), means the warning is shown. Only `PRIVATE` or `INTERNAL` skip it.
 - **D8 Routing rule wording**, in the Quality gates section: "At the start of `/openspec-apply-change` in a web-ui project, run `visual.mjs offer`. On `ask`, ask once whether to run `/kit:visual-check` when the build is done. Run it before `/kit:verify`. The user can ask for it at any time."
 - **D9 At most two fix-and-retake rounds per screen.** After the second retake, anything still wrong is reported on the results page and in the summary, not fixed. It keeps the picture tokens in check (user's choice at ready).
+- **D10 Keep choice asked once, at the end of the check.** It offers Claude picks, ask at close, or keep none, with the public warning there, and `/kit:close` follows it (`visual.mjs keep-mode`). In the Acme trial the user didn't want to answer at every close, and right after the check they have just seen the pictures.
+- **D11 Claude recommends, the page shows.** Up to 3 pictures with a reason each (`visual.mjs recommend`), at the top of the results page and sized like the rest, at most two to a row, each opening full size. In the trial the user couldn't see the pictures in the terminal and had to pick from file names.
 
 ## Risks / Trade-offs
 

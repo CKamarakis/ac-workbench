@@ -233,3 +233,24 @@ test('visual-check: a second keep replaces the first, and Windows paths and comp
   assert.equal(classify('supabase/functions/x.ts'), 'not-ui');
   assert.deepEqual(namedFiles('Add `Button.js`'), ['Button.js']);
 });
+
+test('visual-check: a screen named only in words still gets the question (verify V3)', () => {
+  const { d } = project({ tasks: '- [ ] 1.1 Write `db/migrations/0042_add.sql` for the new settings page\n' });
+  const o = offer({ dir: d, change: 'a-page' });
+  assert.equal(o.offer, 'ask');
+  assert.match(o.why, /mentions "page"/);
+});
+
+test('visual-check: after close the page shows what was kept, and pictures have their size (verify I2, I3)', () => {
+  const { d, rel } = checked({ archived: true });
+  // a real 2x1 PNG header for the size reader
+  const png = Buffer.alloc(33); png.writeUInt32BE(0x89504e47, 0); png.writeUInt32BE(1280, 16); png.writeUInt32BE(800, 20);
+  fs.writeFileSync(path.join(d, rel, 'visual', 'settings-desktop.jpg'), png);
+  keep({ dir: d, change: 'a-page', pick: 'settings-desktop.jpg' });
+  const html = fs.readFileSync(path.join(d, rel, 'visual', 'index.html'), 'utf8');
+  assert.match(html, /<h2>Kept with the change<\/h2>/);
+  assert.match(html, /<img src="settings-desktop\.jpg" width="1280" height="800"/);
+  assert.match(html, /settings-desktop\.jpg<\/code> · <strong>kept<\/strong>/);
+  keep({ dir: d, change: 'a-page', pick: '' });
+  assert.match(fs.readFileSync(path.join(d, rel, 'visual', 'index.html'), 'utf8'), /None: no pictures were kept/);
+});

@@ -33,6 +33,7 @@ const UI_FOLDER = /(^|\/)(app|pages?|components?|routes|views|layouts?|styles|ui
 const NOT_UI_FOLDER = /(^|\/)(api|server|db|database|migrations|scripts|supabase|\.github)\//;
 const TEST_FOLDER = /(^|\/)(tests?|__tests__)\//;
 const TEST = /\.(test|spec)\.\w+$/;
+const SCREEN_WORDS = /\b(pages?|screens?|components?|layouts?|buttons?|forms?|modals?|dialogs?|menus?|sidebars?|headers?|footers?|tabs?|UI)\b/i;
 const LIBRARIES = /^(Next|Node|Vue|Nuxt|React|Express|Three|Chart|D3|Ember|Backbone|Alpine|Solid|Svelte|Angular|Deno|Bun)\.js$/;
 
 /** 'ui', 'not-ui' or 'unclear' for one file named in the plan. A helper that pages may use is unclear (spec: "Unclear whether
@@ -65,6 +66,9 @@ export function offer({ dir, change }) {
   if (ui.length) return { offer: 'ask', why: `the plan names screen files: ${ui.slice(0, 5).join(', ')}${ui.length > 5 ? ` and ${ui.length - 5} more` : ''}`, files };
   const unclear = kinds.filter(x => x.k === 'unclear').map(x => x.f);
   if (unclear.length) return { offer: 'ask', why: `unclear whether a screen changes: the plan names helpers or tests that pages may use (${unclear.slice(0, 5).join(', ')})`, files };
+  // A screen named only in words still counts (verify V3): ask rather than miss it.
+  const words = SCREEN_WORDS.exec(['proposal.md', 'design.md', 'tasks.md'].map(f => read(path.join(c.path, f)) ?? '').join('\n'));
+  if (words) return { offer: 'ask', why: `the plan names no screen files, but mentions "${words[0]}", so a screen may change`, files };
   return { offer: 'no', why: `the plan names no screen files (${files.slice(0, 5).join(', ')}${files.length > 5 ? ', ...' : ''})`, files };
 }
 
@@ -101,16 +105,36 @@ export function readManifest(c) {
   return { screens, fixes: list('fixes'), mismatches: list('mismatches'), stillWrong: list('stillWrong'), taste: list('taste'), recommended, keepMode };
 }
 
+/** Width and height of a JPEG or PNG file, or null (verify I3: the page keeps its place while pictures load). */
+export function pictureSize(file) {
+  let b;
+  try { b = fs.readFileSync(file); } catch { return null; }
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 /** The results page as HTML (spec: "Results on one local page"). Text is escaped, pictures are local names checked by readManifest. */
-export function renderPage(change, m) {
+export function renderPage(change, m, { sizes = {}, kept = null } = {}) {
+  const dims = f => (sizes[f] ? ` width="${sizes[f].width}" height="${sizes[f].height}"` : '');
+  // After close, the pictures kept with the change lead the page (verify I2). Before, Claude's recommendation does.
+  if (kept) m = { ...m, recommended: kept.map(f => ({ file: f, why: (m.recommended ?? []).find(r => r.file === f)?.why ?? '' })) };
   const rec = new Set((m.recommended ?? []).map(r => r.file));
   const phones = new Set(m.screens.map(s => s.phone).filter(Boolean));
   // Recommended pictures sized like the screens below, at most two to a row (the user's ask in the Acme trial).
   const rows = recs => recs.reduce((acc, r, i) => (i % 2 ? acc[acc.length - 1].push(r) : acc.push([r]), acc), []);
   const shot = (s, k, label) => s[k]
-    ? `<figure${rec.has(s[k]) ? ' class="rec"' : ''}><a href="${esc(s[k])}" target="_blank" title="Open full size"><img src="${esc(s[k])}" alt="${esc(`${s.name}, ${label}`)}" loading="lazy"></a><figcaption>${esc(label)} · <code>${esc(s[k])}</code>${rec.has(s[k]) ? ' · <strong>recommended to keep</strong>' : ''}</figcaption></figure>`
+    ? `<figure${rec.has(s[k]) ? ' class="rec"' : ''}><a href="${esc(s[k])}" target="_blank" title="Open full size"><img src="${esc(s[k])}"${dims(s[k])} alt="${esc(`${s.name}, ${label}`)}" loading="lazy"></a><figcaption>${esc(label)} · <code>${esc(s[k])}</code>${rec.has(s[k]) ? ` · <strong>${kept ? 'kept' : 'recommended to keep'}</strong>` : ''}</figcaption></figure>`
     : `<figure class="none"><p>No ${esc(label.toLowerCase())} picture</p></figure>`;
   const section = (title, items, empty) => `<section><h2>${esc(title)}</h2>${items.length ? `<ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : `<p class="empty">${esc(empty)}</p>`}</section>`;
   return `<!DOCTYPE html>
@@ -145,7 +169,8 @@ export function renderPage(change, m) {
 <body>
 <h1>Visual check: ${esc(change)}</h1>
 <p class="lead">${m.screens.length} screen${m.screens.length === 1 ? '' : 's'}, ${m.fixes.length} fix${m.fixes.length === 1 ? '' : 'es'}, ${m.mismatches.length} mismatch${m.mismatches.length === 1 ? '' : 'es'} with the spec. This page stays on your computer.</p>
-${m.recommended?.length ? `<section><h2>Recommended to keep</h2><div class="recs">${rows(m.recommended).map(row => `<div class="row">${row.map(r => `<figure class="rec ${phones.has(r.file) ? 'phone' : 'desktop'}"><a href="${esc(r.file)}" target="_blank" title="Open full size"><img src="${esc(r.file)}" alt="${esc(r.file)}" loading="lazy"></a><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div>`).join('')}</div></section>` : ''}
+${kept && !kept.length ? '<section><h2>Kept with the change</h2><p class="empty">None: no pictures were kept.</p></section>' : ''}
+${m.recommended?.length ? `<section><h2>${kept ? 'Kept with the change' : 'Recommended to keep'}</h2><div class="recs">${rows(m.recommended).map(row => `<div class="row">${row.map(r => `<figure class="rec ${phones.has(r.file) ? 'phone' : 'desktop'}"><a href="${esc(r.file)}" target="_blank" title="Open full size"><img src="${esc(r.file)}"${dims(r.file)} alt="${esc(r.file)}" loading="lazy"></a><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div>`).join('')}</div></section>` : ''}
 ${section('What Claude fixed', m.fixes, 'Nothing needed fixing.')}
 ${section("Doesn't match the spec (not changed, your call)", m.mismatches, 'Everything matches the spec.')}
 ${m.stillWrong.length ? section('Still wrong after two tries (not fixed)', m.stillWrong, '') : ''}
@@ -165,7 +190,10 @@ export function page({ dir, change }) {
   const c = findChange(dir, change);
   const m = readManifest(c);
   const out = path.join(visualDir(c), 'index.html');
-  fs.writeFileSync(out, renderPage(c.change, m));
+  const sizes = Object.fromEntries(m.screens.flatMap(s => [s.desktop, s.phone]).filter(Boolean).map(f => [f, pictureSize(path.join(visualDir(c), f))]).filter(([, v]) => v));
+  let kept = null;
+  try { kept = JSON.parse(read(path.join(visualDir(c), 'kept.json')))?.kept ?? null; } catch { /* not kept yet */ }
+  fs.writeFileSync(out, renderPage(c.change, m, { sizes, kept }));
   return { path: out, url: pathToFileURL(out).href, rel: `${c.rel}/visual/index.html`, screens: m.screens.length, fixes: m.fixes.length, mismatches: m.mismatches.length };
 }
 
@@ -232,6 +260,7 @@ export function keep({ dir, change, pick }) {
   }
   // A local marker in the ignored working folder: a second /kit:close doesn't ask again, even when none were kept.
   fs.writeFileSync(path.join(visualDir(c), 'kept.json'), JSON.stringify({ kept: names }) + '\n');
+  page({ dir, change }); // the page now shows what was kept
   return { kept, folder: names.length ? `${c.rel}/pictures` : null };
 }
 

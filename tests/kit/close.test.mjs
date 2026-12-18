@@ -315,3 +315,15 @@ test('visual-check: a broken manifest is named at close, not skipped as no pictu
   const cli = spawnSync(process.execPath, [path.resolve('plugins/kit/scripts/close.mjs'), 'facts', '--dir', d], { encoding: 'utf8' });
   assert.match(cli.stdout, /pictures: can't read them: .*manifest\.json isn't valid JSON/);
 });
+
+test('change-close: from the main checkout, a change archived in its worktree is picked by default (loose end from the Acme trial)', () => {
+  const d = repo({ name: 'add-y' });
+  addChange(d, 'add-x'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'two');
+  archive(d, 'add-x', '2026-12-01'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'old archive');
+  const wt = path.join(d, '.claude', 'worktrees', 'add-y');
+  git(d, 'worktree', 'add', '-q', '-b', 'wt/add-y', wt);
+  archive(wt, 'add-y', '2026-12-18');
+  const f = facts({ dir: d });
+  assert.equal(f.change, 'add-y');
+  assert.match(f.archivedIn ?? '', /worktrees\/add-y$/);
+});

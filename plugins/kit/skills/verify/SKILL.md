@@ -98,7 +98,7 @@ If it prints `error:`, show it and stop.
 In a web-ui project, the report may list one advisory item, `H:browser`: "a browser check is worth it", when the change adds a page or route, or new input handling (pointer, touch, key, wheel, gesture, paste, mouse, drag or drop handlers). It names what it found. Tell the user and offer the check; run it only on a yes. Those are the changes where bugs showed up after the build on Acme (`evals/trials/m12-t5-browser-check-thresholds.md`). The item goes away once a browser check is recorded.
 
 1. Start the app with `npm run dev`, or reuse one that's already running, and wait until the page responds.
-2. With the Playwright CLI skill, log in using the test credentials named in `.env.local` (e.g. `KIT_TRIAL_EMAIL` / `KIT_TRIAL_PASSWORD`). Read them from the file, and never print them.
+2. With the Playwright CLI skill, log in using the test credentials named in `.env.local` (e.g. `KIT_TRIAL_EMAIL` / `KIT_TRIAL_PASSWORD`). Read them from the file, and never print them: let the shell read the value into the command, and send `fill`'s output to `/dev/null`, since the CLI prints the value it typed.
 3. Walk the flows this change touches, including pages behind login: click, use the keyboard (Tab, arrows, Escape), and check different widths when layout matters.
 4. Save screenshots into `openspec/changes/<name>/browser/`.
 5. Record the outcome. Issues are always advisory and never block:

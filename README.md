@@ -17,8 +17,6 @@ A Claude Code kit for building products. You write down an idea, and the kit hel
 
 You need [Claude Code](https://code.claude.com), [Node](https://nodejs.org) and [git](https://git-scm.com).
 
-**Tip:** try it on a throwaway project first, like a copy of a small app or an empty folder. You'll see everything it adds before you use it on real work.
-
 1. **Once per machine,** add the kit's marketplace (this enables nothing by itself):
    ```bash
    claude plugin marketplace add CKamarakis/ac-workbench

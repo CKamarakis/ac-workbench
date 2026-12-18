@@ -46,6 +46,9 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 | A decision answered | `answer --match <words of the question> --answer <a>` (moves it to the drift log) |
 | A link | `link --id <ID> --kind notes\|prd\|changes\|branches --value <v>` (a PRD as `<slug>`, `<slug>/<part>` or its path; one that doesn't exist is refused) |
 | A change of direction | `drift --what <t> --why <t> --alt <on-plan alternative> --impact <t>` |
+| This session's track (kept per worktree, never committed) | `track` shows it; `track --set <ID or explore slug>`; `track --clear` |
+| Off-track work just done (a bug fix, a quick change the user asked for) | `note --id <track ID> --text <one line>` (dated, under that milestone's Notes; no question first) |
+| One track's Now | `now --id <ID> --text <t>` (one `Now:` line in that milestone's file; the report lists it under Now) |
 
 - **Order and scope are the user's.** If you think the order should change, say so with the reason, and change nothing without a yes. Same for adding, dropping or reshaping milestones.
 - **Write in the user's words**, short: a title of 2-5 words, a one-line goal, tasks a test or a person could check.
@@ -60,7 +63,8 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
   - **Switch:** first draft the resume note for the milestone being left, from its last done task, next task and any open linked change, each task by number and text, e.g. `stopped after T3 List view; next T4 Save to the API; open change a-api`. Show it and ask: keep, correct or skip. Then `decide --switch-to <ID> --why <reason> [--resume <the note>]` (no `--resume` when skipped), and offer to update Now.
 - **A milestone is paused without a checkpoint:** offer the same drafted resume note (`resume --id <ID> --text <t>`), keep, correct or skip.
 - **More than two milestones active:** `check` says so in one tidy-up line. Mention it once; never block.
-- **Work goes off the plan:** offer a drift entry (what, why, the on-plan alternative, impact).
+- **Work goes off the plan:** the user's word wins. Do what they asked without stopping, then add one `note` line to this session's track. A drift entry is only for a change to the roadmap itself (order, scope, a new or dropped milestone), on the user's yes.
+- **Several sessions at once:** each edits only its own track's milestone file (`note`, `now --id`, `tick`). Leave roadmap.md's Now and other milestones' files to their own sessions, so worktrees merge without clashes.
 - **`check` lists unplanned work** (an active change no milestone links to): offer to link it, or a drift entry.
 
 ## Rules

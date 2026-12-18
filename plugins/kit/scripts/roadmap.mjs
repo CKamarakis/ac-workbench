@@ -20,6 +20,9 @@
 //   answer   --match <text> --answer <a> [--by user] [--date YYYY-MM-DD]
 //   link     --id <ID> --kind notes|prd|changes|branches --value <v>
 //   drift    --what <t> --why <t> [--alt <t>] [--impact <t>] [--by user] [--date YYYY-MM-DD]
+//   track    [--set <ID|explore slug> | --clear]            (this worktree's track, kept in its git folder)
+//   note     --id <ID> --text <t> [--date YYYY-MM-DD]        (an off-track line under the milestone's Notes)
+//   now      --id <ID> --text <t>                            (the milestone's own Now line)
 // Exit codes: 0 ok (also with findings), 1 error.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,6 +51,8 @@ const DONE_NOTE = /\s*\(done (\d{4}-\d{2}-\d{2})\)$/;
 // A milestone's checkpoint: after a task, or after a change is archived (tracks D1).
 const CHECKPOINT = /^(?:T(\d+)|archive ([A-Za-z0-9][\w.-]*))$/;
 const RESUME = /^Resume:\s*(.*)$/;
+// A milestone's own Now line, under ## Notes (agent-tracks D5).
+const NOWLINE = /^Now:\s*(.*)$/;
 // More than this many active milestones gets one tidy-up line (spec "More than two active milestones").
 export const TRACK_CAP = 2;
 const WAIT = /^- \[([^\]]+)\] (.+?) \(proposed (\d{4}-\d{2}-\d{2})\)$/;
@@ -82,7 +87,7 @@ function readMilestone(file, folder) {
   const fm = parseFrontmatter(raw);
   const offset = fm.hasFrontmatter ? raw.slice(0, raw.length - fm.body.length).split('\n').length - 1 : 0;
   const tasks = [], badTasks = [];
-  let goal = null, goalLine = null, resume = null, heading = null, inComment = false;
+  let goal = null, goalLine = null, resume = null, nowLine = null, heading = null, inComment = false;
   fm.body.split('\n').forEach((l, k) => {
     const line = offset + k + 1;
     // Lines inside a multi-line <!-- ... --> comment are nobody's goal (verify finding).
@@ -99,6 +104,7 @@ function readMilestone(file, folder) {
     } else if (/^\s*- \[/.test(l)) badTasks.push({ text: l, line });
     // The resume note is the `Resume:` line under ## Notes only; the same words elsewhere are the user's (verify finding).
     else if (heading === 'Notes' && RESUME.test(l)) resume = RESUME.exec(l)[1].trim();
+    else if (heading === 'Notes' && NOWLINE.test(l)) nowLine = NOWLINE.exec(l)[1].trim();
     // The goal is the first plain line before any heading, so a note or a link line is never taken for it (verify finding).
     else if (!goal && heading === null && l.trim() && !/^#/.test(l) && !isComment(l)) { goal = l.trim(); goalLine = k; }
   });
@@ -106,7 +112,7 @@ function readMilestone(file, folder) {
   const list = v => (Array.isArray(v) ? v : v ? [v] : []);
   return {
     file: `${folder}/${path.basename(file)}`, folder, ok: fm.ok, error: fm.error ?? null,
-    id: d.id ?? null, title: d.title ?? null, status: d.status ?? null, goal, goalLine, resume,
+    id: d.id ?? null, title: d.title ?? null, status: d.status ?? null, goal, goalLine, resume, now: nowLine,
     checkpoint: parseCheckpoint(d.checkpoint),
     links: Object.fromEntries(LINK_KINDS.map(k => [k, list(d[k])])), tasks, badTasks, data: d, body: fm.body,
   };
@@ -294,7 +300,7 @@ export function reportRoadmap(p, check = checkRoadmap(p), { archived = new Set()
       id: r.id, title: r.title, status: r.status, done: r.done, total: r.total,
       last: last ? { n: last.n, text: last.text, date: last.doneDate } : null,
       next: next ? { n: next.n, text: next.text } : null,
-      resume: m.resume,
+      resume: m.resume, now: m.now,
       checkpoint: cp ? { after: checkpointLabel(cp), raw: cp.raw, reached: checkpointReached(m, archived) } : null,
     };
   });
@@ -312,7 +318,9 @@ export function reportRoadmap(p, check = checkRoadmap(p), { archived = new Set()
     const planned = r => r.status === 'planned' && !ids.has(r.id);
     alt = base.rows.slice(at + 1).find(planned) ?? base.rows.find(planned) ?? null;
   }
-  return { ...base, tracks, marks, checkpoints, alternative: alt ? { id: alt.id, title: alt.title, status: alt.status } : null };
+  // Each open milestone's own Now line (agent-tracks D5).
+  const trackNow = base.rows.filter(r => !FINISHED.includes(r.status)).map(r => byId.get(r.id)).filter(m => m?.now).map(m => ({ id: m.id, text: m.now }));
+  return { ...base, tracks, marks, checkpoints, trackNow, alternative: alt ? { id: alt.id, title: alt.title, status: alt.status } : null };
 }
 
 function baseReport(p, check) {
@@ -377,7 +385,112 @@ export function newRoadmap(root) {
   if (fs.existsSync(mainFile(root))) throw new Error('a roadmap already exists here');
   for (const sub of ['milestones', 'done']) fs.mkdirSync(path.join(rdir(root), sub), { recursive: true });
   for (const f of ['roadmap.md', 'drift-log.md']) fs.copyFileSync(path.join(TEMPLATES, f), path.join(rdir(root), f));
+  ensureUnion(root);
   return { created: 'roadmaps/', ...after(root) };
+}
+
+/** roadmaps/.gitattributes keeps both sides when two branches add drift rows (agent-tracks D6). */
+export const UNION_LINE = 'drift-log.md merge=union';
+export function ensureUnion(root) {
+  const file = path.join(rdir(root), '.gitattributes');
+  const cur = read(file) ?? '';
+  if (cur.split('\n').some(l => l.trim() === UNION_LINE)) return false;
+  fs.writeFileSync(file, `${cur.replace(/\n*$/, cur ? '\n' : '')}${UNION_LINE}\n`);
+  return true;
+}
+
+// ---------- session track (agent-tracks D1, D2) ----------
+
+const gitOut = (projectDir, args) => {
+  const r = spawnSync(locate('git')?.path ?? 'git', args, { cwd: projectDir, encoding: 'utf8', timeout: 30000 });
+  return r.status === 0 ? r.stdout.trim() : null;
+};
+/** The worktree's own git folder holds the remembered track, so it is never committed (D1). */
+export function trackFile(projectDir) {
+  const g = gitOut(projectDir, ['rev-parse', '--git-dir']);
+  return g ? path.join(path.resolve(projectDir, g), 'kit-track') : null;
+}
+export function currentBranch(projectDir) {
+  const b = gitOut(projectDir, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  return b && b !== 'HEAD' ? b : null;
+}
+const exploreExists = (root, slug) => /^[a-z0-9][a-z0-9-]*$/.test(slug) && fs.existsSync(path.join(root, 'explore', `${slug}.md`));
+
+/** A milestone that isn't finished, or an explore record, as a track; null when it is neither. */
+function asTrack(p, id, source) {
+  const m = p.milestones.find(x => x.id === id && !FINISHED.includes(x.status));
+  if (m) return { kind: 'milestone', id: m.id, title: m.title, source, changes: m.links.changes, prd: m.links.prd, branches: m.links.branches };
+  if (exploreExists(p.root, id)) return { kind: 'explore', id, title: id, source };
+  return null;
+}
+
+/** The session's track (D2): named, remembered, from the branch, or the only active milestone; null when unknown. */
+export function resolveTrack(projectDir, p, { named = null, file, branch } = {}) {
+  if (!p?.exists) return null;
+  if (named) return asTrack(p, named, 'named');
+  const f = file === undefined ? trackFile(projectDir) : file;
+  const kept = f ? (read(f) ?? '').trim() : '';
+  const remembered = kept ? asTrack(p, kept, 'remembered') : null;
+  if (remembered) return remembered;
+  const b = branch === undefined ? currentBranch(projectDir) : branch;
+  if (b) {
+    const m = p.milestones.find(x => !FINISHED.includes(x.status) && (x.links.branches.includes(b) || x.links.changes.includes(b)));
+    if (m) return asTrack(p, m.id, 'branch');
+  }
+  const active = p.milestones.filter(x => x.status === 'active');
+  return active.length === 1 ? asTrack(p, active[0].id, 'only active') : null;
+}
+
+/** `track`: show, set or clear the remembered track of this worktree. */
+export function trackCmd(projectDir, root, { set, clear = false, file } = {}) {
+  const p = need(root);
+  const f = file === undefined ? trackFile(projectDir) : file;
+  if (set !== undefined || clear) {
+    if (!f) throw new Error('not a git repository: the track is kept in the git folder, so nothing was remembered');
+    if (clear) { try { fs.unlinkSync(f); } catch { /* none kept */ } return { cleared: true, track: resolveTrack(projectDir, p, { file: f }) }; }
+    const t = asTrack(p, String(set ?? '').trim(), 'remembered');
+    if (!t) throw new Error(`"${set}" is not an open milestone or an explore record; nothing remembered`);
+    fs.writeFileSync(f, `${t.id}\n`);
+    return { set: t.id, track: t };
+  }
+  const active = p.milestones.filter(x => x.status === 'active').map(x => ({ id: x.id, title: x.title }));
+  return { track: resolveTrack(projectDir, p, { file: f }), active };
+}
+
+/** Adds a line at the end of the milestone's ## Notes, or replaces the line `pattern` matches (D5). */
+function withNotesLine(body, line, pattern = null) {
+  const lines = body.split('\n');
+  const h = lines.findIndex(l => /^##\s+Notes\s*$/.test(l));
+  if (h < 0) return `${body.replace(/\s*$/, '')}\n\n## Notes\n\n${line}\n`;
+  let end = lines.findIndex((l, i) => i > h && /^##\s/.test(l));
+  if (end < 0) end = lines.length;
+  const old = pattern ? lines.findIndex((l, i) => i > h && i < end && pattern.test(l)) : -1;
+  if (old >= 0) { lines[old] = line; return lines.join('\n'); }
+  let at = end;
+  while (at > h + 1 && lines[at - 1].trim() === '') at--;
+  const sec = lines.slice(h + 1, at);
+  const add = sec.length ? [line] : ['', line];
+  return [...lines.slice(0, at), ...add, ...(end < lines.length ? [''] : []), ...lines.slice(end)].join('\n').replace(/\n*$/, '\n');
+}
+
+/** An off-track note: one dated line in the track's own file, never a stop (D5, D7). */
+export function addNote(root, { id, text, date = today() }) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) throw new Error('--text is required; nothing written');
+  const p = need(root);
+  const m = milestoneOf(p, id);
+  writeMilestone(root, m, m.data, withNotesLine(m.body, `- ${date} ${t}`));
+  return { id: m.id, note: t, ...after(root) };
+}
+
+/** The milestone's own Now line, replacing an older one (D5). */
+export function setMilestoneNow(root, { id, text }) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) throw new Error('--text is required; Now is left as it is');
+  const p = need(root);
+  const m = milestoneOf(p, id);
+  writeMilestone(root, m, m.data, withNotesLine(m.body, `Now: ${t}`, NOWLINE));
+  return { id: m.id, now: t, ...after(root) };
 }
 
 /** Next free ID: one more than the highest `M<n>` used by any milestone file or order line (never reused). */
@@ -690,6 +803,7 @@ export function addDrift(root, { date = today(), what, why, alt = '-', impact = 
   const file = path.join(rdir(root), 'drift-log.md');
   const cur = read(file) ?? read(path.join(TEMPLATES, 'drift-log.md'));
   fs.writeFileSync(file, cur.replace(/\n*$/, '\n') + `| ${[date, what, why, alt, impact, by].map(cell).join(' | ')} |\n`);
+  ensureUnion(root);
   return { appended: date, ...after(root) };
 }
 
@@ -745,7 +859,7 @@ export function formatReport(r, g = { tidy: [], unplanned: [], notes: [] }) {
     out.push('', ...formatTracks(tracks, r.alternative));
     for (const k of r.checkpoints ?? []) out.push(`  ${checkpointLine(k)}`);
   }
-  out.push('', 'Now', ...(r.now.length ? r.now.map(l => `  ${l}`) : ['  (empty)']));
+  out.push('', 'Now', ...(r.now.length ? r.now.map(l => `  ${l}`) : ['  (empty)']), ...(r.trackNow ?? []).map(t => `  ${t.id}: ${t.text}`));
   out.push('', 'Waiting on you', `  Blocking now (${r.blocking.length})`);
   for (const w of r.blocking) out.push(`    ${w.milestone}  ${w.question}  proposed ${w.date}`);
   out.push(`  Later (${r.later.length})`);
@@ -760,6 +874,13 @@ export function formatReport(r, g = { tidy: [], unplanned: [], notes: [] }) {
   if (r.loose?.unreadable) out.push('', "Loose ends: loose-ends.md can't be read (merge conflict or hand edit?): fix it from git");
   else if (r.loose?.open) out.push('', `Loose ends: ${r.loose.open} open (${r.loose.important} important): /kit:loose-ends`);
   return out.join('\n');
+}
+
+export function formatTrack(r) {
+  if (r.cleared) return `track cleared${r.track ? ` (now ${r.track.id}, from ${r.track.source})` : ''}`;
+  if (r.set) return `this session's track: ${r.set} ${r.track.title}`;
+  if (r.track) return `this session's track: ${r.track.id} ${r.track.title} (from ${r.track.source})`;
+  return `no track for this session${r.active?.length ? `; active: ${r.active.map(a => `${a.id} ${a.title}`).join(', ')}` : ''}. Set one with "roadmap.mjs track --set <ID>"`;
 }
 
 // ---------- CLI ----------
@@ -798,12 +919,15 @@ function run(o) {
     case 'drop-task': return dropTask(root, { id: o.id, task: o.task, reason: o.reason, date: o.date ?? today() });
     case 'edit-task': return editTask(root, { id: o.id, task: o.task, text: o.text });
     case 'order': return setOrder(root, { ids: csv(o.ids) });
-    case 'now': return setNow(root, { text: o.textFile ? fs.readFileSync(o.textFile, 'utf8') : o.text ?? '' });
+    case 'now': if (o.id) return setMilestoneNow(root, { id: o.id, text: o.text ?? '' });
+      return setNow(root, { text: o.textFile ? fs.readFileSync(o.textFile, 'utf8') : o.text ?? '' });
     case 'wait': return addWaiting(root, { milestone: o.milestone, question: o.question, date: o.date ?? today() });
     case 'answer': return resolveWaiting(root, { match: o.match, answer: o.answer, by: o.by ?? 'user', date: o.date ?? today() });
     case 'link': return link(root, { id: o.id, kind: o.kind, value: o.value });
     case 'drift': return addDrift(root, { date: o.date ?? today(), what: o.what, why: o.why, alt: o.alt ?? '-', impact: o.impact ?? '-', by: o.by ?? 'user' });
-    default: throw new Error(`unknown command "${o.cmd ?? ''}" (check, report, new, add, edit, status, task, tick, drop-task, edit-task, checkpoint, decide, resume, order, now, wait, answer, link, drift)`);
+    case 'track': return trackCmd(dir, root, { set: o.set, clear: Boolean(o.clear) });
+    case 'note': return addNote(root, { id: o.id, text: o.text, date: o.date ?? today() });
+    default: throw new Error(`unknown command "${o.cmd ?? ''}" (check, report, new, add, edit, status, task, tick, drop-task, edit-task, checkpoint, decide, resume, order, now, wait, answer, link, drift, track, note)`);
   }
 }
 
@@ -823,7 +947,9 @@ function format(cmd, r) {
     'drop-task': () => `${r.id}: ${r.task} dropped`,
     'edit-task': () => `${r.id}: ${r.task} text changed`,
     order: () => `order: ${r.order.join(', ')}`,
-    now: () => 'Now updated',
+    now: () => (r.id ? `${r.id}: Now: ${r.now}` : 'Now updated'),
+    note: () => `${r.id}: note added`,
+    track: () => formatTrack(r),
     wait: () => `waiting on you: ${r.waiting} item(s)`,
     answer: () => `answered "${r.answered}" -> ${r.answer} (recorded in drift-log.md)`,
     link: () => `${r.id}: ${r.kind} = ${r[r.kind].join(', ')}`,

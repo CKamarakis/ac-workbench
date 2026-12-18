@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { knowledgeDir, listKnowledge, prdLink } from './knowledge.mjs';
-import { parseRoadmap, checkRoadmap, reportRoadmap, gitFindings, FINISHED } from './roadmap.mjs';
+import { parseRoadmap, checkRoadmap, reportRoadmap, gitFindings, resolveTrack, FINISHED } from './roadmap.mjs';
 import { readKnowledge, isNewProject } from './next.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { readDecisions } from './decisions.mjs';
@@ -279,7 +279,7 @@ export function mismatches({ roadmap, report, changes, knowledge, archived, bran
  * Every fact /kit:status shows. `git`: path to git, or null to skip git. `openspec`: whether the OpenSpec CLI was
  * found (the facts are read from the files; the CLI's absence is reported so the user can fix it).
  */
-export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec = Boolean(locate('openspec')), now = Date.now() } = {}) {
+export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec = Boolean(locate('openspec')), now = Date.now(), track: named = null, trackOpts = {} } = {}) {
   dir = path.resolve(dir);
   const kroot = knowledgeDir(dir);
   const roadmapRel = posix(path.relative(dir, path.join(kroot, 'roadmaps')));
@@ -313,7 +313,14 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
   const { next, after } = nextAndAfter(ctx);
   let explores = [];
   try { explores = listRecords(dir); } catch { /* no explore folder */ }
-  const nowAll = [...nowRows(ctx), ...exploreRows(explores, knowledge.dir)];
+  // agent-tracks: the session's track goes first in Now, marked "this session".
+  let track = null;
+  // One active milestone and nothing remembered or named: no track, as before (agent-tracks "nothing changes").
+  try { track = roadmap.exists ? resolveTrack(dir, roadmap, { named, ...trackOpts }) : null; } catch { track = null; }
+  if (track?.source === 'only active') track = null;
+  const mine = r => track && ((r.kind === 'milestone' && r.id === track.id) || (r.kind === 'explore' && r.explore === track.id));
+  const nowAll = [...nowRows(ctx), ...exploreRows(explores, knowledge.dir)].map(r => (mine(r) ? { ...r, thisSession: true } : r))
+    .sort((a, b) => Number(Boolean(b.thisSession)) - Number(Boolean(a.thisSession)));
   const sections = {
     now: cap(nowAll),
     // With or without a roadmap: notes are never rows, only a plain count (flexible-handoffs D7).
@@ -341,6 +348,7 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
       archived: archived.slice(0, CAP).map(a => ({ change: a.change, date: a.date, source: `openspec/changes/archive/${a.folder}/` })),
     },
     roadmap: roadmap.exists,
+    track: track ? { id: track.id, title: track.title, kind: track.kind, source: track.source } : null,
     sections,
     mismatches: mismatches({ roadmap, report, changes, knowledge, archived, branches, findings, roadmapRel, loose }),
     notes: [...(findings?.notes ?? []), ...explores.filter(r => r.state === 'unreadable').map(r => r.error)],
@@ -361,12 +369,13 @@ const TITLES = { now: 'Now', next: 'Next', said: "We said we'd do", loose: 'Loos
 export function format(s) {
   const o = s.overview;
   const out = [`Project   ${o.description.path ?? (o.description.notDescribed ? `Project not described yet: ${o.description.fix}` : `no description found (looked for ${o.description.looked.join(', ')}; ${o.description.fix})`)}`,
-    `Built     ${o.built.count} capabilities${o.built.newest.length ? `; newest: ${o.built.newest.join(', ')}` : ''}`];
+    `Built     ${o.built.count} capabilities${o.built.newest.length ? `; newest: ${o.built.newest.join(', ')}` : ''}`,
+    ...(s.track ? [`Track     this session: ${s.track.id} ${s.track.title} (from ${s.track.source})`] : [])];
   for (const [k, title] of Object.entries(TITLES)) {
     const sec = s.sections[k];
     out.push('', title);
     if (!sec.rows.length && !sec.counts?.length && !sec.noteCount) out.push(`  ${sec.note ?? '(none)'}`);
-    for (const r of sec.rows) out.push(`  ${r.item} | ${Array.isArray(r.left) ? r.left.join('; ') || '-' : r.left} | ${r.status} | ${r.source}${r.answer ? ` | ${r.answer}` : ''}`);
+    for (const r of sec.rows) out.push(`  ${r.item}${r.thisSession ? ' (this session)' : ''} | ${Array.isArray(r.left) ? r.left.join('; ') || '-' : r.left} | ${r.status} | ${r.source}${r.answer ? ` | ${r.answer}` : ''}`);
     if (sec.more) out.push(`  +${sec.more} more`);
     // flexible-handoffs D7: a plain count, no call to action.
     if (sec.noteCount) out.push(`  + ${sec.noteCount} note${sec.noteCount === 1 ? '' : 's'}`);
@@ -392,7 +401,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const args = process.argv.slice(2);
     const di = args.indexOf('--dir');
-    const s = projectStatus(di >= 0 ? args[di + 1] : process.cwd());
+    const ti = args.indexOf('--track');
+    const s = projectStatus(di >= 0 ? args[di + 1] : process.cwd(), ti >= 0 ? { track: args[ti + 1] } : {});
     console.log(args.includes('--json') ? JSON.stringify(s, null, 2) : format(s));
   } catch (e) {
     console.error(`error: ${e.message}`);

@@ -15,7 +15,7 @@ import { verifyStatus } from './verify.mjs';
 import { decisionStatus, openLine, archivedOpen, archivedLine } from './decisions.mjs';
 import { readLooseEnds, isOpen as looseOpen } from './loose-ends.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
-import { parseRoadmap, reportRoadmap, archivedNames } from './roadmap.mjs';
+import { parseRoadmap, reportRoadmap, archivedNames, resolveTrack } from './roadmap.mjs';
 
 const lane = (map, phase) => map.lanes.find(l => l.phase === phase) ?? { phase, owner: null, alternatives: [] };
 // The command a reason names for a phase: its lane owner's, not a hard-coded one; null when no tool owns it, and the
@@ -173,7 +173,7 @@ export function oldSkillsLine(layout) {
  *   statusOf: name -> { artifacts: [{ id, status }], isPlanningComplete }               (openspec status --json)
  *   map: laneMap(registry)
  */
-export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null }) {
+export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null, track = null, activeMilestones = [] }) {
   if (openspec?.unavailable) {
     return { phase: 'setup', owner: 'kit', use: openspec.unavailable === 'failed' ? 'openspec list' : '/kit:setup', alternatives: [], reason: openspec.unavailable === 'failed'
       ? "This project uses OpenSpec, and the openspec program is installed, but its answer couldn't be read (it may be slow, or printed an error). Run `openspec list` to see what it says."
@@ -183,8 +183,15 @@ export function suggest({ openspec, statusOf, map, knowledge = null, changedSinc
     return { phase: 'setup', owner: 'kit', use: '/kit:start', alternatives: [], reason: 'No OpenSpec here yet: set the project up first.' };
   }
   // Every change in `openspec list` is unarchived; "complete" only means all tasks are ticked (verify + archive still due).
-  const active = (openspec.changes ?? []).filter(c => c.status !== 'archived')
+  const all = (openspec.changes ?? []).filter(c => c.status !== 'archived')
     .sort((a, b) => String(b.lastModified).localeCompare(String(a.lastModified)));
+  // agent-tracks D4: on a milestone track, only the changes linked to it are this session's; the rest belong to other tracks.
+  const onMilestone = track?.kind === 'milestone' && !change;
+  const active = onMilestone ? all.filter(c => (track.changes ?? []).includes(c.name)) : all;
+  // agent-tracks D3: two or more active milestones and no track: ask once which one this session is on.
+  if (!track && !change && !explore && activeMilestones.length >= 2) {
+    return { phase: 'choose', owner: null, use: 'pick a track', alternatives: [], reason: `${activeMilestones.length} milestones are active and this session has no track yet. Ask the user which one this session is on, then remember it with "roadmap.mjs track --set <ID>".`, choose: activeMilestones.map(m => `${m.id} ${m.title}`), track: null };
+  }
   // A name that isn't active counts only when something is (verify C3): with nothing active, "Nothing open" applies.
   const named = change && active.some(c => c.name === change) ? change : null;
   const { suggestion, warnings, waiting } = prdSuggest({ knowledge, map, activeCount: active.length, activeName: named ?? active[0]?.name, changedSince });
@@ -193,14 +200,16 @@ export function suggest({ openspec, statusOf, map, knowledge = null, changedSinc
   const questions = questionsLine(knowledge);
   const withWarnings = s => ({ ...s, ...blockedBy(loose, s.change), ...(questions ? { questions } : {}), ...(docs ? { docs } : {}), ...(worktree ? { worktree } : {}), ...(oldSkills ? { oldSkills } : {}), ...(waiting ? { waiting } : {}), ...(archivedLine(archived) ? { archived: archivedLine(archived) } : {}), ...(warnings.length ? { warnings } : {}) });
   // With a change named, a PRD step wins only when it is about that change (verify C1).
-  if (suggestion && (!named || suggestion.change === named)) return withWarnings(suggestion);
+  // On a milestone track, a PRD step counts only when it is about this track (its change or its PRD link).
+  const ours = sg => !onMilestone || (sg.change && active.some(c => c.name === sg.change)) || (sg.prd && (track.prd ?? []).some(p => String(sg.prd).endsWith(p)));
+  if (suggestion && (!named || suggestion.change === named) && ours(suggestion)) return withWarnings(tagged(suggestion, track));
   // kit-status D6: next works inside one item. Several active changes and none named -> the user picks one.
   if (change && !named && active.length) return withWarnings(chooseStep(active, `No active change named "${change}".`));
   if (!named && active.length > 1) return withWarnings(chooseStep(active, `${active.length} changes are active.`));
   const picked = named ? active.filter(c => c.name === named) : active;
   const leftover = leftoverCount(knowledge, archived, loose);
-  if (!active.length) return withWarnings(outsideChange({ map, explores, explore, roadmap, leftover, fresh: isNewProject({ knowledge, explores }) }));
-  return withWarnings(openspecSuggest({ active: picked, statusOf, map, verifyOf, decisionsOf }));
+  if (!active.length) return withWarnings(tagged(outsideChange({ map, explores, explore: explore ?? (track?.kind === 'explore' ? track.id : null), roadmap, leftover, fresh: isNewProject({ knowledge, explores }), track: track?.kind === 'milestone' ? track : null }), track));
+  return withWarnings(tagged(openspecSuggest({ active: picked, statusOf, map, verifyOf, decisionsOf }), track));
 }
 
 /**
@@ -221,9 +230,11 @@ const leftoverText = l => (l?.total ? ` ${l.total} item${l.total === 1 ? '' : 's
  * No active change (explore-stage D4): the explore stage, then the roadmap's next step, then "Nothing open".
  *   explores: listRecords(dir); roadmap: reportRoadmap(parseRoadmap(...)) or null.
  */
-export function outsideChange({ map, explores = [], explore = null, roadmap = null, leftover = null, fresh = false }) {
+export function outsideChange({ map, explores = [], explore = null, roadmap = null, leftover = null, fresh = false, track = null }) {
   // Unreadable records are skipped here (suggest reports them as warnings, verify C1).
-  const open = explores.filter(r => OPEN_EXPLORE.includes(r.state));
+  // On a milestone track, explores belong to other tracks unless one is named (agent-tracks D4).
+  const open = track && !explore ? [] : explores.filter(r => OPEN_EXPLORE.includes(r.state));
+  if (track && roadmap?.exists) return trackStep({ map, roadmap, track, leftover });
   const named = explore ? open.find(r => r.slug === explore) : null;
   // A name that matches no open explore is said, like --change (verify C6).
   if (explore && !named && open.length) {
@@ -254,6 +265,24 @@ export function outsideChange({ map, explores = [], explore = null, roadmap = nu
   const see = cmd(map, 'status'), reorder = cmd(map, 'roadmap');
   const hint = see ? ` Run ${see} to see what's next${reorder ? `, or ${reorder} to change the order` : ''}.` : reorder ? ` Run ${reorder} to change the order.` : '';
   return step(map, 'status', `Nothing open.${more}${hint}`);
+}
+
+/** The step for a milestone track with no change of its own (agent-tracks D4): its next task, the last one, or out of tasks. */
+export function trackStep({ map, roadmap, track, leftover = null }) {
+  const more = leftoverText(leftover);
+  const cur = roadmap.rows.find(x => x.id === track.id);
+  const others = roadmap.rows.filter(r => r.id !== track.id && ['active', 'paused', 'planned'].includes(r.status)).map(r => `${r.id} ${r.title}`);
+  if (!cur?.left.length) {
+    return { ...step(map, 'roadmap', `For ${track.id}: ${track.title} has no open tasks left. Ask the user what to pick next: mark ${track.id} done${cmd(map, 'roadmap') ? ` with ${cmd(map, 'roadmap')}` : ''}, add a task, or move this session to another track.${more}`, { milestone: track.id }), choose: others };
+  }
+  const t0 = cur.left[0];
+  const last = cur.left.length === 1 ? ` It's the last open task on ${track.id}.` : '';
+  return step(map, 'brainstorm', `For ${track.id}: next is T${t0.n} ${t0.text} (${track.title}).${last}${cmd(map, 'brainstorm') ? ` Start with ${cmd(map, 'brainstorm')}.` : ''}${more}`, { milestone: track.id, task: `T${t0.n}`, ...(last ? { last: true } : {}) });
+}
+
+/** Adds the session's track to a step, so every answer says which track it is for (agent-tracks). */
+function tagged(s, track) {
+  return track && track.source !== 'only active' ? { ...s, track: { id: track.id, title: track.title, source: track.source } } : s;
 }
 
 /** Several items under way (spec skill-routing "Several active changes"): list them; the skill asks which one. */
@@ -320,7 +349,7 @@ function openspecStep({ active, statusOf, map, verifyOf, decisionsOf }) {
 }
 
 export function format(s) {
-  const lines = [`Next: ${s.use}`, `  why:   ${s.reason}`, `  phase: ${s.phase}${s.owner ? ` (owner: ${s.owner})` : ''}`];
+  const lines = [...(s.track ? [`Track: ${s.track.id} ${s.track.title} (from ${s.track.source})`] : []), `Next: ${s.use}`, `  why:   ${s.reason}`, `  phase: ${s.phase}${s.owner ? ` (owner: ${s.owner})` : ''}`];
   if (s.prd) lines.push(`  prd:   ${s.prd}`);
   if (s.then) lines.push(`  then:  ${s.then}`);
   if (s.open) lines.push(`  open:  ${s.open}`);
@@ -449,6 +478,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const dir = path.resolve(di >= 0 ? args[di + 1] : process.cwd());
   const ei = args.indexOf('--explore');
   const explore = ei >= 0 ? args[ei + 1] : null;
+  const ti = args.indexOf('--track');
+  const named = ti >= 0 ? args[ti + 1] : null;
   const ci = args.indexOf('--change');
   const change = ci >= 0 ? args[ci + 1] : null;
   const ri = args.indexOf('--registry');
@@ -457,9 +488,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const openspec = fs.existsSync(path.join(dir, 'openspec')) ? (openspecJson('list --json', dir) ?? { root: null, changes: [], unavailable: locate('openspec') ? 'failed' : 'missing' }) : { root: null, changes: [] };
   let docs = null;
   try { docs = docsLine(pageStatus(dir), pageStatus(dir, REPORTS_PAGE)); } catch { /* no docs reminder */ }
+  let track = null, activeMilestones = [];
+  try {
+    const p = parseRoadmap(knowledgeDir(dir));
+    if (p.exists) {
+      const t = resolveTrack(dir, p, { named });
+      // One active milestone and nothing remembered: today's behaviour (agent-tracks "nothing changes").
+      track = t && t.source !== 'only active' ? t : null;
+      activeMilestones = p.milestones.filter(m => m.status === 'active').map(m => ({ id: m.id, title: m.title }));
+    }
+  } catch { /* no roadmap */ }
   const wts = worktreeState(dir);
   const wt = worktreeLine(wts);
-  const s = suggest({ worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
+  const s = suggest({ track, activeMilestones, worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return null; // folder names reach a shell string: kebab-case only
     const st = openspecJson(`status --change "${name}" --json`, dir);
     const files = planningFromFiles(path.join(dir, 'openspec', 'changes', name));

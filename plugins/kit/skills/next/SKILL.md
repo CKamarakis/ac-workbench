@@ -22,6 +22,11 @@ It checks the project's PRDs (in the knowledge folder) before the OpenSpec state
    - `then`, `next artifact`, the alternative for big or risky changes, other active changes, other Ready PRDs: mention them only when the script prints them.
    - `open` (decisions still open in the change), `later` (PRD open questions put off for later), `waiting` (a Ready PRD that waits until the active change is done), `archived` (decisions still open in archived changes) and `openspec` (the project still has OpenSpec 1.x skills: finish open changes, then re-sync with `/kit:start`): add each as a one-line reminder after the next step. They never replace the next step.
    - `WARNING` lines (an invalid PRD, a check git couldn't make): show them as is.
+   - `Track:` line (this session's track, agent-tracks): start the reply with "For <ID>:". Stay on that track: never offer another milestone's task or change as next.
+   - `choose` with "milestones are active and this session has no track yet": ask once with **AskUserQuestion** which track this session is on (one option per milestone, plus Other), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/roadmap.mjs" track --dir . --set <ID>` and run next again. Never ask again in this worktree once it's set.
+   - "has no open tasks left" on a track: say so, list the other tracks from `choose`, and ask the user what to pick (mark it done, add a task, or move this session to another track with `track --set`). Never move on by yourself.
+   - "It's the last open task": say so in the reply, so the user can line up what comes after.
+   - The user names another track ("you're on M21 now"): run `track --set <ID>` straight away, with no other question.
    - `choose` (several changes are active): ask which one with **AskUserQuestion** (one option per change), then run the script again with `--change <name>` and reply with that change's step.
    - `choose` with "explores are open": ask which explore (one option per record), then run again with `--explore <slug>`.
    - An explore step (`record:` line): `/openspec-explore` names the open questions to settle; `/kit:prd` means the record is ready to become a PRD.

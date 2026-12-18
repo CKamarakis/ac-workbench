@@ -1,0 +1,23 @@
+---
+id: M28
+title: Agent tracks
+status: active
+notes:
+  - notes/2026-12-18-parallel-agents-and-the-single-now.md
+prd:
+  - prds/agent-tracks.md
+changes:
+  - agent-tracks
+---
+
+Several agents work on separate tracks of one roadmap: each session knows its track, next stays on it, and the user's word wins
+
+## Tasks
+
+- [x] T1 PRD from the explore record parallel-agents (done 2026-12-18)
+- [x] T2 Build it: session track, next for my track, a Now line per track, off-track notes in the track's file, this repo's CLAUDE.md and drift rules updated (done 2026-12-18)
+- [ ] T3 Trial on Acme with 2-3 agents in worktrees, then review how it went
+
+## Notes
+
+Now: Built in kit 2.3.0 on branch agent-tracks; next T3 trial on Acme with 2-3 agents

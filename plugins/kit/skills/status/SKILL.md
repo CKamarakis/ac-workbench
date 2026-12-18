@@ -18,6 +18,7 @@ The strategic view: **which item** to work on. `/kit:next` is the tactical one: 
 3. Reply in this shape, short:
    - **Project:** one or two lines from that file. With `overview.description.notDescribed`: say "Project not described yet" and name `overview.description.fix` (the blank context doc to fill). With no file at all: say none was found (`overview.description.looked`) and suggest `overview.description.fix`.
    - **Built:** `built.count` capabilities, then the names in `built.newest`, in plain words.
+   - **Track:** when `track` is set, one line "This session: <id> <title>". Its Now row comes first and is marked `thisSession`; say "this session" in that row. The other tracks belong to other sessions: show them, but don't name them as this session's next item.
    - **One table** with the sections in this order: Now, Next, We said we'd do, Loose ends, After. Columns: Section · Item · Left · Status · Source.
      - **Keep it narrow enough for a terminal** (about 100 characters a row): a table wider than the window is shown as stacked "Item: / Left:" records instead. So:
        - Section goes in its own column on every row (short: Now, Next, Said, Loose, After). Never use section names as divider rows.

@@ -79,6 +79,8 @@ Every decision is checked against these.
 - M14
 - M22
 - M27
+- M28
+- M29
 - M20
 - M23
 - M24
@@ -90,7 +92,10 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-2.2.0 is released (2026-12-18): Challenge my PRD (M22) and Screenshots in the workflow (M27). After it, the first health check of the kit's own code (knowledge/health/2026-12-18-ac-workbench.md) found two small bugs, fixed in 2.2.1 on main, not tagged yet: the tag comes when this round of work is finished. Next: a PRD for a read-only /kit:health from the explore record project-health, then M20 test confidence. Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends (no Mac tester, so macOS stays untested).
+2.2.0 is released (2026-12-18). The first health check of the kit's own code found two small bugs, fixed in 2.2.1 on main, not tagged yet: the tag comes when this round of work is finished.
+Now: M28 Agent tracks, starting with its PRD from the explore record parallel-agents.
+Next: the /kit:health PRD from the explore record project-health, then M20 test confidence.
+Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends (macOS stays untested).
 
 ## Waiting on you
 

@@ -2,6 +2,16 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.3.0 (2026-12-18)
+- **Several agents, one roadmap.** Each session now works on a track: a milestone, or an explore. `/kit:next` answers for that track ("For M21: next is T3 ..."), says when the last task is left, and asks you what to pick when the track is out of tasks. It no longer sends every agent to the same milestone.
+  - A session finds its track by itself from the branch it's on (a milestone's `branches` or `changes` link). Otherwise, when two or more milestones are active, it asks you once and remembers the answer for that worktree. The answer is kept inside `.git`, so it's never committed.
+  - Say "you're on M22 now" to switch. `/kit:roadmap` can show, set or clear it (`roadmap.mjs track`).
+  - `/kit:status` shows the session's track and lists it first in Now.
+  - With one active milestone, nothing changes.
+- **Your word wins.** A quick fix off the track goes ahead without stopping for a drift entry. The agent adds one dated line to the track's milestone file afterwards (`roadmap.mjs note`). The drift log is now only for changes to the roadmap itself.
+- **Fewer merge clashes between worktrees.** Each milestone can hold its own Now line (`roadmap.mjs now --id`), which the report shows under Now. The drift log merges with git's `merge=union`, so two branches that each add a row keep both.
+- Projects get the new routing rule on `/kit:start` re-sync.
+
 ## 2.2.1 (2026-12-18)
 - **`/kit:next` names the right problem when OpenSpec can't run.** A project with an `openspec/` folder whose `openspec` program is missing or fails now gets "install or repair it with `/kit:setup`", not "set the project up first".
 - **`/kit:verify` keeps everything it saved.** A re-run now starts from the saved report, so a recorded detail it doesn't work out itself can't be wiped.

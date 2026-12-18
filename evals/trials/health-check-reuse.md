@@ -26,3 +26,15 @@ Neither replaces a kit-owned check, and the two approaches find different real p
 - **Borrow from tech-debt-skill** (MIT, credited) for the AI review: the "looks bad but is fine" list, quick wins, and marking findings resolved or new on a re-run.
 - **Review wider than the top 5 hotspots.** F01 was in a file that was not a hotspot.
 - Qlty stays out while it can't run on Windows.
+
+## Second run: Acme, a web app (2026-12-18)
+
+A throwaway copy of Acme (Next.js and TypeScript, about 63k lines of production code, 1,384 commits in 88 days, 89 archived changes). Details are kept privately.
+
+- **tech-debt-skill:** 70 findings (6 high). It split the work across 4 subagents because the app is over its 50k-line limit. 119k tokens for the main agent, plus the subagents, which weren't counted. Its top finding was a real race in a lock helper that had already been fixed in a sibling file, with five copies of the pattern. It ran the app's linters, audit and 4,122 unit tests. It missed the app's earlier audit because it only looks for one at the repo root.
+- **Measured parts:**
+  - Hotspots ranked cleanly, and match the files the audit called hardest.
+  - 15 requirements were changed by 3 or more archived changes. That's a useful "decisions keep changing here" signal, and it points at the same screens as the hotspots.
+  - **"Came back" as the PRD defines it is useless:** 87 of 88 changes match, because a busy app touches the same files all the time. It needs a narrower rule, for example later changes that rewrite lines the change added.
+  - Growth has no baseline when there are no tags and less than 90 days of history.
+- **Verdict holds:** build the measured parts, and borrow tech-debt-skill's ideas for the AI review. For a big app the AI review needs splitting by area, as the skill does, and the token cost grows with it.

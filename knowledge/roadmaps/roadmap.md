@@ -79,6 +79,8 @@ Every decision is checked against these.
 - M14
 - M22
 - M27
+- M28
+- M29
 - M20
 - M23
 - M24
@@ -90,7 +92,7 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-2.2.0 is released (2026-12-18): Challenge my PRD (M22) and Screenshots in the workflow (M27). After it, the first health check of the kit's own code (knowledge/health/2026-12-18-ac-workbench.md) found two small bugs, fixed in 2.2.1 on main, not tagged yet: the tag comes when this round of work is finished. Next: a PRD for a read-only /kit:health from the explore record project-health, then M20 test confidence. Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends (no Mac tester, so macOS stays untested).
+Kit 2.2.1 is released (2026-12-18): fixes from the first health check and a trial of tech-debt-skill, including the archive gate now blocking when code changed after verify. The /kit:health PRD (knowledge/prds/project-health-check.md) is Draft with no open questions, shaped by trials on this repo and on Acme (evals/trials/health-check-reuse.md). Next: add the archive gate scenario to the quality-gates spec, mark the PRD Ready and propose it, then M20 test confidence. Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends.
 
 ## Waiting on you
 

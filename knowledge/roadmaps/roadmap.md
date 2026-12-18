@@ -90,7 +90,7 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-M27 Screenshots is done (2026-12-18): the visual check with kept pictures, mockups while planning, and pictures on the docs page. 2.2.0 (M22 and M27) is merged into main and tagged v2.2.0 locally, not pushed: the user reads the README first. Then push main and the tag. Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends (no Mac tester, so macOS stays untested).
+2.2.0 is released (2026-12-18): Challenge my PRD (M22) and Screenshots in the workflow (M27). After it, the first health check of the kit's own code (knowledge/health/2026-12-18-ac-workbench.md) found two small bugs, fixed in 2.2.1 on main, not tagged yet: the tag comes when this round of work is finished. Next: a PRD for a read-only /kit:health from the explore record project-health, then M20 test confidence. Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends (no Mac tester, so macOS stays untested).
 
 ## Waiting on you
 

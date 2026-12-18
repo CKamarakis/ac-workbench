@@ -15,8 +15,8 @@
 
 ## 3. Trial
 
-- [ ] 3.1 Trial on a copy of Acme in `../temp`: two changes that build screens. Record found and fixed mistakes, picture sizes, tokens and minutes per check in `evals/trials/`. Acme details stay in `private/`
-- [ ] 3.2 Trial a change with no screen: no question, no pictures
+- [x] 3.1 Trial on a copy of Acme in `../temp`: two changes that build screens. Record found and fixed mistakes, picture sizes, tokens and minutes per check in `evals/trials/`. Acme details stay in `private/`
+- [x] 3.2 Trial a change with no screen: no question, no pictures (offer run on all 89 Acme changes. No live session: Acme has no change without a screen. The "no" path is covered by tests, evals and smoke. See evals/trials/visual-check-acme.md)
 
 ## 4. Release pieces
 

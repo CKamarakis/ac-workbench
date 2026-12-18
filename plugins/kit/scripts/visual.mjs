@@ -33,6 +33,7 @@ const UI_FOLDER = /(^|\/)(app|pages?|components?|routes|views|layouts?|styles|ui
 const NOT_UI_FOLDER = /(^|\/)(api|server|db|database|migrations|scripts|supabase|\.github)\//;
 const TEST_FOLDER = /(^|\/)(tests?|__tests__)\//;
 const TEST = /\.(test|spec)\.\w+$/;
+const LIBRARIES = /^(Next|Node|Vue|Nuxt|React|Express|Three|Chart|D3|Ember|Backbone|Alpine|Solid|Svelte|Angular|Deno|Bun)\.js$/;
 
 /** 'ui', 'not-ui' or 'unclear' for one file named in the plan. A helper that pages may use is unclear (spec: "Unclear whether
  *  it touches a screen"). So is a test: a plan that names only the tests of a page still changes that page (trial on Acme). */
@@ -48,7 +49,7 @@ export function classify(file) {
 /** The files a plan's text names, without repeats. */
 export function namedFiles(text) {
   // Library names such as Next.js or Node.js aren't files.
-  return [...new Set([...String(text ?? '').matchAll(FILE)].map(m => m[1]).filter(f => !/^\d/.test(f) && !/^[A-Z][A-Za-z]*\.js$/.test(f)))];
+  return [...new Set([...String(text ?? '').replace(/\\/g, '/').matchAll(FILE)].map(m => m[1]).filter(f => !/^\d/.test(f) && !LIBRARIES.test(f)))];
 }
 
 /** Ask about a visual check at the start of apply, or not (D3). { offer: 'ask'|'no', why, files }. */
@@ -109,7 +110,7 @@ export function renderPage(change, m) {
   // Recommended pictures sized like the screens below, at most two to a row (the user's ask in the Acme trial).
   const rows = recs => recs.reduce((acc, r, i) => (i % 2 ? acc[acc.length - 1].push(r) : acc.push([r]), acc), []);
   const shot = (s, k, label) => s[k]
-    ? `<figure${rec.has(s[k]) ? ' class="rec"' : ''}><img src="${esc(s[k])}" alt="${esc(`${s.name}, ${label}`)}" loading="lazy"><figcaption>${esc(label)} · <code>${esc(s[k])}</code>${rec.has(s[k]) ? ' · <strong>recommended to keep</strong>' : ''}</figcaption></figure>`
+    ? `<figure${rec.has(s[k]) ? ' class="rec"' : ''}><a href="${esc(s[k])}" target="_blank" title="Open full size"><img src="${esc(s[k])}" alt="${esc(`${s.name}, ${label}`)}" loading="lazy"></a><figcaption>${esc(label)} · <code>${esc(s[k])}</code>${rec.has(s[k]) ? ' · <strong>recommended to keep</strong>' : ''}</figcaption></figure>`
     : `<figure class="none"><p>No ${esc(label.toLowerCase())} picture</p></figure>`;
   const section = (title, items, empty) => `<section><h2>${esc(title)}</h2>${items.length ? `<ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : `<p class="empty">${esc(empty)}</p>`}</section>`;
   return `<!DOCTYPE html>
@@ -144,7 +145,7 @@ export function renderPage(change, m) {
 <body>
 <h1>Visual check: ${esc(change)}</h1>
 <p class="lead">${m.screens.length} screen${m.screens.length === 1 ? '' : 's'}, ${m.fixes.length} fix${m.fixes.length === 1 ? '' : 'es'}, ${m.mismatches.length} mismatch${m.mismatches.length === 1 ? '' : 'es'} with the spec. This page stays on your computer.</p>
-${m.recommended?.length ? `<section><h2>Recommended to keep</h2><div class="recs">${rows(m.recommended).map(row => `<div class="row">${row.map(r => `<figure class="rec ${phones.has(r.file) ? 'phone' : 'desktop'}"><img src="${esc(r.file)}" alt="${esc(r.file)}" loading="lazy"><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div>`).join('')}</div></section>` : ''}
+${m.recommended?.length ? `<section><h2>Recommended to keep</h2><div class="recs">${rows(m.recommended).map(row => `<div class="row">${row.map(r => `<figure class="rec ${phones.has(r.file) ? 'phone' : 'desktop'}"><a href="${esc(r.file)}" target="_blank" title="Open full size"><img src="${esc(r.file)}" alt="${esc(r.file)}" loading="lazy"></a><figcaption><code>${esc(r.file)}</code><br>${esc(r.why)}</figcaption></figure>`).join('')}</div>`).join('')}</div></section>` : ''}
 ${section('What Claude fixed', m.fixes, 'Nothing needed fixing.')}
 ${section("Doesn't match the spec (not changed, your call)", m.mismatches, 'Everything matches the spec.')}
 ${m.stillWrong.length ? section('Still wrong after two tries (not fixed)', m.stillWrong, '') : ''}
@@ -221,8 +222,11 @@ export function keep({ dir, change, pick }) {
   for (const n of names) if (!l.pictures.some(p => p.file === n)) throw new Error(`${n} isn't one of the final pictures of ${l.change} (${l.pictures.map(p => p.file).join(', ') || 'none'})`);
   if (!l.pictures.length) throw new Error(`${l.change} has no pictures to keep`);
   const kept = names.map(n => `${c.rel}/pictures/${n}`);
+  const folder = path.join(c.path, 'pictures');
+  // A second keep replaces the first: pictures kept before and not picked now are removed (code review C2).
+  if (fs.existsSync(folder)) for (const f of fs.readdirSync(folder)) if (PICTURE.test(f) && !names.includes(f)) fs.rmSync(path.join(folder, f));
+  if (fs.existsSync(folder) && !fs.readdirSync(folder).length) fs.rmdirSync(folder);
   if (names.length) {
-    const folder = path.join(c.path, 'pictures');
     fs.mkdirSync(folder, { recursive: true });
     for (const n of names) fs.copyFileSync(path.join(visualDir(c), n), path.join(folder, n));
   }
@@ -275,6 +279,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } else if (args[0] === 'visibility') {
       const v = visibility(dir);
       say(v, `repo: ${v.visibility}${v.why ? ` (${v.why})` : ''}\nwarn: ${v.warn ? 'yes, kept pictures will be public once pushed' : 'no, the repository is private'}`);
-    } else throw new Error('usage: visual.mjs <offer|page|recommend|list|keep-mode|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--json]');
+    } else throw new Error('usage: visual.mjs <offer|page|recommend|list|keep-mode|keep|visibility> --dir <project> [--change <name>] [--pick a.jpg,b.jpg] [--rec "a.jpg::why"]... [--mode claude|ask|none] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

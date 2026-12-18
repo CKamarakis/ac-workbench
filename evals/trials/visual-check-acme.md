@@ -25,8 +25,8 @@ Change `visual-check` (tasks 3.1, 3.2). Test bed: a throwaway clone of Acme in `
 
 ## What the trial changed in the kit
 
-- **Offer:** run on all 89 of Acme's changes. 88 got the question. The one "no" was a change that named only a page's tests, so tests now count as unclear and get the question. Library names such as `Next.js` are no longer read as file names.
-- **Dev overlays:** the Next.js dev badge sat over the account row. The skill now leaves dev-only overlays alone.
+- **Offer:** run on all 89 of Acme's changes. 88 got the question. The one "no" was a change that named only a page's tests, so tests now count as unclear and get the question. Library names such as `Node.js` are no longer read as file names.
+- **Dev overlays:** a dev-only framework badge sat over part of the page. The skill now leaves dev-only overlays alone.
 - **Keeping pictures at close**, from the user's feedback:
   - The user couldn't see the pictures in the terminal and had to pick from file names, in several long questions. Claude now recommends up to 3 with a reason each, the results page opens with them at the top and every picture's file name, and one question follows (keep these, pick my own, keep none).
   - The user didn't want to answer at every close. The keep choice is now asked once, at the end of the check (Claude picks, ask at close, keep none), with the public warning there.

@@ -19,6 +19,7 @@ import { closeFacts as pictureFacts } from './visual.mjs';
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 const BRANCH = /^(?!-)[A-Za-z0-9._/-]+$/; // no leading "-": never read as a git option (security review S1)
 const PASSED = ['pass', 'overridden'];
+const WORKING_PICTURES = /(^|\/)openspec\/changes\/(archive\/)?[^/]+\/visual\//;
 const posix = p => p.split(path.sep).join('/');
 const git = (dir, args) => { const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8' }); return r.status === 0 ? r.stdout.replace(/\s+$/, '') : null; }; // leading spaces are status columns
 const ok = (dir, args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' }).status === 0;
@@ -99,7 +100,8 @@ function uncommitted(top, project, c) {
   for (const line of out.split(/\r?\n/).filter(Boolean)) {
     let p = line.slice(3).replace(/^"|"$/g, '');
     if (p.includes(' -> ')) p = p.split(' -> ')[1];
-    const kits = mine.some(m => p === m || p.startsWith(m)) || (p === at('.gitignore') && kitOnlyIgnore(top, p));
+    // Working pictures of a visual check are never the close's own, even when .gitignore misses them (verify V1).
+    const kits = !WORKING_PICTURES.test(p) && (mine.some(m => p === m || p.startsWith(m)) || (p === at('.gitignore') && kitOnlyIgnore(top, p)));
     (kits ? own : other).push(p);
   }
   return { own, other };
@@ -208,6 +210,7 @@ export function facts({ dir, change, pushTo }) {
     report: reportKept ? `${c.rel}/report.md` : null,
     reports: kit.reports ?? null,
     pictures,
+    visualNotIgnored: files.other.some(p => WORKING_PICTURES.test(p)),
     uncommitted: files,
     left,
     blocked,
@@ -249,11 +252,12 @@ function factsText(f) {
     `roadmap: ${f.roadmap.exists ? (f.roadmap.linked.length ? f.roadmap.linked.map(m => `${m.id} (${m.open.length} open task(s))`).join(', ') : 'no milestone links this change') : 'none'}`,
     `docs page: ${f.docs ?? 'none (no living docs)'}`,
     `report: ${f.report ?? 'not kept'}${f.reports ? ` (reports: ${f.reports})` : ''}`,
-    `pictures: ${!f.pictures?.final ? 'none' : f.pictures.asked ? `asked already (kept ${f.pictures.kept.length})` : `${f.pictures.final} final picture(s), ${f.pictures.mode === 'claude' ? 'Claude picks (chosen at the check)' : f.pictures.mode === 'none' ? 'keep none (chosen at the check)' : 'ask which to keep'}`}`,
+    `pictures: ${f.pictures?.error && !f.pictures.error.includes('manifest.json is missing') ? `can't read them: ${f.pictures.error}` : !f.pictures?.final ? 'none' : f.pictures.asked ? `asked already (kept ${f.pictures.kept.length})` : `${f.pictures.final} final picture(s), ${f.pictures.mode === 'claude' ? 'Claude picks (chosen at the check)' : f.pictures.mode === 'none' ? 'keep none (chosen at the check)' : 'ask which to keep'}`}`,
     `uncommitted: ${f.uncommitted.own.length} for this close${f.uncommitted.other.length ? `. Others, left out: ${f.uncommitted.other.join(', ')}` : ''}`,
     `open decisions: ${f.decisions.length ? f.decisions.map(d => `${d.id} ${d.text}`).join(' | ') : 'none'}`,
     `left: ${f.left.join(', ') || 'nothing'}`,
     ...f.blocked.map(b => `blocked: ${b}`),
+    ...(f.visualNotIgnored ? ['warning: working pictures (visual/) are not git-ignored here, so they stay out of this close. Re-sync with /kit:start to add the line'] : []),
     `flow question: ${fq ?? 'none (the flow was followed)'}`,
     `question: ${q ?? 'none (nothing outward to ask)'}`,
   ].join('\n');
@@ -280,7 +284,8 @@ export function summary({ dir, change, pushTo, roadmap, docs, report, merged, re
   const left = [
     ...f.skipped.map(s => `${s.why} (${s.run})`),
     ...f.decisions.map(d => `decision ${d.id}${d.status === 'later' ? ' (Later)' : ''}: ${d.text}`),
-    ...(f.uncommitted.other.length ? [`uncommitted, not part of this close: ${f.uncommitted.other.join(', ')}`] : []),
+    ...(f.visualNotIgnored ? ['working pictures (visual/) are not git-ignored: re-sync with /kit:start, or they may get committed by hand'] : []),
+    ...(f.uncommitted.other.filter(p => !WORKING_PICTURES.test(p)).length ? [`uncommitted, not part of this close: ${f.uncommitted.other.filter(p => !WORKING_PICTURES.test(p)).join(', ')}`] : []),
   ];
   if (left.length) L.push('Left for you:', ...left.map(l => `- ${l}`));
   L.push('Next: /kit:next');

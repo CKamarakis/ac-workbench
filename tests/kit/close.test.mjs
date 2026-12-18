@@ -297,3 +297,21 @@ test('visual-check: None kept - close remembers the answer and makes no pictures
   assert.equal(fs.existsSync(path.join(d, 'openspec/changes/archive/2026-12-06-add-x/pictures')), false);
   assert.ok(summary({ dir: d }).includes('- Pictures: none kept'));
 });
+
+test('visual-check: working pictures stay out of the close commit even without the .gitignore line (verify V1, probe X1)', () => {
+  const d = repo();
+  archive(d, 'add-x');
+  withPictures(d, '2026-12-06-add-x', 2);
+  const f = facts({ dir: d });
+  assert.equal(f.uncommitted.own.some(p => p.includes('/visual/')), false);
+  assert.equal(f.visualNotIgnored, true);
+  assert.ok(summary({ dir: d }).some(l => /working pictures \(visual\/\) are not git-ignored: re-sync with \/kit:start/.test(l)));
+});
+
+test('visual-check: a broken manifest is named at close, not skipped as no pictures (verify V4, probe X2)', () => {
+  const d = repo();
+  archive(d, 'add-x');
+  w(d, 'openspec/changes/archive/2026-12-06-add-x/visual/manifest.json', '{not json');
+  const cli = spawnSync(process.execPath, [path.resolve('plugins/kit/scripts/close.mjs'), 'facts', '--dir', d], { encoding: 'utf8' });
+  assert.match(cli.stdout, /pictures: can't read them: .*manifest\.json isn't valid JSON/);
+});

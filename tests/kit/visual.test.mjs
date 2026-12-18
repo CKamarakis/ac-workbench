@@ -204,8 +204,8 @@ test('visual-check: the keep choice is made once at the check and close reads it
 
 test('visual-check: on the page, recommended desktop pictures get the wide column and phone pictures the narrow one', () => {
   const html = renderPage('a-page', { ...MANIFEST, recommended: [{ file: 'settings-desktop.jpg', why: 'a' }, { file: 'settings-phone.jpg', why: 'b' }] });
-  assert.match(html, /<figure class="rec desktop"><img src="settings-desktop\.jpg"/);
-  assert.match(html, /<figure class="rec phone"><img src="settings-phone\.jpg"/);
+  assert.match(html, /<figure class="rec desktop"><a href="settings-desktop\.jpg"/);
+  assert.match(html, /<figure class="rec phone"><a href="settings-phone\.jpg"/);
 });
 
 test('visual-check: recommended pictures go at most two to a row, sized like the screens below (trial on Acme)', () => {
@@ -214,4 +214,22 @@ test('visual-check: recommended pictures go at most two to a row, sized like the
   const rows = html.split('<div class="recs">')[1].split('</section>')[0].match(/<div class="row">/g);
   assert.equal(rows.length, 2);
   assert.match(html, /\.recs figure\.desktop \{ flex: 1 1 560px/);
+});
+
+test('visual-check: each picture on the page links to its full size (verify I1)', () => {
+  const html = renderPage('a-page', { ...MANIFEST, recommended: [{ file: 'settings-phone.jpg', why: 'x' }] });
+  assert.match(html, /<a href="settings-desktop\.jpg" target="_blank" title="Open full size"><img src="settings-desktop\.jpg"/);
+  assert.equal((html.match(/<a href="settings-phone\.jpg"/g) ?? []).length, 2, 'in the recommended row and in its screen');
+});
+
+test('visual-check: a second keep replaces the first, and Windows paths and component names are read right (code review C2, C8)', () => {
+  const { d, rel } = checked({ archived: true });
+  keep({ dir: d, change: 'a-page', pick: 'settings-desktop.jpg,settings-phone.jpg,header-desktop.jpg' });
+  keep({ dir: d, change: 'a-page', pick: 'header-phone.jpg' });
+  assert.deepEqual(fs.readdirSync(path.join(d, rel, 'pictures')), ['header-phone.jpg']);
+  keep({ dir: d, change: 'a-page', pick: '' });
+  assert.equal(fs.existsSync(path.join(d, rel, 'pictures')), false, 'none kept: folder gone');
+  assert.deepEqual(namedFiles('Edit supabase\\functions\\x.ts and src\\components\\Header.js, built on React.js'), ['supabase/functions/x.ts', 'src/components/Header.js']);
+  assert.equal(classify('supabase/functions/x.ts'), 'not-ui');
+  assert.deepEqual(namedFiles('Add `Button.js`'), ['Button.js']);
 });

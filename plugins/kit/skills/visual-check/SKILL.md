@@ -20,7 +20,7 @@ build done ─► dev server ─► log in ─► pictures (desktop 1280×800, p
 
 Script, run from the project folder. If it prints `error:`, show it and stop.
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/visual.mjs" <offer|page|list|keep|visibility> --dir . [--change <name>] [--json]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/visual.mjs" <offer|page|recommend|list|keep-mode|keep|visibility> --dir . [--change <name>] [--json]
 ```
 
 ## The question at the start of apply
@@ -35,7 +35,7 @@ The routing rule runs `visual.mjs offer --dir . --change <name>` at the start of
 1. **Which screens.** From the change's tasks, design and the files the build changed, list the screens to look at (a page, or a page that shows a changed part, such as the header). Name them in one line. When the user asked directly ("check how it looks"), take the screens from what they named or from the last change.
 2. **The app.** Reuse a dev server that is already running. Otherwise start `npm run dev` in the background and wait until the page answers. **Stop only a server you started**, by its own task, at the end.
    - **Can't run** (no `dev` script, it fails to start, a setting is missing): say why in one line, take no pictures, write no page, and end. The build ends as usual. Don't try to fix the setup.
-3. **Login.** For a screen behind a login, log in with the Playwright CLI using the test account that `.env.local` names (e.g. `KIT_TRIAL_EMAIL` / `KIT_TRIAL_PASSWORD`). Read the values from the file and **never print them**, in a command you show or in your message. Let the shell read the value, so it never appears in the command: `playwright-cli fill <ref> "$(grep '^KIT_TRIAL_PASSWORD=' .env.local | cut -d= -f2-)"`. No test account named: say so and check only the screens that need no login.
+3. **Login.** For a screen behind a login, log in with the Playwright CLI using the test account that `.env.local` names (e.g. `KIT_TRIAL_EMAIL` / `KIT_TRIAL_PASSWORD`). Read the values from the file and **never print them**, in a command you show or in your message. Let the shell read the value, so it never appears in the command. In Bash (not PowerShell): `playwright-cli fill <ref> "$(grep '^KIT_TRIAL_PASSWORD=' .env.local | cut -d= -f2- | tr -d '\r' | sed 's/^["'\'']//; s/["'\'']$//')"`. It drops a Windows line ending and surrounding quotes. No test account named: say so and check only the screens that need no login.
 4. **Pictures.** Save into `openspec/changes/<change>/visual/` (git-ignored, never committed). For each screen:
    ```bash
    playwright-cli open <url>            # once, then playwright-cli goto <url> for each next screen
@@ -62,7 +62,7 @@ The routing rule runs `visual.mjs offer --dir . --change <name>` at the start of
    }
    ```
    Captions say what the screen shows, in plain words. Each fix says what was wrong and where, in one line.
-7. **Results page.** Run `visual.mjs page --dir . --change <change>`. It prints the page's path and its `file:///` link. Give the link in your message too, so the user can open it again later. Open it on the user's computer: `start "" "<path>"` on Windows, `open "<path>"` on macOS, `xdg-open "<path>"` on Linux.
+7. **Results page.** Run `visual.mjs page --dir . --change <change>`. It prints the page's path and its `file:///` link. Give the link in your message too, so the user can open it again later. Open it on the user's computer: `start "" "<path>"` on Windows in Git Bash or cmd (`Start-Process "<path>"` in PowerShell), `open "<path>"` on macOS, `xdg-open "<path>"` on Linux.
 8. **Keeping pictures, asked once now** so `/kit:close` doesn't ask again. Check who can see them first: `node "${CLAUDE_PLUGIN_ROOT}/scripts/visual.mjs" visibility --dir . --json`. When `warn` is true, put this in the question: the pictures kept will be public once pushed. Ask with **AskUserQuestion**: "When you close this change, which pictures should be kept with it?"
    - "Let Claude pick (Recommended)": up to 3, each with a reason, shown on this page at close. Nothing more is asked.
    - "Ask me at close": close shows Claude's pick and asks.

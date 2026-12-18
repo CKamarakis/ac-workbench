@@ -20,4 +20,4 @@ Several agents work on separate tracks of one roadmap: each session knows its tr
 
 ## Notes
 
-Now: Built in kit 2.3.0 on branch agent-tracks; next T3 trial on Acme with 2-3 agents
+Now: Kit 2.3.1 shipped (verified, archived); next T3 trial on Acme with 2-3 agents in worktrees

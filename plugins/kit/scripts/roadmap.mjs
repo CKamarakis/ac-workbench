@@ -414,13 +414,19 @@ export function currentBranch(projectDir) {
   const b = gitOut(projectDir, ['rev-parse', '--abbrev-ref', 'HEAD']);
   return b && b !== 'HEAD' ? b : null;
 }
-const exploreExists = (root, slug) => /^[a-z0-9][a-z0-9-]*$/.test(slug) && fs.existsSync(path.join(root, 'explore', `${slug}.md`));
+// An explore record, and the PRD it moved into, if any: a record in a PRD is no longer a track (verify C1).
+const exploreRecord = (root, slug) => {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) return null;
+  const raw = read(path.join(root, 'explore', `${slug}.md`));
+  return raw == null ? null : { prd: parseFrontmatter(raw).data?.prd ?? null };
+};
 
 /** A milestone that isn't finished, or an explore record, as a track; null when it is neither. */
 function asTrack(p, id, source) {
   const m = p.milestones.find(x => x.id === id && !FINISHED.includes(x.status));
   if (m) return { kind: 'milestone', id: m.id, title: m.title, source, changes: m.links.changes, prd: m.links.prd, branches: m.links.branches };
-  if (exploreExists(p.root, id)) return { kind: 'explore', id, title: id, source };
+  const r = exploreRecord(p.root, id);
+  if (r && !r.prd) return { kind: 'explore', id, title: id, source };
   return null;
 }
 
@@ -449,6 +455,8 @@ export function trackCmd(projectDir, root, { set, clear = false, file } = {}) {
     if (!f) throw new Error('not a git repository: the track is kept in the git folder, so nothing was remembered');
     if (clear) { try { fs.unlinkSync(f); } catch { /* none kept */ } return { cleared: true, track: resolveTrack(projectDir, p, { file: f }) }; }
     const t = asTrack(p, String(set ?? '').trim(), 'remembered');
+    const moved = t ? null : exploreRecord(p.root, String(set ?? '').trim())?.prd;
+    if (moved) throw new Error(`explore "${set}" is now in PRD ${moved}: set the milestone that PRD belongs to instead; nothing remembered`);
     if (!t) throw new Error(`"${set}" is not an open milestone or an explore record; nothing remembered`);
     fs.writeFileSync(f, `${t.id}\n`);
     return { set: t.id, track: t };

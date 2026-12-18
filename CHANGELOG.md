@@ -2,6 +2,11 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.3.1 (2026-12-18)
+- **An explore that became a PRD is no longer a track.** Setting it now says which PRD it moved into, so you can pick that PRD's milestone instead. A session that remembered it moves on to its branch's milestone.
+- The routing rule now points to `/kit:roadmap` to show or set a session's track, instead of a script name agents couldn't find in your project.
+- Both found by the verify of 2.3.0.
+
 ## 2.3.0 (2026-12-18)
 - **Several agents, one roadmap.** Each session now works on a track: a milestone, or an explore. `/kit:next` answers for that track ("For M21: next is T3 ..."), says when the last task is left, and asks you what to pick when the track is out of tasks. It no longer sends every agent to the same milestone.
   - A session finds its track by itself from the branch it's on (a milestone's `branches` or `changes` link). Otherwise, when two or more milestones are active, it asks you once and remembers the answer for that worktree. The answer is kept inside `.git`, so it's never committed.

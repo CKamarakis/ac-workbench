@@ -216,3 +216,10 @@ When a milestone's checkpoint is reached and not yet answered, its Now row SHALL
 - **GIVEN** planned `M5` has a checkpoint after the archive of `a-api`, and `a-api` is archived
 - **WHEN** the user runs `/kit:status`
 - **THEN** Now has an `M5` row whose status says the checkpoint is reached, and the handoff names `/kit:roadmap`
+
+### Requirement: Status marks the session's track
+`/kit:status` SHALL report the session's track (ID, source) when one is found, and list that track first in Now, marked "this session".
+
+#### Scenario: Two tracks
+- **WHEN** M28 and M21 are active and the session's track is M21
+- **THEN** status lists M21 first in Now, marked "this session"

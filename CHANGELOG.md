@@ -6,6 +6,9 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - **The archive gate's check for code changed after verify works on uncommitted code.** In 2.2.1 it compared the report's commit with your files, so code verified before you committed it, which is the usual flow, was blocked, and re-running verify didn't help. It also blocked after merging main in, in a kit project inside a subfolder, and missed new files. Now verify saves a fingerprint of the code itself, and the gate checks that. Committing the verified code changes nothing, new files count, and only the project's own folder is looked at, without `openspec/`, the knowledge folder, `.claude/`, `.gitignore`, `.impeccable/`, `PRODUCT.md` and `DESIGN.md`. It doesn't see edits to git-ignored files such as `.env`, or inside a submodule. Reports made before 2.3.1 have no fingerprint and pass, as before 2.2.1.
 - **A value in a verify report can't reach git as an option.** The report is a file in the repository, so a crafted value such as `--output=<file>` could have made git write a file. Only an object id is used now.
 - The quality-gates spec now describes the check (change `archive-gate-code-after-verify`).
+- **An explore that became a PRD is no longer a track.** Setting it now says which PRD it moved into, so you can pick that PRD's milestone instead. A session that remembered it moves on to its branch's milestone.
+- The routing rule now points to `/kit:roadmap` to show or set a session's track, instead of a script name agents couldn't find in your project.
+- Both found by the verify of 2.3.0.
 
 ## 2.3.0 (2026-12-18)
 - **Several agents, one roadmap.** Each session now works on a track: a milestone, or an explore. `/kit:next` answers for that track ("For M21: next is T3 ..."), says when the last task is left, and asks you what to pick when the track is out of tasks. It no longer sends every agent to the same milestone.

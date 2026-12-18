@@ -109,7 +109,7 @@ export function libraryDocsSection() {
 /** The managed CLAUDE.md block (spec: skill-routing "Projects receive routing rules"). */
 // openspec-2-migration D4: OpenSpec 2.2's /openspec router also answers these, without the kit's own steps.
 export const ROUTER_RULE = [
-  "**Tracks (several sessions at once):** each session works on one track, a roadmap milestone or an explore (`roadmap.mjs track` shows it). Stay on it: \"next\" means next for this track. The user's word wins at once: a switch, or a fix off the track, goes ahead without stopping or asking for a drift entry, and gets one line afterwards with `/kit:roadmap` (`note`). When the track has no tasks left, ask the user what to pick.",
+  "**Tracks (several sessions at once):** each session works on one track, a roadmap milestone or an explore (`/kit:roadmap` shows or sets it). Stay on it: \"next\" means next for this track. The user's word wins at once: a switch, or a fix off the track, goes ahead without stopping or asking for a drift entry, and gets one line afterwards with `/kit:roadmap` (`note`). When the track has no tasks left, ask the user what to pick.",
   "**Next and status:** \"what's next?\", \"where are we?\" and \"where does this change stand?\" go to `/kit:next` (inside one item) or `/kit:status` (the whole project), not to OpenSpec's `/openspec` router: the kit's answer includes `/kit:ready`, `/kit:verify`, docs and the roadmap. A request for several workflow steps at once (\"verify then archive\") goes to `/kit:next` too, which runs them in order with the kit's own steps. Plain OpenSpec requests (write the next artifact, profiles, how OpenSpec works) can go to `/openspec` or the named OpenSpec skill.",
 ];
 

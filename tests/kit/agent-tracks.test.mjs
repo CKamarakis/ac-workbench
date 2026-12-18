@@ -173,3 +173,36 @@ test('drift writes and new roadmaps keep roadmaps/.gitattributes with merge=unio
   newRoadmap(path.join(e, 'knowledge'));
   assert.ok(fs.readFileSync(path.join(e, 'knowledge', 'roadmaps', '.gitattributes'), 'utf8').includes(UNION_LINE));
 });
+
+test('two branches that each add a drift row merge with both rows kept', { skip: !spawnSync('git', ['--version']).stdout }, () => {
+  const d = two();
+  const g = (...a) => { const r = spawnSync('git', a, { cwd: d, encoding: 'utf8' }); assert.equal(r.status, 0, `${a.join(' ')}: ${r.stderr}`); return r.stdout; };
+  g('init', '-q', '-b', 'main');
+  g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test'); g('config', 'core.autocrlf', 'false');
+  addDrift(kroot(d), { date: '2026-12-01', what: 'base', why: 'x' });
+  g('add', '-A'); g('commit', '-q', '-m', 'base');
+  g('checkout', '-q', '-b', 'a');
+  addDrift(kroot(d), { date: '2026-12-02', what: 'from a', why: 'x' });
+  g('commit', '-q', '-am', 'a');
+  g('checkout', '-q', 'main');
+  addDrift(kroot(d), { date: '2026-12-03', what: 'from main', why: 'x' });
+  g('commit', '-q', '-am', 'main');
+  g('merge', '-q', '--no-edit', 'a');
+  const log = fs.readFileSync(path.join(d, 'knowledge', 'roadmaps', 'drift-log.md'), 'utf8');
+  assert.match(log, /from a/);
+  assert.match(log, /from main/);
+  assert.doesNotMatch(log, /^<<<<<<<|^>>>>>>>/m);
+});
+
+test('an explore record that moved into a PRD is no longer a track', () => {
+  const d = two();
+  const ex = path.join(d, 'knowledge', 'explore');
+  fs.mkdirSync(ex, { recursive: true });
+  fs.writeFileSync(path.join(ex, 'open-idea.md'), '---\ntitle: Open idea\n---\n\n# Open idea\n');
+  fs.writeFileSync(path.join(ex, 'done-idea.md'), '---\ntitle: Done idea\nprd: prds/done-idea.md\n---\n\n# Done idea\n');
+  const file = path.join(d, 'kit-track');
+  assert.equal(trackCmd(d, kroot(d), { set: 'open-idea', file }).track.kind, 'explore');
+  assert.throws(() => trackCmd(d, kroot(d), { set: 'done-idea', file }), /now in PRD prds\/done-idea\.md/);
+  fs.writeFileSync(file, 'done-idea\n');
+  assert.equal(resolveTrack(d, parseRoadmap(kroot(d)), { file, branch: 'board' }).id, 'M21', 'a remembered explore now in a PRD falls through');
+});

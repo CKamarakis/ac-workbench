@@ -22,9 +22,9 @@
 
 ## 4. Fix all, and test first (M35 T5, T6)
 
-- [ ] 4.1 `verify.mjs open` and `verify.mjs keep --item --reason`, with a "Kept" section in the report (D5). Verify with tests: `open` lists only unresolved, unkept findings, `keep` refuses a HARD item and needs a reason
-- [ ] 4.2 Verify skill step for "fix all": the open list plus the round's loose ends, each fixed and resolved or kept, `open` empty before the re-run. Verify with an eval case for "fix all" with one of four left
-- [ ] 4.3 Routing block rules in `lanes.mjs`: test first for bug fixes, and fix all means all (D5, D9). Verify with tests in `tests/kit/lanes.test.mjs` that both rules are in the routing block
+- [x] 4.1 `verify.mjs open` and `verify.mjs keep --item --reason`, with a "Kept" section in the report (D5). Verify with tests: `open` lists only unresolved, unkept findings, `keep` refuses a HARD item and needs a reason
+- [x] 4.2 Verify skill step for "fix all": the open list plus the round's loose ends, each fixed and resolved or kept, `open` empty before the re-run. Verify with an eval case for "fix all" with one of four left
+- [x] 4.3 Routing block rules in `lanes.mjs`: test first for bug fixes, and fix all means all (D5, D9). Verify with tests in `tests/kit/lanes.test.mjs` that both rules are in the routing block
 
 ## 5. Spec review per task group, replacing subagents (M35 T7)
 

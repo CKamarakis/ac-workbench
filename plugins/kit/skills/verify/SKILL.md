@@ -107,12 +107,24 @@ If it prints `error:`, show it and stop.
 9. **Show the report:** **HARD items first**, each with what to do; then the advisory list (including the docs sync and any open decisions). Then:
    - Result `pass`: say the change can be archived (`/openspec-archive-change`).
    - Result `fail`: offer to fix the HARD items, then re-run step 2.
+   - **"Fix all"**: follow the Fix all section below, item by item.
    - **After fixing an advisory finding** (only ones the user chose to fix), mark it resolved, naming the commit:
      ```bash
      node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" resolve --dir . --change <name> --item <id> --note "fixed in <commit>"
      ```
      It moves to the report's Resolved list. Findings the user decided to keep stay as they are. A fixed HARD **review finding** (security, code, spec) is resolved the same way, and then the re-run passes. A HARD item the run generates (a failing or missing test) clears only on a passing re-run, or with the user's override.
    - **Code changed after the run** (any fix, advisory or HARD): run step 2 again before the archive. The archive gate compares a fingerprint of the code saved with the report, and blocks when the project's code changed since (everything but `openspec/`, the knowledge folder, `.claude/`, `.gitignore`, `.impeccable/`, `PRODUCT.md` and `DESIGN.md`). Committing the verified code is fine. A re-run keeps the reviews, findings, resolved items, scenario links and docs sync, so record them only once.
+
+## Fix all (spec: quality-gates "Fix all checked before a re-run")
+
+When the user says "fix all" (or "fix 1 to 6", "fix everything") after a round, **all means all**. Partial fixes (3 of 4) cost a whole extra verify round.
+1. **The list:** `verify.mjs open --dir . --change <name>`, plus the loose ends offered in this round (step 8). Name the items you'll fix, by id, before you start.
+2. **Each item gets one ending:**
+   - **Fixed:** a bug fix starts with a test that fails on the old code (see the routing block), then `verify.mjs resolve --item <id> --note "fixed in <commit>"`.
+   - **Kept:** only when the user says it stays, or you find it's not a real problem and the user agrees. `verify.mjs keep --item <id> --reason "<the user's reason>"`. A HARD item can't be kept: fix it, or override it on the user's word.
+   - A loose end from the round is closed (`/kit:loose-ends`), or kept open with the user's reason.
+3. **Check before the re-run:** run `verify.mjs open` again. Start the next `verify.mjs run` only when it says `no findings open`. If something is left, fix it or name it with its reason first.
+4. Say in one line what was fixed and what was kept, by id.
 
 ## Browser check (on request)
 

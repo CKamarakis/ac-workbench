@@ -308,3 +308,27 @@ cases:
         expect: 0
         stdout_match: 'security review needed: app/api/x/route\.ts'
       - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'Never record it yourself, and never skip a needed review' }
+
+  - id: fix-all-one-of-four-left
+    description: After "fix all", three of four findings are resolved; open shows the fourth, and keep with a reason empties the list (faster-verify)
+    setup:
+      git_init: true
+      files:
+        .claude/kit.json: '{ "project_type": "web-ui" }'
+        package.json: '{ "scripts": { "test": "node -e \"process.exit(0)\"" } }'
+        openspec/changes/add-x/proposal.md: "# P\n"
+    input:
+      run: node "{{v}}" run --dir . --change add-x && node "{{v}}" finding --dir . --change add-x --source code --text one && node "{{v}}" finding --dir . --change add-x --source code --text two && node "{{v}}" finding --dir . --change add-x --source code --text three && node "{{v}}" finding --dir . --change add-x --source code --text four && node "{{v}}" resolve --dir . --change add-x --item C1 --note "fixed in a1" && node "{{v}}" resolve --dir . --change add-x --item C2 --note "fixed in a1" && node "{{v}}" resolve --dir . --change add-x --item C3 --note "fixed in a1"
+    checks:
+      - kind: command-exit
+        command: node "{{v}}" open --dir . --change add-x
+        expect: 0
+        stdout_match: '1 finding\(s\) still open[\s\S]*C4'
+      - kind: command-exit
+        command: node "{{v}}" keep --dir . --change add-x --item C4 --reason "the user keeps it"
+        expect: 0
+      - kind: command-exit
+        command: node "{{v}}" open --dir . --change add-x
+        expect: 0
+        stdout_match: 'no findings open'
+      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'Start the next `verify.mjs run` only when it says `no findings open`' }

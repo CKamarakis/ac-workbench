@@ -916,3 +916,25 @@ test('faster-verify review fix: --skip build after a failed build is refused, so
   assert.throws(() => runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner({}), skipScripts: ['build'] }), /build failed.*can't be skipped/);
   assert.match(verifyStatus({ dir: d, change: 'add-x' }).hard.join(' '), /npm run build failed/);
 });
+
+// ---------- faster-verify group 4: fix all checked before a re-run ----------
+import { openFindings, keepFinding } from '../../plugins/kit/scripts/verify.mjs';
+
+test('faster-verify 4.1: open lists unresolved, unkept findings; keep needs a reason, refuses HARD and generated items', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  for (const n of [1, 2, 3, 4]) addFinding({ dir: d, change: 'add-x', source: 'code', severity: 'low', text: `finding ${n}` });
+  addFinding({ dir: d, change: 'add-x', source: 'security', severity: 'high', text: 'secret in log' });
+  for (const id of ['C1', 'C2', 'C3']) resolveFinding({ dir: d, change: 'add-x', item: id, note: 'fixed in abc' });
+  assert.deepEqual(openFindings({ dir: d, change: 'add-x' }).map(x => x.id), ['C4', 'S1']);
+  assert.throws(() => keepFinding({ dir: d, change: 'add-x', item: 'C4' }), /--reason is required/);
+  assert.throws(() => keepFinding({ dir: d, change: 'add-x', item: 'S1', reason: 'x' }), /can't be kept, only fixed or overridden/);
+  assert.throws(() => keepFinding({ dir: d, change: 'add-x', item: 'P1', reason: 'x' }), /no item|generated/);
+  const s = keepFinding({ dir: d, change: 'add-x', item: 'C4', reason: 'we never show that list on phones' });
+  assert.deepEqual(openFindings({ dir: d, change: 'add-x' }).map(x => x.id), ['S1']);
+  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8'), /## Kept \(your call\)[\s\S]*\| C4 \| code review \(low\) - finding 4 \| we never show that list on phones \|/);
+  const again = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.ok(!again.items.some(i => i.id === 'C4') && again.kept.length === 1, 'a re-run keeps it kept');
+  assert.equal(addFinding({ dir: d, change: 'add-x', source: 'code', text: 'new' }).items.at(-1).id, 'C5');
+  assert.ok(s.kept);
+});

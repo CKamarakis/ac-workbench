@@ -93,6 +93,9 @@ export function qualityGatesSection() {
     '- Before `/openspec-archive-change`, run `/kit:verify`. A kit hook blocks the archive until the change has a passing verify report. Failing tests and high-severity security findings block; everything else is advice for the user.',
     '- After `/openspec-archive-change`, offer `/kit:close` (OpenSpec 2.3 or newer offers it by itself): roadmap, docs page and report, one commit, then one question before merging back, pushing and removing the worktree. "Close and push to <branch>" names the push target.',
     '- Override a blocking item only when the user explicitly asks, with their reason (`/kit:verify` records it).',
+    // faster-verify D9, D5 (spec: skill-routing "Test first for bug fixes", "Fix all rule in the routing block").
+    '- Test first for bug fixes: when fixing a bug (one the user reports, or a review finding that is a bug), first write a test that fails on the current code, run it and see it fail, then fix the code and see it pass. When a test isn\'t practical (wording, pure layout, a third-party outage), say why instead.',
+    '- Fix all means all: when the user says to fix all the findings or loose ends of a round, fix every item or name it with a reason, and check the list item by item before verify runs again (`verify.mjs open` lists the verify findings still open).',
     // project-health-check D10 (spec: skill-routing "Health check offered before a release").
     '- When the user asks to tag or release a version, offer `/kit:health` once before it: a page on the condition of the whole project (warning lights, trends, hotspots), with an AI review only on a yes. On a no, go on without it. Not before every change.',
   ];

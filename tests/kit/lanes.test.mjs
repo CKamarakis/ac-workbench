@@ -243,3 +243,10 @@ test('skill-routing: Release asked', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { kitVersion: '0.0.0-test', knowledgeDir: 'knowledge', qualityGates: true });
   assert.match(block, /When the user asks to tag or release a version, offer `\/kit:health` once before it.*On a no, go on without it/);
 });
+
+test('faster-verify 4.3: Quality gates carry the test-first rule for bug fixes and the fix-all rule', () => {
+  const gates = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true }).split('### Quality gates')[1];
+  assert.match(gates, /Test first for bug fixes: .*write a test that fails on the current code, run it and see it fail, then fix the code and see it pass/);
+  assert.match(gates, /When a test isn't practical .*say why instead/);
+  assert.match(gates, /Fix all means all: .*fix every item or name it with a reason, and check the list item by item before verify runs again \(`verify\.mjs open`/);
+});

@@ -6,6 +6,8 @@ notes:
   - notes/2026-12-18-design-system-for-consistent-ui-across-projects.md
 prd:
   - prds/design-system-for-consistent-ui.md
+changes:
+  - design-system
 ---
 
 One project's UI stays consistent: one component per job, shared tokens, and no new copies

@@ -23,7 +23,11 @@ If it prints `error:`, show it and stop.
 ## Steps
 
 1. **Pick the change.** The one named by the user, or the active change whose tasks are all done. Ask if it's unclear.
-2. **Run the tests and checks:** `verify.mjs run --dir . --change <name>`. It runs the policy's `npm run <script>` commands (which can take a while) and writes the report. Each command may run up to 15 minutes, and your shell tool may stop a command sooner (Claude Code's stops foreground commands at 10 minutes): run it in the background (`run_in_background`) and wait for it to finish before reading the report. A test listed as `ran out after 15 min` was stopped by the kit's limit, not failed: tell the user so, and that the item names the `verify.mjs` file where they can raise `TEST_TIMEOUT_MINUTES` (a kit update resets it). If the change already had a `verify.md` the kit didn't write (e.g. another tool's), the script keeps it as `verify-earlier.md` and lists it (`E:report`): read it and tell the user about anything still open in it, such as unfinished tasks or sign-offs.
+2. **Start the tests, then review while they run** (spec: quality-gates "Recording while the tests run"). Start `verify.mjs run --dir . --change <name>` in the background (`run_in_background`) first. It writes the report at once, with the result `running`, then runs the policy's `npm run <script>` commands. Each may take up to 15 minutes, and your shell tool may stop a foreground command sooner (Claude Code's stops them at 10 minutes). **Don't wait for it:** do steps 3 to 7 while it runs, recording as you go. When it ends, it reads the report again and keeps everything recorded meanwhile, so nothing is lost. Read the final report only after it finishes. One run per round is enough:
+   - Start the run only after the round's fixes are in. A run started before them tests old code.
+   - Never re-run only to record a review, a scenario link or the docs sync. Those are recorded straight into the report.
+   - On the same code as a passing run, a new run reuses its test results and runs nothing (the report says "reused"). Pass `--fresh` only when the user asks for a new run, or to rule out a flaky test.
+   - A report left `running` (the run was stopped) blocks the archive: start the run again. A test listed as `ran out after 15 min` was stopped by the kit's limit, not failed: tell the user so, and that the item names the `verify.mjs` file where they can raise `TEST_TIMEOUT_MINUTES` (a kit update resets it). If the change already had a `verify.md` the kit didn't write (e.g. another tool's), the script keeps it as `verify-earlier.md` and lists it (`E:report`): read it and tell the user about anything still open in it, such as unfinished tasks or sign-offs.
 3. **Security review:** run `/security-review` on this change's files. For each finding, record it:
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" finding --dir . --change <name> --source security --severity high|medium|low --text "<one line: what and where>"
@@ -39,7 +43,7 @@ If it prints `error:`, show it and stop.
    - **None of the change's code is committed:** don't run it, since it would see an empty diff. Review `git diff HEAD` and the new files yourself, as below, and mark it `--how substitute --note "code not committed yet: /security-review sees an empty diff"`.
    - **Part of it is committed:** run `/security-review` for the commits, and also review `git diff HEAD` and the new files yourself. Record both sets of findings and mark it `--how ran --note "uncommitted part reviewed by hand"`.
    **If `/security-review` can't run** (an environment limit, an error): tell the user why, review the change's diff for security issues yourself, record those findings the same way, and mark it `--how substitute --note "<why the built-in couldn't run>"`. Only if neither is possible: `--how skipped --note "<why>"`. Never leave it unrecorded; the report shows a missing review.
-4. **Code review:** run `/code-review` on this change's diff, record each finding the same way with `--source code` (code findings are advisory), then `reviewed --source code --how ran` (or `substitute` / `skipped` with a note, as above).
+4. **Code review:** run `/code-review` on this change's diff, record each finding the same way with `--source code` (code findings are advisory, and one recorded without `--severity` is `medium`), then `reviewed --source code --how ran` (or `substitute` / `skipped` with a note, as above).
 5. **Scenarios** (every change; spec: quality-gates "Scenario-to-test check"). The run already lists each scenario of the change's delta specs and marks the ones a test title names (`named`). A `maybe` means the name is in a test file but not in a test title (a comment, other text), so it may be unrelated. For each one still `missing` or `maybe` (`verify.mjs scenarios --dir . --change <name>`), look for a test that really checks it and record it:
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" scenario --dir . --change <name> --name "<capability>: <scenario>" --test <path>
@@ -91,7 +95,7 @@ If it prints `error:`, show it and stop.
       ```bash
       node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" docs-sync --dir . --change <name> --proposed N --written N --declined N --left-out N [--unplanned a,b]
       ```
-      Count per receipt item: proposed + left out must cover every receipt item, or the script stops and says how many are missing. Re-run step 2 so the report shows open decisions. The docs sync never adds a HARD item.
+      Count per receipt item: proposed + left out must cover every receipt item, or the script stops and says how many are missing. Storing the summary also refreshes the report's open-decisions line, so no new run is needed. The docs sync never adds a HARD item.
 8. **Loose ends from this step** (spec: loose-ends "One batch at the end of a step"): collect the advisory findings the user keeps (not fixed), and anything else put aside during verify, as one end-of-step list for `/kit:loose-ends` (kept findings as kind `accepted`, origin `review`). Offer it once, after the report; ask nothing when the list is empty.
 9. **Show the report:** **HARD items first**, each with what to do; then the advisory list (including the docs sync and any open decisions). Then:
    - Result `pass`: say the change can be archived (`/openspec-archive-change`).
@@ -101,7 +105,7 @@ If it prints `error:`, show it and stop.
      node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" resolve --dir . --change <name> --item <id> --note "fixed in <commit>"
      ```
      It moves to the report's Resolved list. Findings the user decided to keep stay as they are. A fixed HARD **review finding** (security, code, spec) is resolved the same way, and then the re-run passes. A HARD item the run generates (a failing or missing test) clears only on a passing re-run, or with the user's override.
-   - **Code changed after the run** (any fix, advisory or HARD): run step 2 again before the archive. The archive gate compares a fingerprint of the code saved with the report, and blocks when the project's code changed since (everything but `openspec/`, the knowledge folder, `.claude/`, `.gitignore`, `.impeccable/`, `PRODUCT.md` and `DESIGN.md`). Committing the verified code is fine. A re-run keeps the reviews, resolved items and docs sync.
+   - **Code changed after the run** (any fix, advisory or HARD): run step 2 again before the archive. The archive gate compares a fingerprint of the code saved with the report, and blocks when the project's code changed since (everything but `openspec/`, the knowledge folder, `.claude/`, `.gitignore`, `.impeccable/`, `PRODUCT.md` and `DESIGN.md`). Committing the verified code is fine. A re-run keeps the reviews, findings, resolved items, scenario links and docs sync, so record them only once.
 
 ## Browser check (on request)
 

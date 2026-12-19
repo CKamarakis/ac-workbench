@@ -2,11 +2,11 @@
 
 ## 1. Recording while the tests run (M35 T1)
 
-- [ ] 1.1 `verify.mjs run` writes a `running` report with the `T:running` HARD item before the first command, and `result()` returns `running` (D1). Verify with tests in `tests/kit/verify.test.mjs`: a `finding` call during a run (fake `run` that records a finding before returning) succeeds, and `verifyStatus` reads `running` for a stopped run
-- [ ] 1.2 At the end, `run` re-reads the report and keeps every field it doesn't own (D1). Verify with tests: a review, a scenario link, a docs sync, a resolve and a browser check recorded during the run are all still there after it
-- [ ] 1.3 Reuse test results on the same code, with `--fresh` (D2). Verify with tests: same fingerprint after a pass runs no command and marks the rows reused, a changed file runs them, an earlier failure runs them, `--fresh` runs them
-- [ ] 1.4 `docs-sync` refreshes `O:decisions`, and a code finding without a severity is `medium` with a printed note (D6). Verify with tests for both
-- [ ] 1.5 Update the verify skill: start `run` in the background first, record while it runs, no re-run just to record, and `--fresh`. Verify the evals in `evals/verify/cases.yaml` still match the text, and add one case for "record a review while the tests run"
+- [x] 1.1 `verify.mjs run` writes a `running` report with the `T:running` HARD item before the first command, and `result()` returns `running` (D1). Verify with tests in `tests/kit/verify.test.mjs`: a `finding` call during a run (fake `run` that records a finding before returning) succeeds, and `verifyStatus` reads `running` for a stopped run
+- [x] 1.2 At the end, `run` re-reads the report and keeps every field it doesn't own (D1). Verify with tests: a review, a scenario link, a docs sync, a resolve and a browser check recorded during the run are all still there after it
+- [x] 1.3 Reuse test results on the same code, with `--fresh` (D2). Verify with tests: same fingerprint after a pass runs no command and marks the rows reused, a changed file runs them, an earlier failure runs them, `--fresh` runs them
+- [x] 1.4 `docs-sync` refreshes `O:decisions`, and a code finding without a severity is `medium` with a printed note (D6). Verify with tests for both
+- [x] 1.5 Update the verify skill: start `run` in the background first, record while it runs, no re-run just to record, and `--fresh`. Verify the evals in `evals/verify/cases.yaml` still match the text, and add one case for "record a review while the tests run"
 
 ## 2. Checks that broke later (M35 T2)
 

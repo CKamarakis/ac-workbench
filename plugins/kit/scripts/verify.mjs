@@ -3,7 +3,7 @@
 // finding); everything else is ADVISORY. The report is <change>/verify.md: readable Markdown plus a data
 // comment the archive gate and /kit:next read. Zero dependencies.
 // Usage: node verify.mjs <command> --dir <project> --change <name> [--json]
-//   run                                      run the policy's tests + changed-files check, write the report
+//   run [--fresh] [--with build]             run the policy's tests (reused on the same code after a pass) + changed-files check
 //   finding --source security|code|spec|probe|ui [--severity high|medium|low] --text "..."   (severity required for security|code)
 //   reviewed --source security|code|spec|ui --how ran|substitute|skipped [--note "why"]
 //   scenarios                                read-only: the change's scenarios and which have a test
@@ -263,6 +263,10 @@ export function setDocsSync({ dir, change, proposed = 0, written = 0, declined =
     proposed: n(proposed), written: n(written), declined: n(declined), leftOut: n(leftOut),
     unplanned: (Array.isArray(unplanned) ? unplanned : String(unplanned ?? '').split(',')).map(x => String(x).trim()).filter(Boolean),
   };
+  // The docs sync can open decisions: refresh their line here, so it needs no new test run (faster-verify D6).
+  state.items = state.items.filter(i => i.id !== 'O:decisions');
+  const open = openLine(decisionStatus({ dir, change }));
+  if (open) state.items.push({ id: 'O:decisions', level: 'ADVISORY', what: open, detail: `openspec/changes/${change}/decisions.md`, source: 'decisions' });
   return save(file, state);
 }
 
@@ -388,6 +392,7 @@ export function readState(file) {
 }
 
 export function result(state) {
+  if (state.running) return 'running';
   const hard = state.items.filter(i => i.level === 'HARD');
   if (!hard.length) return 'pass';
   return hard.every(i => state.overrides.some(o => o.item === i.id)) ? 'overridden' : 'fail';
@@ -454,7 +459,7 @@ export function render(state) {
     `# Verify: ${state.change}`, '',
     `result: ${state.result}`, `date: ${state.date}`, `commit: ${state.commit}`, `type: ${state.type}`, '',
     '## Tests', '', '| Script | Required | Result |', '|---|---|---|',
-    ...(state.tests.length ? state.tests.map(t => `| ${t.script} | ${t.required ? 'yes' : 'no'} | ${t.result} |`) : ['| - | - | no test commands in the policy |']), '',
+    ...(state.running ? [`| - | - | running since ${state.running.started ?? '?'} (if the run was stopped, run verify again) |`] : []), ...(state.tests.length ? state.tests.map(t => `| ${t.script} | ${t.required ? 'yes' : 'no'} | ${t.result}${t.reused ? ` (reused from ${t.reused}: same code)` : ''} |`) : ['| - | - | no test commands in the policy |']), '',
     '## Reviews', '', '| Review | How | Note |', '|---|---|---|', rv('security'), rv('code'), ...(chose(state.safeguards, 'spec-review') ? [rv('spec')] : []), ...(chose(state.safeguards, 'ui-review') ? [rv('ui')] : []), '',
     ...safeguardsSection(state),
     ...scenariosSection(state.scenarioCheck),
@@ -486,19 +491,53 @@ function keepForeignReport(file) {
   return to;
 }
 
-export function runVerify({ dir, change, registry = loadRegistry(), run = defaultRun }) {
+/** The HARD item a report carries while its tests run, so a stopped run never passes (faster-verify D1). */
+export const RUNNING_ITEM = { id: 'T:running', level: 'HARD', what: "the tests haven't finished: if the run was stopped, run verify again", source: 'tests' };
+
+/**
+ * The policy's commands for this project (faster-verify D3): `also` names the same script under other names (the
+ * first one package.json has wins), `when` is always (default), present (only when the project has it) or offered
+ * (only when named in `withScripts`). Each: { script (the name to run), name (the policy's), required, missing, skip }.
+ */
+export function plannedCommands(policy, scripts, withScripts = []) {
+  return (policy.tests ?? []).map(t => {
+    const when = t.when ?? 'always';
+    const found = [t.script, ...(t.also ?? [])].find(n => n in scripts);
+    const skip = (when === 'present' && !found) || (when === 'offered' && (!found || !withScripts.includes(t.script)));
+    return { script: found ?? t.script, name: t.script, required: !!t.required, when, missing: !found, skip };
+  });
+}
+
+/** Can this run reuse the last run's test results? Same code, a finished run, and no failing required test (D2). */
+function reusable(prev, code) {
+  return !!(prev && !prev.running && code && prev.code === code && prev.tests?.length
+    && !(prev.items ?? []).some(i => i.source === 'tests' && i.level === 'HARD'));
+}
+
+export function runVerify({ dir, change, registry = loadRegistry(), run = defaultRun, fresh = false, withScripts = [] }) {
   const file = reportPath(dir, change);
   const kept = keepForeignReport(file);
   const prev = readState(file);
   const type = projectType(dir);
   const policy = policyFor(registry, type);
   const scripts = scriptsOf(dir);
+  const code = codeTree(dir) ?? undefined; // the code the tests run on: taken before they start
+  const reuse = !fresh && reusable(prev, code);
+  // Written before the first command, so reviews and findings can be recorded while the tests run (D1).
+  save(file, { ...(prev ?? {}), change, date: today(), commit: prev?.commit ?? 'none', type, tests: prev?.tests ?? [], items: [...(prev?.items ?? []).filter(i => i.id !== RUNNING_ITEM.id), RUNNING_ITEM], overrides: prev?.overrides ?? [], reviews: prev?.reviews ?? {}, running: { started: new Date().toISOString() } });
   const items = [], tests = [];
-  for (const t of policy.tests ?? []) {
+  for (const t of plannedCommands(policy, scripts, withScripts)) {
     const id = `T:${t.script}`;
-    if (!(t.script in scripts)) {
-      tests.push({ script: t.script, required: !!t.required, result: 'missing' });
+    if (t.skip) continue;
+    if (t.missing) {
+      tests.push({ script: t.script, required: t.required, result: 'missing' });
       if (t.required) items.push({ id, level: policy.missing_required === 'hard' ? 'HARD' : 'ADVISORY', what: `required test script "${t.script}" is missing from package.json`, source: 'tests' });
+      continue;
+    }
+    const before = reuse && prev.tests.find(x => x.script === t.script && x.result !== 'missing');
+    if (before) {
+      tests.push({ script: t.script, required: t.required, result: before.result, reused: before.reused ?? prev.date });
+      items.push(...prev.items.filter(i => i.id === id));
       continue;
     }
     const started = Date.now();
@@ -507,14 +546,20 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
     const level = t.required ? 'HARD' : 'ADVISORY';
     if (r.timedOut) {
       const ran = `ran out after ${TEST_TIMEOUT_MINUTES} min`, tail = failureDetail(r.out);
-      tests.push({ script: t.script, required: !!t.required, result: ran });
+      tests.push({ script: t.script, required: t.required, result: ran });
       items.push({ id, level, what: `npm run ${t.script} ${ran} (not a test failure)`, detail: `To raise the limit, edit TEST_TIMEOUT_MINUTES in ${SELF} (a kit update resets it).${tail ? ` Last output: ${tail}` : ''}`, source: 'tests' });
       continue;
     }
     const ok = r.status === 0;
-    tests.push({ script: t.script, required: !!t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds });
+    tests.push({ script: t.script, required: t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds });
     if (!ok) items.push({ id, level, what: `npm run ${t.script} failed (exit ${r.status})`, detail: failureDetail(r.out), source: 'tests' });
   }
+  return finishRun({ dir, change, file, kept, policy, type, tests, items, code });
+}
+
+/** The end of a run: everything recorded while the tests ran is read back and kept; the run replaces only its own part (D1). */
+function finishRun({ dir, change, file, kept, policy, type, tests, items, code }) {
+  const prev = readState(file);
   for (const f of untestedFiles(dir, changedFiles(dir, change))) items.push({ id: `U:${f}`, level: 'ADVISORY', what: 'changed source file without a matching test', detail: f, source: 'untested' });
   (policy.advisory ?? []).forEach((a, n) => items.push({ id: `P${n + 1}`, level: 'ADVISORY', what: `policy check: ${a}`, source: 'policy' }));
   const open = openLine(decisionStatus({ dir, change }));
@@ -544,7 +589,7 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const all = [...items, ...findings];
   const overrides = (prev?.overrides ?? []).filter(o => all.some(i => i.id === o.item));
   // Start from what was saved, so a field added later (reviews, OK, browser check...) survives a re-run (health check 2026-12-18).
-  return save(file, { ...(prev ?? {}), change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', code: codeTree(dir) ?? undefined, type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
+  return save(file, { ...(prev ?? {}), running: undefined, change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', code, type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
 }
 
 export function setReview({ dir, change, source, how, note }) {
@@ -576,6 +621,9 @@ export const FINDING_SOURCES = { security: 'S', code: 'C', spec: 'V', probe: 'X'
 
 export function addFinding({ dir, change, source, severity, text }) {
   if (!FINDING_SOURCES[source]) throw new Error(`--source must be one of ${Object.keys(FINDING_SOURCES).join(', ')}`);
+  // A code finding with no severity is medium: it's advice either way, and a refusal meant recording it twice (D6).
+  // Security still needs one, since it decides what blocks.
+  if (source === 'code' && severity == null) severity = 'medium';
   if ((source === 'security' || source === 'code' || severity != null) && !SEVERITIES.includes(severity)) throw new Error('--severity must be high, medium or low');
   if (!text || !String(text).trim()) throw new Error('--text is required');
   const file = reportPath(dir, change);
@@ -721,7 +769,8 @@ function parseArgs(argv) {
   const o = { cmd: argv[0], dir: process.cwd(), json: false };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--json' || a === '--install') o[a.slice(2)] = true;
+    if (a === '--json' || a === '--install' || a === '--fresh') o[a.slice(2)] = true;
+    else if (a === '--with') (o.withScripts ??= []).push(...String(argv[++i] ?? '').split(',').map(x => x.trim()).filter(Boolean));
     else if (a === '--by-hand') o.byHand = true;
     else if (a === '--issue') (o.issues ??= []).push(argv[++i]);
     else if (a.startsWith('--')) o[a.slice(2)] = argv[++i];
@@ -744,7 +793,7 @@ function summary(s) {
   const r = result(s);
   const hard = s.items.filter(i => i.level === 'HARD');
   const L = [`verify ${s.change}: ${r.toUpperCase()}  (report: openspec/changes/${s.change}/verify.md)`];
-  for (const t of s.tests) L.push(`  test     ${t.script.padEnd(18)} ${t.result}`);
+  for (const t of s.tests) L.push(`  test     ${t.script.padEnd(18)} ${t.result}${t.reused ? ` (reused from ${t.reused}: same code)` : ''}`);
   for (const i of hard) L.push(`  HARD     ${i.id}: ${i.what}${s.overrides.some(o => o.item === i.id) ? ' (overridden)' : ''}`);
   for (const i of [...reviewItems(s), ...s.items.filter(x => x.level === 'ADVISORY')]) L.push(`  advisory ${i.id}: ${i.what}${i.detail && i.source !== 'tests' ? ` - ${i.detail}` : ''}`);
   for (const r of s.resolved ?? []) L.push(`  resolved ${r.item}: ${r.note}`);
@@ -758,7 +807,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const o = parseArgs(process.argv.slice(2));
     let out, code = 0;
     if (o.cmd === 'run') { const s = runVerify(o); out = o.json ? s : summary(s); code = result(s) === 'fail' ? 1 : 0; }
-    else if (o.cmd === 'finding') { const s = addFinding(o); out = o.json ? s : summary(s); }
+    else if (o.cmd === 'finding') { const s = addFinding(o); out = o.json ? s : `${o.source === 'code' && o.severity == null ? 'severity not given: recorded as medium\n' : ''}${summary(s)}`; }
     else if (o.cmd === 'browser') { const s = setBrowser({ ...o, result: o.result, shots: o.shots ?? [] }); out = o.json ? s : summary(s); }
     else if (o.cmd === 'reviewed') { const s = setReview(o); out = o.json ? s : summary(s); }
     else if (o.cmd === 'override') { const s = addOverride(o); out = o.json ? s : summary(s); }

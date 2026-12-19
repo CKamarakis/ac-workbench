@@ -703,3 +703,94 @@ test('on main, files committed together with the change folder count as changed'
   g(d, 'add', '.'); g(d, 'commit', '-qm', 'plan and build together');
   assert.ok(changedFiles(d, 'add-y').includes('src/y.ts'));
 });
+
+// ---------- faster-verify group 1: recording while the tests run, reuse on the same code ----------
+import { result as verifyResult } from '../../plugins/kit/scripts/verify.mjs';
+
+test('faster-verify 1.1: a finding recorded while the tests run is recorded, and the report reads running meanwhile', () => {
+  const d = project();
+  let during = null;
+  const run = () => {
+    during = verifyStatus({ dir: d, change: 'add-x' });
+    addFinding({ dir: d, change: 'add-x', source: 'code', severity: 'low', text: 'recorded during the run' });
+    return { status: 0, out: '' };
+  };
+  const s = runVerify({ dir: d, change: 'add-x', registry, run });
+  assert.equal(during.status, 'running');
+  assert.match(during.hard.join(' '), /haven't finished/);
+  assert.ok(s.items.some(i => i.detail === 'recorded during the run'));
+  assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'pass');
+  assert.equal(readState(path.join(d, 'openspec/changes/add-x/verify.md')).running, undefined);
+});
+
+test('faster-verify 1.1: a run stopped half way leaves running, which never passes; no report means no finding', () => {
+  const d = project();
+  assert.throws(() => addFinding({ dir: d, change: 'add-x', source: 'code', severity: 'low', text: 'x' }), /no report yet/);
+  assert.throws(() => runVerify({ dir: d, change: 'add-x', registry, run: () => { throw new Error('killed'); } }), /killed/);
+  const st = verifyStatus({ dir: d, change: 'add-x' });
+  assert.equal(st.status, 'running');
+  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8'), /result: running[\s\S]*running since/);
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'pass');
+});
+
+test('faster-verify 1.2: review, scenario link, resolve and browser check recorded during a run all survive it', () => {
+  const d = project();
+  w(d, 'openspec/changes/add-x/specs/cap/spec.md', '## ADDED Requirements\n\n### Requirement: R\nText.\n\n#### Scenario: Saves\n- **WHEN** x\n- **THEN** y\n');
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  addFinding({ dir: d, change: 'add-x', source: 'code', severity: 'low', text: 'to resolve' });
+  const run = () => {
+    setReview({ dir: d, change: 'add-x', source: 'code', how: 'ran' });
+    setScenario({ dir: d, change: 'add-x', name: 'cap: Saves', byHand: true, note: 'clicked it' });
+    resolveFinding({ dir: d, change: 'add-x', item: 'C1', note: 'fixed in abc' });
+    setBrowser({ dir: d, change: 'add-x', result: 'pass' });
+    return { status: 0, out: '' };
+  };
+  const s = runVerify({ dir: d, change: 'add-x', registry, run, fresh: true });
+  assert.equal(s.reviews.code.how, 'ran');
+  assert.equal(s.scenarios['cap: Saves'].byHand, true);
+  assert.equal(s.scenarioCheck[0].status, 'by-hand');
+  assert.deepEqual(s.resolved.map(r => r.item), ['C1']);
+  assert.ok(!s.items.some(i => i.id === 'C1'));
+  assert.equal(s.browser.result, 'pass');
+});
+
+test('faster-verify 1.3: same code after a pass reuses the results; changed code, an earlier failure or --fresh runs them', () => {
+  const d = project({ scripts: { test: 'x', 'test:integration': 'y' } });
+  let calls = 0;
+  const counting = results => cmd => { calls++; return runner(results)(cmd); };
+  runVerify({ dir: d, change: 'add-x', registry, run: counting({}) });
+  assert.equal(calls, 2);
+  const again = runVerify({ dir: d, change: 'add-x', registry, run: counting({}) });
+  assert.equal(calls, 2);
+  assert.ok(again.tests.every(t => t.reused));
+  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8'), /\| test \| yes \| pass \(reused from \d{4}-\d\d-\d\d: same code\) \|/);
+  runVerify({ dir: d, change: 'add-x', registry, run: counting({}), fresh: true });
+  assert.equal(calls, 4);
+  w(d, 'src/a.ts', 'export const a = 1;\n');
+  runVerify({ dir: d, change: 'add-x', registry, run: counting({ test: 1 }) });
+  assert.equal(calls, 6);
+  runVerify({ dir: d, change: 'add-x', registry, run: counting({}) });
+  assert.equal(calls, 8);
+  assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'pass');
+});
+
+test('faster-verify 1.3: a reused optional failure keeps its advisory item', () => {
+  const d = project({ scripts: { test: 'x', 'test:integration': 'y' } });
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({ 'test:integration': 2 }) });
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: () => { throw new Error('should not run'); } });
+  assert.ok(s.items.some(i => i.id === 'T:test:integration' && i.level === 'ADVISORY'));
+  assert.equal(verifyResult(s), 'pass');
+});
+
+test('faster-verify 1.4: docs-sync refreshes open decisions without a run; a code finding defaults to medium', () => {
+  const d = docsProject();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  addDecision({ dir: d, change: 'add-x', kind: 'confirm', text: 'Keep it?', from: 'apply.md' });
+  later({ dir: d, change: 'add-x', id: 'D1' });
+  const s = setDocsSync({ dir: d, change: 'add-x', proposed: 1, written: 0, declined: 0, leftOut: 0 });
+  assert.match(s.items.find(i => i.id === 'O:decisions').what, /1 decision still open/);
+  const f = addFinding({ dir: d, change: 'add-x', source: 'code', text: 'no severity given' });
+  assert.equal(f.items.find(i => i.detail === 'no severity given').severity, 'medium');
+  assert.throws(() => addFinding({ dir: d, change: 'add-x', source: 'security', text: 'x' }), /--severity/);
+});

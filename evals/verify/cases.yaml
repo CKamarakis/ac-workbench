@@ -235,3 +235,25 @@ cases:
       - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: '`H:browser`: "a browser check is worth it"' }
       - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'run it only on a yes' }
       - { kind: content-match, path: '{{kit}}/scripts/verify.mjs', pattern: 'export function browserSignals' }
+
+  - id: finding-recorded-while-tests-run
+    description: A finding recorded while the tests run is kept when the run ends, and a re-run on the same code reuses the tests (faster-verify)
+    setup:
+      git_init: true
+      files:
+        .claude/kit.json: '{ "project_type": "web-ui" }'
+        package.json: '{ "scripts": { "test": "node t.mjs" } }'
+        t.mjs: "import fs from 'node:fs'; import { spawnSync } from 'node:child_process';\nconst r = spawnSync(process.execPath, [fs.readFileSync('.kitv', 'utf8').trim(), 'finding', '--dir', '.', '--change', 'add-x', '--source', 'code', '--text', 'recorded during the run'], { encoding: 'utf8' });\nprocess.exit(r.status);\n"
+        openspec/changes/add-x/proposal.md: "# P\n"
+    input:
+      run: node -e "require('fs').writeFileSync('.kitv', process.argv[1])" "{{v}}"
+    checks:
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x
+        expect: 0
+        stdout_match: 'advisory C1: code review \(medium\) - recorded during the run'
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x
+        expect: 0
+        stdout_match: 'test\s+pass \(reused from \d{4}-\d\d-\d\d: same code\)'
+      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: "Never re-run only to record a review" }

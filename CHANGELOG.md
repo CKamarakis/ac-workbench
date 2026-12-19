@@ -3,7 +3,7 @@
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
 ## 2.3.3 (2026-12-19)
-- **Verify on a change you haven't committed yet** no longer runs `/security-review` for nothing. That review only reads committed changes, so it saw an empty diff. `/kit:verify` now reviews the uncommitted diff itself and notes why in the report.
+- **Verify on a change you haven't committed yet** no longer runs `/security-review` for nothing. That review only reads committed changes, so it saw an empty diff. `/kit:verify` now reviews uncommitted code itself and notes why in the report. When part of the change is committed, it runs `/security-review` for that part and reviews the rest by hand.
 
 ## 2.3.2 (2026-12-19)
 - **A milestone that is active again loses its old resume note.** Setting a paused milestone back to active, or switching to it at a checkpoint, removes the "Resume:" line under its Notes, so the report and `/kit:status` no longer show where it stopped last time. The command prints the note one last time, and `/kit:roadmap` shows it when you start. Pausing keeps the note, and a "Resume:" line anywhere else in the file stays (change `roadmap-clear-resume`).

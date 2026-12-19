@@ -24,4 +24,4 @@ smoke:check -> hash kit files now -> differ from files? -> "recommended" + list 
 
 ## Impact
 
-`tools/smoke-check.mjs` (`fingerprint`, `check`), `tools/smoke.mjs` (the record), tests in `tests/repo/smoke-check.test.mjs`. Repo tooling only: no kit plugin file changes, and `.smoke-pass.json` stays gitignored.
+`tools/smoke-check.mjs` (`fingerprint`, `check`), `tools/smoke.mjs` (the record), tests in `tools/smoke-check.test.mjs`. Repo tooling only: no kit plugin file changes, and `.smoke-pass.json` stays gitignored.

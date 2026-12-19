@@ -1,0 +1,31 @@
+# Design system trial (M30 T1): a first run on Acme
+
+Explore: `knowledge/explore/design-system.md`. Test bed: a copy of Acme in `Projects/temp` (a clone of its committed main, no remote, no `.env` files, packages installed). Run on 2026-12-18 and 2026-12-19, driven from an ac-workbench session with Impeccable's launcher pointed at the copy. Nothing ran in the real project.
+
+## What ran
+
+1. `impeccable context` in the copy: works from another session's folder (cwd set to the copy).
+2. Component list: by hand, with code searches (file names, exported components, imports, comments). 132 component files, 222 exported components.
+3. Near-copies: 5 groups found, sorted by the user in one batch.
+4. DESIGN.md tidied by hand to the explore's structure rules, then read back through `impeccable design-lookup`.
+5. Not run: `/impeccable extract` and any merge. By decision, merges are later changes, each with tests and a visual check.
+
+## Findings for the kit
+
+- **Impeccable can serve reuse-first.** Its `design-lookup <term>` searches DESIGN.md and returns each component's entry with its line number. Before the tidy-up, "picker" found nothing: its component list (the sidecar) holds preview snippets with no source file, and it was a month stale. After the tidy-up, "picker" returned the colour choice entry with its file and variants. So /kit:design-system only has to put a `File:` line and variants in each Components entry, and /kit:ready can call `design-lookup` for the reuse-first list. No lookup of our own is needed.
+- **The component list is the kit's job.** Neither `document` nor the sidecar lists components with their files. Code searches found them in a few minutes, but names miss near-copies that are named differently. The first run needs a better signal than names: same props, same keyboard handling, same imports. This is not solved yet.
+- **Near-copies came in 5 groups:** colour choice (4 components, the note's "3 pickers"), title editing (2 with the same rules), arrow-key movement (about 10 own copies next to one shared helper), message strips (8, kept apart), confirm dialogs (unverified). The user sorted all 5 in one answer, so one batch question works.
+- **Sorting needs three answers plus a scope note.** "Variant" was the most common answer. "Different" often came with an exception ("keep it, but draw its swatches with the grid"), which the Kept apart line has to hold.
+- **Behaviour could move out of DESIGN.md safely because the specs already held it.** The kit should check the spec before moving anything, and keep the text in DESIGN.md when no spec covers it.
+- **Token drift was real:** 15 colours named in the prose were missing from the frontmatter (a pressed state, a notice, a set of user-pickable colours). A family of tinted shades (11 per theme) was left as a pointer to the CSS: listing every shade would make the file the pile the user worried about. Rule to refine: a value the prose names is a token, and a family of shades can point to its source.
+- **The size warning measured the wrong thing.** The tidied file grew from 277 to 309 lines (15 tokens and the component lines) while its words went down (2,694 to 2,637). Lines aren't a good signal. Better candidates: words in the prose, or the length of one Components entry.
+- **Impeccable keeps the extra section.** `design-lookup` read "Kept apart on purpose" normally. Whether Google's DESIGN.md linter accepts it is still unverified (no linter run).
+- **Context loading reports setup issues** (a stale sidecar, no detector hook) and asks for a set closing line. The kit should pass that line on, not act on it.
+- **Cost:** not measured. The session mixed the explore and the trial, so tokens can't be split out. Measure it on the next run.
+
+## Open
+
+- A better near-copy signal than names (above).
+- Where the list of merges lives. Loose ends looks like the right home: each merge is "left behind, no owner yet".
+- The size signal, now words instead of lines.
+- The linter check on the extra section.

@@ -1,6 +1,6 @@
 ---
 title: Design system for consistent UI
-status: Draft
+status: Ready
 sources:
   - notes/2026-12-18-design-system-for-consistent-ui-across-projects.md
 ---
@@ -67,7 +67,7 @@ People building a web app with the kit, starting with the kit's owner. They aren
 - Given a UI change, when I run `/kit:verify`, then it lists new components that look like existing ones (the same shortlist method as the first run), and new hard-coded colors or spacing from `/impeccable audit`.
 - Given a near-copy found, when verify asks, then I sort it the same way as in the first run.
 - Given a near-copy outside the change, when verify asks, then I choose fix now or loose end, with loose end as the default.
-- Given a component entry whose file no longer exists, when verify runs, then it says which entry is stale.
+- Given a component entry whose file no longer exists, when verify runs, then it says which entry is stale. It uses the `broken-ref` rule of Google's DESIGN.md linter and ignores its token warnings (`orphaned-tokens`, `missing-primary`). Without the linter, Claude checks the files itself.
 - Findings are advice and never block the archive.
 
 **DESIGN.md rules**
@@ -91,6 +91,7 @@ People building a web app with the kit, starting with the kit's owner. They aren
 | Impeccable changes `design-lookup` or the format | The tool review's release notes, or a lookup returning nothing | Fall back to reading DESIGN.md directly |
 | Google's spec moves on (it's alpha, and now has 10 sections where Impeccable writes 8) | The tool review | Follow Impeccable's format, and note the difference |
 | Token cost too high | The trial numbers | Scope the run to one area of the app |
+| Google's linter and Impeccable disagree (Impeccable names colors by what they are, the linter wants a `primary` key) | Its `missing-primary` warning | Ignore that rule and `orphaned-tokens`, and use only `broken-ref` and errors (trial, 2026-12-19) |
 
 ## Parts
 
@@ -101,5 +102,4 @@ Only when this PRD is built in parts, one change each (`new-prd --part-of <slug>
 
 ## Open questions
 
-- Should `@shadcn/lint` (`no-raw-colors`, `no-arbitrary-values`) be trialled as an optional project tool, as a fixed-rule check next to `/impeccable audit`?
-- Confirm with a real run that Google's linter (`@google/design.md`) accepts the trial's DESIGN.md. The answer so far comes from the spec, not a run.
+- None. The two last ones were answered by the trials on 2026-12-19 (`evals/trials/design-system-trial.md`): Google's linter accepts the file and its `broken-ref` rule is used in verify, and `@shadcn/lint` is not a default because it's too noisy for an app that styles its components on purpose.

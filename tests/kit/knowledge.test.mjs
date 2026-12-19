@@ -793,3 +793,14 @@ test('prd-parts: moving a PRD whose folder holds no valid part refuses too, so t
   put(d, 'knowledge/prds/other.md', parent({ status: 'Shipped' }));
   assert.equal(kcli(d, 'move', '--from', 'prds/other.md', '--to', 'archive').status, 0);
 });
+
+import { stampKnowledgeDir, knowledgeRel } from '../../plugins/kit/scripts/knowledge.mjs';
+
+test('knowledge_dir must point inside the project and not be its root; otherwise knowledge/ is used everywhere', () => {
+  for (const v of ['.', './', '..', '../notes', '/abs/notes', 'C:/notes', 'a/../../b']) assert.equal(stampKnowledgeDir({ knowledge_dir: v }), 'knowledge', v);
+  assert.equal(stampKnowledgeDir({ knowledge_dir: 'docs\\kb/' }), 'docs/kb');
+  assert.equal(stampKnowledgeDir({ knowledge_dir: './kb' }), 'kb');
+  const d = tmp();
+  put(d, '.claude/kit.json', '{"knowledge_dir":"../outside"}');
+  assert.equal(knowledgeRel(d), 'knowledge');
+});

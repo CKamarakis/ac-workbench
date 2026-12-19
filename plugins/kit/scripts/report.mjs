@@ -160,7 +160,10 @@ export function saveReportsSetting(dir, value) {
   const L = localIgnore(dir);
   const stampFile = path.join(dir, '.claude', 'kit.json');
   let stamp = {};
-  try { stamp = JSON.parse(fs.readFileSync(stampFile, 'utf8')); } catch { /* none yet */ }
+  if (fs.existsSync(stampFile)) {
+    // Never write over a kit.json that can't be read: that would lose every other saved setting (code review).
+    try { stamp = JSON.parse(fs.readFileSync(stampFile, 'utf8').replace(/^\uFEFF/, '')); } catch { throw new Error(".claude/kit.json isn't valid JSON, so the reports setting wasn't saved: fix the file, then run it again"); }
+  }
   stamp.reports = value;
   fs.mkdirSync(path.dirname(stampFile), { recursive: true });
   fs.writeFileSync(stampFile, JSON.stringify(stamp, null, 2) + '\n');

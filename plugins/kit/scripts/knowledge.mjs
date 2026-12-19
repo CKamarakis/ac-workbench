@@ -53,7 +53,10 @@ const read = p => { try { return norm(fs.readFileSync(p, 'utf8')); } catch { ret
 /** `knowledge_dir` from a `.claude/kit.json` stamp, tidied (trimmed, `/` separators, no trailing slash); `knowledge` when unset. */
 export function stampKnowledgeDir(stamp) {
   const v = stamp?.knowledge_dir;
-  return typeof v === 'string' && v.trim() ? v.trim().replace(/\\/g, '/').replace(/\/+$/, '') || DEFAULT_DIR : DEFAULT_DIR;
+  if (typeof v !== 'string' || !v.trim()) return DEFAULT_DIR;
+  // Inside the project and not its root: every page path and .gitignore line is built from it (code review).
+  const n = path.posix.normalize(v.trim().replace(/\\/g, '/')).replace(/\/+$/, '');
+  return !n || n === '.' || n.startsWith('../') || n === '..' || path.posix.isAbsolute(n) || /^[A-Za-z]:/.test(n) ? DEFAULT_DIR : n;
 }
 
 /** The project's knowledge folder: `.claude/kit.json` `knowledge_dir`, else `knowledge/`. */

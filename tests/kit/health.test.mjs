@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import * as h from '../../plugins/kit/scripts/health.mjs';
 import { runVerify } from '../../plugins/kit/scripts/verify.mjs';
 import { tmpDir } from '../../tools/test-root.mjs';
+import { saveReportsSetting } from '../../plugins/kit/scripts/report.mjs';
 
 const w = (d, rel, t) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), t); };
 const DAY = 86400;
@@ -346,4 +347,112 @@ test('reviewer lines are read into findings; other lines are kept apart', () => 
   assert.deepEqual(r.findings.map(f => [f.file, f.line, f.verdict, f.key]), [['src/cards.ts', 86, 'bug', 'lock not reread'], ['src/x.ts', 4, 'fine', 'nesting ok']]);
   assert.deepEqual(r.bad, ['some chatter', 'src/y.ts:9 | maybe | ? | k']);
   assert.equal(h.parseReview('Nothing worth raising.').nothing, true);
+});
+
+// ---------- verify findings (spec review) ----------
+
+test('growth: a single tag on HEAD is still named, with no code changed since', () => {
+  const d = repo(); const g = gitAt(d, T0);
+  g('init', '-q'); w(d, 'src/a.js', linesOf(10)); commitAt(d, T0, 'one');
+  w(d, 'src/a.js', linesOf(12)); commitAt(d, T0 + 100 * DAY, 'two'); g('tag', 'v1');
+  const gr = h.growth(d, h.notCodeDirs(d));
+  assert.match(gr.baseline, /since v1 \(no code changed since that release\)/);
+  assert.deepEqual(gr.code, { then: 12, now: 12 });
+});
+
+test('project-health: Measured part is repeatable - at the time limit came back is "not measured", never a partial count', async () => {
+  const d = repo(); changeWithArchive(d);
+  const cb = await h.cameBack(d, h.notCodeDirs(d), { budgetMs: -1 });
+  assert.deepEqual(cb, { measured: null, back: [], incomplete: true });
+  const m = fakeMeasure(); m.trends.cameBack = cb;
+  assert.match(h.render(m, null, null), /Changes that came back \| not measured: it took more than 60 seconds/);
+});
+
+test('project-health: Committed - "commit" set by hand removes the earlier local block on the next page', () => {
+  const d = repo();
+  h.writePage(d, fakeMeasure({ date: '2026-12-01' }));
+  assert.match(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /knowledge\/health\//);
+  w(d, '.claude/kit.json', JSON.stringify({ project_type: 'none', health: { pages: 'commit' } }));
+  h.writePage(d, fakeMeasure());
+  assert.doesNotMatch(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /health/);
+});
+
+test('project-health: Audit turned off - says so even without a lockfile', () => {
+  const d = repo();
+  w(d, '.claude/kit.json', '{"project_type":"none","health":{"audit":false}}');
+  assert.match(h.lights(d, { run: noRunner, hasGit: false }).find(l => l.name === 'Dependency audit').evidence, /turned off/);
+});
+
+test('one page a day: a page for today with a longer name is the one replaced', () => {
+  const d = repo();
+  w(d, 'knowledge/health/2026-12-19-by-hand.md', '# old\n');
+  const r = h.writePage(d, fakeMeasure());
+  assert.equal(r.file, 'knowledge/health/2026-12-19-by-hand.md');
+  assert.equal(r.replaced, true);
+  assert.deepEqual(fs.readdirSync(path.join(d, 'knowledge/health')), ['2026-12-19-by-hand.md']);
+});
+
+test('a knowledge folder outside the project: the page and its ignore line agree, inside the project', () => {
+  const d = repo();
+  w(d, '.claude/kit.json', '{"project_type":"none","knowledge_dir":"../elsewhere"}');
+  const r = h.writePage(d, fakeMeasure());
+  assert.equal(r.file, 'knowledge/health/2026-12-19.md');
+  assert.match(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /^knowledge\/health\/$/m);
+});
+
+test('test budget with an old verify report that has no test time: "not set" with a reason, never fail', () => {
+  const d = repo(); const g = gitAt(d, T0);
+  w(d, '.claude/kit.json', '{"project_type":"none","health":{"test_budget_seconds":60}}');
+  w(d, 'package.json', '{"scripts":{"test":"x"}}'); w(d, 'src/a.js', 'x\n'); w(d, 'openspec/changes/add-x/proposal.md', '# P\n');
+  g('init', '-q'); commitAt(d, T0, 'base');
+  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  const f = path.join(d, 'openspec/changes/add-x/verify.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/,"seconds":\d+/g, ''));
+  const b = h.lights(d, { run: noRunner, hasGit: true }).find(l => l.name === 'Test time budget');
+  assert.deepEqual([b.state, b.evidence], ['not set', 'no test time measured']);
+});
+
+// ---------- verify findings (code review) ----------
+
+test('settings: a kit.json with a BOM is read, and a broken one is never written over', () => {
+  const d = repo();
+  w(d, '.claude/kit.json', '\uFEFF{"project_type":"none","knowledge_dir":"kb","health":{"pages":"commit"}}');
+  assert.equal(h.settings(d).pages, 'commit');
+  w(d, '.claude/kit.json', '{"knowledge_dir":"kb",}');
+  assert.throws(() => h.setVisibility(d, 'local'), /isn't valid JSON/);
+  assert.equal(fs.readFileSync(path.join(d, '.claude/kit.json'), 'utf8'), '{"knowledge_dir":"kb",}');
+  assert.throws(() => saveReportsSetting(d, 'local'), /isn't valid JSON/);
+});
+
+test('dependency audit: npm notices after the JSON do not hide the result', () => {
+  const d = repo();
+  w(d, 'package.json', '{"scripts":{}}'); w(d, 'package-lock.json', '{}');
+  const out = JSON.stringify({ metadata: { vulnerabilities: { critical: 0, high: 0, moderate: 1, low: 0 } } }, null, 2) + '\nnpm notice New minor version of npm available! 10.1 -> 10.2\n';
+  const a = h.lights(d, { run: () => ({ status: 0, out }), hasGit: false }).find(l => l.name === 'Dependency audit');
+  assert.equal(a.state, 'pass');
+  assert.match(a.evidence, /1 moderate/);
+});
+
+test('came back: a change merged after the window is not counted against a commit that never held it', async () => {
+  const d = repo(); const g = gitAt(d, T0);
+  g('init', '-q', '-b', 'main'); w(d, 'src/other.js', linesOf(5, 'o')); commitAt(d, T0, 'base');
+  g('checkout', '-qb', 'feature');
+  w(d, 'openspec/changes/add-feature/proposal.md', '# P\n'); commitAt(d, T0 + DAY, 'plan');
+  w(d, 'src/feature.js', linesOf(40, 'feature')); commitAt(d, T0 + 2 * DAY, 'build');
+  fs.mkdirSync(path.join(d, 'openspec/changes/archive'), { recursive: true });
+  fs.renameSync(path.join(d, 'openspec/changes/add-feature'), path.join(d, 'openspec/changes/archive/2026-12-01-add-feature'));
+  commitAt(d, T0 + 3 * DAY, 'archive');
+  g('checkout', '-q', 'main');
+  for (let i = 1; i < 30; i += 7) { w(d, 'src/other.js', linesOf(5, `o${i}`)); commitAt(d, T0 + 3 * DAY + i * DAY, `main ${i}`); }
+  gitAt(d, T0 + 45 * DAY)('merge', '-q', '--no-ff', '-m', 'merge late', 'feature');
+  const cb = await h.cameBack(d, h.notCodeDirs(d));
+  assert.deepEqual(cb.back, []);
+});
+
+test('review plan: hook scripts named with ${CLAUDE_PLUGIN_ROOT} outside the hooks folder are reviewed', () => {
+  const d = repo(); const g = gitAt(d, T0);
+  w(d, 'plugins/p/hooks/hooks.json', '{"hooks":{"PreToolUse":[{"hooks":[{"command":"node \\"${CLAUDE_PLUGIN_ROOT}/scripts/archive-check.mjs\\""}]}]}}');
+  w(d, 'plugins/p/scripts/archive-check.mjs', 'x\n');
+  g('init', '-q'); commitAt(d, T0, 'base');
+  assert.deepEqual(h.checkFiles(d), ['plugins/p/scripts/archive-check.mjs']);
 });

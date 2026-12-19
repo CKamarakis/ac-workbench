@@ -55,7 +55,7 @@ export function isGit(dir) { return git(dir, ['rev-parse', '--show-toplevel']) !
 
 export function settings(dir) {
   let stamp = {};
-  try { stamp = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'kit.json'), 'utf8')); } catch { /* none */ }
+  try { stamp = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'kit.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { /* none */ }
   const h = stamp.health && typeof stamp.health === 'object' ? stamp.health : {};
   const cb = h.came_back && typeof h.came_back === 'object' ? h.came_back : {};
   return {
@@ -153,12 +153,13 @@ export function lights(dir, { run = defaultRun, noRun = false, codeLines = null,
   else { const r = runTimed(run, 'npm run smoke', dir); out.push(light('Smoke test', r.status === 0 && !r.timedOut ? 'pass' : 'fail', r.status === 0 && !r.timedOut ? `passed in ${r.seconds} s` : `failed${tail(r.out) ? `: ${tail(r.out)}` : ''}`)); }
 
   // Dependency audit (goes online: the page says so; health.audit false turns it off)
-  if (!fs.existsSync(path.join(dir, 'package-lock.json'))) out.push(light('Dependency audit', 'not set', 'no package-lock.json'));
-  else if (!st.audit) out.push(light('Dependency audit', 'not set', 'turned off (health.audit is false)'));
+  if (!st.audit) out.push(light('Dependency audit', 'not set', 'turned off (health.audit is false)'));
+  else if (!fs.existsSync(path.join(dir, 'package-lock.json'))) out.push(light('Dependency audit', 'not set', 'no package-lock.json'));
   else if (noRun) out.push(light('Dependency audit', 'not set', 'not run (--no-run)'));
   else {
     const r = run('npm audit --omit=dev --json', dir, 120000);
-    let v = null; try { v = JSON.parse(r.out.slice(r.out.indexOf('{'))).metadata?.vulnerabilities; } catch { /* unreadable */ }
+    // Only the JSON: npm may print notices after it (stdout and stderr come joined). It ends at a `}` on its own line.
+    let v = null; try { const s = r.out.indexOf('{'); const e = r.out.slice(s).search(/\n\}\s*(\n|$)/); v = JSON.parse(e < 0 ? r.out.slice(s) : r.out.slice(s, s + e + 2)).metadata?.vulnerabilities; } catch { /* unreadable */ }
     if (!v) out.push(light('Dependency audit', 'not set', `npm audit gave no answer${tail(r.out) ? `: ${tail(r.out)}` : ''}`));
     else { const bad = (v.high ?? 0) + (v.critical ?? 0); out.push(light('Dependency audit', bad ? 'fail' : 'pass', `npm audit (online, production dependencies): ${v.critical ?? 0} critical, ${v.high ?? 0} high, ${v.moderate ?? 0} moderate, ${v.low ?? 0} low`)); }
   }
@@ -205,10 +206,13 @@ function headTime(dir) { return Number(git(dir, ['log', '-1', '--format=%ct', 'H
 
 export function baseline(dir, skip = notCodeDirs(dir)) {
   // The newest release tag whose code differs from now: a tag on (or just before) HEAD would always read zero.
-  for (const tag of lines(git(dir, ['tag', '--merged', 'HEAD', '--sort=-creatordate'])).slice(0, 20)) {
+  const tags = lines(git(dir, ['tag', '--merged', 'HEAD', '--sort=-creatordate'])).slice(0, 20);
+  for (const tag of tags) {
     const diff = lines(gitRaw(dir, ['diff', '--name-only', '--relative', tag, 'HEAD', '--', '.'])).filter(f => isCode(f, skip));
     if (diff.length) return { rev: tag, why: `since ${tag}, the last release with different code` };
   }
+  // Tags, but none with different code: the page still names the release, and growth reads zero.
+  if (tags.length) return { rev: tags[0], why: `since ${tags[0]} (no code changed since that release)` };
   const head = headTime(dir);
   const old = git(dir, ['rev-list', '-1', `--before=${head - 90 * DAY}`, 'HEAD']);
   if (old) return { rev: old, why: 'over the last 90 days (no tags)' };
@@ -278,6 +282,8 @@ export async function cameBack(dir, skip, { share = 0.25, minLines = 10, budgetM
     const total = [...added.values()].reduce((a, b) => a + b, 0);
     const row = { change: n, measured: true };
     if (total < minLines || !check || own.has(check)) return row; // too small, or nothing came after it yet
+    // The commit checked must hold the change (archived on a branch merged later, dates out of order): else skip it.
+    if ((await ga(['merge-base', '--is-ancestor', arcSha, check])) == null) return row;
     // Files nothing touched after the archive keep all their lines: blame only the ones that changed since.
     const touched = new Set(lines(await ga(['diff', '--name-only', '--relative', '--no-renames', arcSha, check, '--', '.'])));
     let kept = 0;
@@ -290,6 +296,8 @@ export async function cameBack(dir, skip, { share = 0.25, minLines = 10, budgetM
     return { ...row, back: rewritten >= minLines && rewritten / total >= share ? { change: n, added: total, rewritten, files: [...added.keys()] } : null };
   });
   const done = results.filter(Boolean);
+  // Stopped at the time limit: no partial count, so two runs on one commit never disagree (design, Risks).
+  if (incomplete) return { measured: null, back: [], incomplete: true };
   return { measured: done.length, back: done.map(r => r.back).filter(Boolean), incomplete };
 }
 
@@ -352,7 +360,7 @@ export function checkFiles(dir) {
   for (const f of tracked.filter(f => /(^|\/)hooks\.json$/.test(f))) {
     let t = ''; try { t = fs.readFileSync(path.join(dir, f), 'utf8'); } catch { continue; }
     const root = posix(path.dirname(path.dirname(f))); // a plugin's hooks/hooks.json: paths are from the plugin folder
-    for (const m of t.matchAll(/([\w./-]+\.(?:m?js|cjs|sh|ps1|py))/g)) {
+    for (const m of t.matchAll(/([\w./${}-]+\.(?:m?js|cjs|sh|ps1|py))/g)) {
       const rel = m[1].replace(/^\$\{CLAUDE_PLUGIN_ROOT\}\//, '').replace(/^\.\//, '');
       for (const c of [rel, `${root}/${rel}`, `${posix(path.dirname(f))}/${path.posix.basename(rel)}`]) if (set.has(c)) out.add(c);
     }
@@ -412,7 +420,8 @@ const DATA = /<!-- kit-health-data (\{[\s\S]*?\}) -->/;
 const cell = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const n = x => Number(x).toLocaleString('en-US');
 
-export function healthDir(dir) { return path.join(knowledgeDir(dir), 'health'); }
+// Under the project always (knowledgeRel falls back to knowledge/ for a folder outside it), so the page and its ignore line agree.
+export function healthDir(dir) { return path.join(dir, knowledgeRel(dir), 'health'); }
 
 export function readPage(file) { try { const m = DATA.exec(fs.readFileSync(file, 'utf8')); return m ? JSON.parse(m[1]) : null; } catch { return null; } }
 
@@ -428,7 +437,7 @@ function summary(m) {
     fails: m.lights.filter(l => l.state === 'fail').map(l => l.name),
     codeLines: m.trends?.growth.code.now ?? null,
     instructionLines: m.trends?.growth.instructions.now ?? null,
-    cameBack: m.trends ? m.trends.cameBack.back.length : null,
+    cameBack: m.trends && !m.trends.cameBack.incomplete ? m.trends.cameBack.back.length : null,
     rewritten: m.trends ? m.trends.rewritten.length : null,
     hotspots: m.hotspots ? m.hotspots.map(h => h.file) : null,
   };
@@ -488,7 +497,7 @@ export function render(m, review, before) {
     const g = m.trends.growth, cb = m.trends.cameBack;
     out.push('## Trends', '', '| Signal | Reading |', '|---|---|',
       `| Growth (${cell(g.baseline)}) | code ${n(g.code.then)} -> ${n(g.code.now)} lines. Instructions read every session (CLAUDE.md, skills, agents) ${n(g.instructions.then)} -> ${n(g.instructions.now)} lines |`,
-      `| Changes that came back | ${cb.back.length} of ${cb.measured} changes archived in the last 120 days had a quarter or more of their lines rewritten within 30 days${cb.incomplete ? ' (stopped early: took too long)' : ''}${cb.back.length ? `: ${cb.back.map(b => `${b.change} (${b.rewritten} of ${b.added} lines)`).join(', ')}` : ''}. A signal, not a verdict |`,
+      cb.incomplete ? '| Changes that came back | not measured: it took more than 60 seconds on this computer |' : `| Changes that came back | ${cb.back.length} of ${cb.measured} changes archived in the last 120 days had a quarter or more of their lines rewritten within 30 days${cb.back.length ? `: ${cb.back.map(b => `${b.change} (${b.rewritten} of ${b.added} lines)`).join(', ')}` : ''}. A signal, not a verdict |`,
       `| Decisions that keep changing | ${m.trends.rewritten.length} requirement(s) changed by 3 or more changes${m.trends.rewritten.length ? `: ${m.trends.rewritten.slice(0, 6).map(r => `${r.name} (${r.count})`).join(', ')}` : ''} |`, '');
     out.push('## Hotspots (changed most in 90 days, times size)', '', '| File | Commits | Lines | Note |', '|---|---|---|---|',
       ...m.hotspots.map(h => `| ${cell(h.file)} | ${h.commits} | ${n(h.lines)} | ${h.refactor ? `**time to refactor**: came back in ${h.cameBackIn.join(', ')}, and ${h.activeChanges.join(', ')} is about to touch it` : h.cameBackIn.length ? `came back in ${h.cameBackIn.join(', ')}` : h.test ? 'test file' : ''} |`), '');
@@ -527,7 +536,11 @@ export function localIgnore(dir) {
 export function setVisibility(dir, value) {
   if (value !== 'commit' && value !== 'local') throw new Error('--set must be local or commit');
   const stampFile = path.join(dir, '.claude', 'kit.json');
-  let stamp = {}; try { stamp = JSON.parse(fs.readFileSync(stampFile, 'utf8')); } catch { /* none yet */ }
+  let stamp = {};
+  if (fs.existsSync(stampFile)) {
+    // Never write over a kit.json that can't be read: that would lose every other saved setting (code review).
+    try { stamp = JSON.parse(fs.readFileSync(stampFile, 'utf8').replace(/^\uFEFF/, '')); } catch { throw new Error(".claude/kit.json isn't valid JSON, so the health setting wasn't saved: fix the file, then run it again"); }
+  }
   stamp.health = { ...(stamp.health && typeof stamp.health === 'object' ? stamp.health : {}), pages: value };
   fs.mkdirSync(path.dirname(stampFile), { recursive: true });
   fs.writeFileSync(stampFile, JSON.stringify(stamp, null, 2) + '\n');
@@ -550,9 +563,13 @@ export function setVisibility(dir, value) {
 
 export function writePage(dir, m, review = null) {
   const st = settings(dir);
-  const vis = st.pages ? null : setVisibility(dir, 'local');
+  // No setting yet: local. "commit" set by hand after the local block was added: the block goes (spec: "Committed").
+  let vis = st.pages ? null : setVisibility(dir, 'local');
+  if (st.pages === 'commit') { let ign = ''; try { ign = fs.readFileSync(path.join(dir, '.gitignore'), 'utf8'); } catch { /* none */ } if (ign.replace(/\r/g, '').split('\n').includes(localIgnore(dir)[0])) vis = setVisibility(dir, 'commit'); }
   const before = previous(dir, m.date);
-  const file = path.join(healthDir(dir), `${m.date}.md`);
+  // One page a day: an existing page for today (also one named <date>-<something>.md) is the one replaced.
+  let today = null; try { today = fs.readdirSync(healthDir(dir)).filter(f => f.startsWith(m.date) && f.endsWith('.md')).sort()[0] ?? null; } catch { /* no folder yet */ }
+  const file = path.join(healthDir(dir), today ?? `${m.date}.md`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const replaced = fs.existsSync(file);
   fs.writeFileSync(file, render(m, review, before));

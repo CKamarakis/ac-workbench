@@ -89,11 +89,18 @@ const isSource = f => SRC.test(f) && !isTest(f) && !/\.d\.ts$/.test(f) && !/(^|\
  *  main makes the merge-base HEAD itself, which would hide every committed file: then the change folder's first commit
  *  is used too, so files committed straight to main still count (health review finding). */
 export function baseCommit(dir, change) {
-  const first = () => (git(dir, ['log', '--reverse', '--format=%H', '--', `openspec/changes/${change}`]) ?? '').split('\n')[0] || null;
   const mb = git(dir, ['merge-base', 'HEAD', 'main']) ?? git(dir, ['merge-base', 'HEAD', 'master']);
   const onMain = ['main', 'master'].includes(git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']));
-  if (mb && onMain && mb === git(dir, ['rev-parse', 'HEAD'])) return first() ?? mb;
-  return mb ?? first();
+  if (mb && (!onMain || mb !== git(dir, ['rev-parse', 'HEAD']))) return mb;
+  return changeStart(dir, change) ?? mb;
+}
+
+/** The commit before the change folder first appeared (the empty tree when that was the first commit), so the files
+ *  committed with the change folder count too (code review). Null when the folder was never committed. */
+export function changeStart(dir, change) {
+  const first = (git(dir, ['log', '--reverse', '--format=%H', '--', `openspec/changes/${change}`]) ?? '').split('\n')[0] || null;
+  if (!first) return null;
+  return git(dir, ['rev-parse', '-q', '--verify', `${first}^`]) ?? '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 }
 
 export function changedFiles(dir, change) {
@@ -210,7 +217,9 @@ export function docsScan({ dir, change }) {
   let receipt = null;
   try { receipt = receiptItems(fs.readFileSync(path.join(cdir, 'apply.md'), 'utf8')); } catch { /* no receipt */ }
 
-  const base = baseCommit(dir, change); // on main: the commit that first added the change
+  // Merge-base HEAD itself (on main, or a branch already merged): compare with the change's start instead (any branch).
+  let base = baseCommit(dir, change);
+  if (base && base === git(dir, ['rev-parse', 'HEAD'])) base = changeStart(dir, change) ?? base;
   const before = base ? (depsAt(git(dir, ['show', `${base}:package.json`]) ?? '') ?? {}) : null;
   let now = null;
   try { now = depsAt(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { /* no package.json */ }

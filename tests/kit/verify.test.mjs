@@ -663,3 +663,19 @@ test('changes committed straight to main still count as changed (base on main is
   assert.ok(changedFiles(d, 'add-x').includes('src/lib/price.ts'));
   assert.deepEqual(untestedFiles(d, changedFiles(d, 'add-x')), ['src/lib/price.ts']);
 });
+
+test('docs-scan: on a branch already merged into main, an added dependency still appears (base falls back on any branch)', () => {
+  const d = docsProject();
+  g(d, 'checkout', '-qb', 'feature');
+  commit(d, 'package.json', JSON.stringify({ scripts: { test: 'x' }, devDependencies: { 'fake-indexeddb': '^6' } }), 'deps');
+  g(d, 'checkout', '-q', 'main'); g(d, 'merge', '-q', '--ff-only', 'feature'); g(d, 'checkout', '-q', 'feature');
+  assert.deepEqual(docsScan({ dir: d, change: 'add-x' }).deps.added.map(x => x.name), ['fake-indexeddb']);
+});
+
+test('on main, files committed together with the change folder count as changed', () => {
+  const d = tmpDir('kit-verify-');
+  w(d, 'README.md', 'x\n'); g(d, 'init', '-q', '-b', 'main'); g(d, 'add', '.'); g(d, 'commit', '-qm', 'base');
+  w(d, 'openspec/changes/add-y/proposal.md', '# P\n'); w(d, 'src/y.ts', 'export const y = 1;\n');
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 'plan and build together');
+  assert.ok(changedFiles(d, 'add-y').includes('src/y.ts'));
+});

@@ -103,7 +103,19 @@ export function componentsIn(rel, text) {
   for (const m of src.matchAll(/export\s+(?:default\s+)?function\s+([A-Z][\w$]*)/g)) add(m[1], m.index + m[0].length);
   // Components are PascalCase: ALL_CAPS exports are constants.
   // `export const X = (props) =>`, also wrapped: `memo(function X(props)` or `forwardRef((props, ref) =>`.
-  for (const m of src.matchAll(/export\s+const\s+([A-Z][\w$]*)\s*(?::[^=]+)?=\s*(?:(?:React\.)?(?:memo|forwardRef)\s*\(\s*(?:function\s*[\w$]*\s*)?)?/g)) add(m[1], m.index + m[0].length);
+  for (const m of src.matchAll(/export\s+const\s+([A-Z][\w$]*)\s*(?::[^=]+)?=\s*(?:(?:React\.)?(memo|forwardRef)\s*(<[^>(]*>)?\s*\(\s*(?:function\s*[\w$]*\s*)?)?/g)) {
+    // `forwardRef<El, Props>((props, ref) =>` and `memo<Props>(...)`: the props type is the generic's last argument.
+    const generic = m[3] ? m[3].slice(1, -1).split(',').map(s => s.trim()).pop() : null;
+    if (generic && /^[A-Z][\w$]*$/.test(generic)) { const keys = propsOf(src, `p: ${generic}`); if (keys.length) { out.push({ name: m[1], file: rel, props: keys, imports, arrowKeys, lines }); continue; } }
+    add(m[1], m.index + m[0].length);
+  }
+  // `function Button(props) {...}` exported later with `export { Button }` (shadcn/ui's style).
+  const listed = new Set([...src.matchAll(/export\s*\{([^}]*)\}/g)].flatMap(m => m[1].split(',').map(s => s.trim().split(/\s+as\s+/)[0].trim())));
+  for (const name of listed) {
+    if (!/^[A-Z]/.test(name) || out.some(c => c.name === name)) continue;
+    const d = new RegExp(`(?:^|[^\\w$.])(?:function\\s+${name}\\b|const\\s+${name}\\s*(?::[^=]+)?=)`).exec(src);
+    if (d) add(name, d.index + d[0].length);
+  }
   return out.filter(c => /[a-z]/.test(c.name));
 }
 
@@ -143,7 +155,10 @@ const sameFile = (file, named) => {
 };
 const keptPair = (kept, a, b) => kept.some(k => k.files.some(x => sameFile(a, x)) && k.files.some(x => sameFile(b, x)));
 /** Does component c's file import `file`? Import paths are matched on their end (`./plan-card`, `@/components/x`). */
-const imports = (c, file) => c.imports.some(s => /^[.@~]/.test(s) && sameFile(file, s.replace(/^(\.\.?\/)+|^[@~]\//, '')));
+const imports = (c, file) => c.imports.some(s => {
+  if (s.startsWith('.')) { const r = path.posix.normalize(path.posix.join(path.posix.dirname(posix(c.file)), s)); return sameFile(file, r) && sameFile(r, file); }
+  return /^[@~]\//.test(s) && sameFile(file, s.slice(2));
+});
 
 // ---------- shortlist (D2)
 
@@ -153,12 +168,15 @@ const imports = (c, file) => c.imports.some(s => /^[.@~]/.test(s) && sameFile(fi
 export function shortlist({ dir, files = null, list = null, designText = undefined }) {
   const comps = list ?? components({ dir });
   const kept = keptApart(designText !== undefined ? designText : read(path.join(dir, 'DESIGN.md')));
+  // Groups the user already answered "same thing" or "variant" are open merges in loose ends: never asked again.
+  const planned = dir ? plannedMerges(dir) : [];
+  const answered = (a, b) => keptPair(kept, a, b) || planned.some(fs_ => fs_.some(x => sameFile(a, x)) && fs_.some(x => sameFile(b, x)));
   const uncommon = c => c.props.filter(p => !COMMON_PROPS.has(p) && !/^(aria|data)[A-Z-]/.test(p));
   const edges = [];
   for (let i = 0; i < comps.length; i++) for (let j = i + 1; j < comps.length; j++) {
     const a = comps[i], b = comps[j];
     // A parent passing its props down to a child it imports isn't a copy (calibration on Acme).
-    if (a.file === b.file || keptPair(kept, a.file, b.file) || imports(a, b.file) || imports(b, a.file) || ROUTE_FILE.test(a.file) || ROUTE_FILE.test(b.file)) continue;
+    if (a.file === b.file || answered(a.file, b.file) || imports(a, b.file) || imports(b, a.file) || ROUTE_FILE.test(a.file) || ROUTE_FILE.test(b.file)) continue;
     const ua = uncommon(a), ub = uncommon(b);
     const both = ua.filter(p => ub.includes(p));
     // Small components share few props: 2 that are at least half of the smaller one's props count too (calibration on Acme).
@@ -191,8 +209,13 @@ export function shortlist({ dir, files = null, list = null, designText = undefin
     groups.push({ signal: 'shared props', strength: Math.round((s / n) * 100) / 100, why: `shared props: ${[...props].sort().join(', ')}`, members: idx.sort((p, q) => p - q).map(i => ({ name: comps[i].name, file: comps[i].file })) });
   }
   const keyFiles = [...new Set(comps.filter(c => c.arrowKeys).map(c => c.file))];
-  const keyed = keyFiles.filter(f => keyFiles.some(o => o !== f && !keptPair(kept, f, o)));
-  if (keyed.length >= 2) groups.push({ signal: 'own arrow-key code', strength: null, why: 'each has its own ArrowLeft and ArrowRight handling', members: keyed.map(f => ({ name: comps.find(c => c.file === f).name, file: f })) });
+  // No two members of an arrow-key group may be kept apart or already answered: such a file starts another group.
+  const keyGroups = [];
+  for (const f of keyFiles) {
+    const g = keyGroups.find(g => g.every(o => !answered(f, o)));
+    if (g) g.push(f); else keyGroups.push([f]);
+  }
+  for (const g of keyGroups.filter(g => g.length >= 2)) groups.push({ signal: 'own arrow-key code', strength: null, why: 'each has its own ArrowLeft and ArrowRight handling', members: g.map(f => ({ name: comps.find(c => c.file === f).name, file: f })) });
   const want = files?.map(posix);
   const touched = g => !want || g.members.some(m => want.some(w => posix(m.file) === w || posix(m.file).startsWith(`${w.replace(/\/$/, '')}/`)));
   // Strongest first: share of props in common, then size. The arrow-key group comes after the prop groups.
@@ -229,16 +252,16 @@ export function check({ dir, run = spawnSync }) {
     heads.forEach((h, i) => {
       const body = comp.text.slice(h.index + h[0].length, heads[i + 1]?.index ?? comp.text.length);
       const lines = body.split('\n').filter(l => l.trim()).length;
-      const refs = [...body.matchAll(/`@([^`#\s]+)(?:#[^`]*)?`/g)].map(m => m[1]);
+      const refs = [...body.matchAll(/`@([^`#\s]+\.\w+)(?:#[^`]*)?`/g)].map(m => m[1]);
       entries.push({ heading: h[1].trim(), lines, refs });
     });
   }
-  const allRefs = [...text.matchAll(/`@([^`#\s]+)(?:#[^`]*)?`/g)].map(m => m[1]);
+  const allRefs = [...text.matchAll(/`@([^`#\s]+\.\w+)(?:#[^`]*)?`/g)].map(m => m[1]);
   const stale = [...new Set(allRefs)].filter(r => !fs.existsSync(path.resolve(dir, r))).map(r => ({ ref: r, entry: entries.find(e => e.refs.includes(r))?.heading ?? null, source: 'kit' }));
   let linter = null;
   const bin = linterBin(dir);
   if (bin) {
-    const r = run(process.execPath, [bin, 'lint', 'DESIGN.md'], { cwd: dir, encoding: 'utf8' });
+    const r = run(process.execPath, [bin, 'lint', '--format', 'json', 'DESIGN.md'], { cwd: dir, encoding: 'utf8' });
     try {
       const found = JSON.parse(r.stdout).findings ?? [];
       const kept = found.filter(f => f.rule === 'broken-ref' || f.severity === 'error');
@@ -310,7 +333,9 @@ export function reuse({ dir, change, text = null, declined = false, date = local
 }
 
 export function reuseState({ dir, change }) {
-  const { c, text } = designOf(dir, change);
+  const c = findChange(dir, change);
+  const text = read(path.join(c.path, 'design.md'));
+  if (text === null) return { change: c.change, section: false, declined: false, noDesign: true };
   const m = REUSE.exec(text);
   if (!m) return { change: c.change, section: false, declined: false };
   const after = text.slice(m.index + m[0].length);
@@ -347,15 +372,20 @@ export function lookup({ dir, term, run = spawnSync, platform = process.platform
 
 const PATH_IN_TEXT = /[\w@./-]+\.(?:tsx|jsx|ts|js|vue|svelte)\b/g;
 
+const openMerges = dir => readLooseEnds(dir).items
+  .filter(i => i.state === 'open' && i.tags.includes('design-system'))
+  .map(i => ({ id: i.id, text: i.text, files: [...new Set((i.text.match(PATH_IN_TEXT) ?? []).map(f => f.replace(/^@(?!\/)/, '')))] }));
+
+/** The files of each open planned merge, for the shortlist (a project without loose ends has none). */
+function plannedMerges(dir) {
+  try { return openMerges(dir).map(m => m.files); } catch { return []; }
+}
+
 /** Open design-system loose ends (planned merges) that name one of the given files. Each comes with the files it names. */
 export function merges({ dir, files }) {
   const want = (files ?? []).map(String).filter(Boolean);
   if (!want.length) throw new Error('--files is required');
-  const { items } = readLooseEnds(dir);
-  return items
-    .filter(i => i.state === 'open' && i.tags.includes('design-system'))
-    .map(i => ({ id: i.id, text: i.text, files: [...new Set(i.text.match(PATH_IN_TEXT) ?? [])] }))
-    .filter(i => i.files.some(f => want.some(w => sameFile(w, f) || sameFile(f, w))));
+  return openMerges(dir).filter(i => i.files.some(f => want.some(w => sameFile(w, f) || sameFile(f, w))));
 }
 
 // ---------- CLI
@@ -397,7 +427,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       say(r, `${r.declined ? 'first run declined, written' : 'Reuse section written'} to ${r.file}`);
     } else if (cmd === 'reuse-state') {
       const r = reuseState({ dir, change });
-      say(r, !r.section ? 'no Reuse section' : r.declined ? 'first run declined for this change' : `Reuse section:\n${r.text}`);
+      say(r, r.noDesign ? 'no design.md yet, so no Reuse section' : !r.section ? 'no Reuse section' : r.declined ? 'first run declined for this change' : `Reuse section:\n${r.text}`);
     } else if (cmd === 'merges') {
       const l = merges({ dir, files: opt('--files')?.split(',').map(x => x.trim()).filter(Boolean) });
       say(l, l.length ? l.map(i => `${i.id}  ${i.text}`).join('\n') : 'no planned merges for these files');

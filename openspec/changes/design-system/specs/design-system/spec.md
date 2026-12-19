@@ -58,7 +58,7 @@ The first run SHALL list the project's reusable components from its component fo
 - **THEN** it names the 6 entries and offers to put their file lines back from the component list
 
 ### Requirement: Near-copy shortlist from code signals
-The kit SHALL build a shortlist of possible near-copies from signals in the code: shared prop names, the same imports, their own arrow-key handling, and pasted code once a pasted-code tool is adopted. A name alone SHALL NOT make two components a near-copy. Pairs listed under "Kept apart on purpose" SHALL be left out. The agent SHALL judge the shortlist before showing it to the user.
+The kit SHALL build a shortlist of possible near-copies from signals in the code: shared prop names and their own arrow-key handling. Shared imports and a name alone SHALL NOT make two components a near-copy. Pairs listed under "Kept apart on purpose", and pairs already answered in an open design-system loose end, SHALL be left out. The agent SHALL judge the shortlist before showing it to the user.
 
 #### Scenario: Shared props
 - **GIVEN** two components that each take `value`, `onPick`, `label` and `withDefault`, in different folders
@@ -69,6 +69,11 @@ The kit SHALL build a shortlist of possible near-copies from signals in the code
 - **GIVEN** `date-picker.tsx` and `tone-picker.tsx` sharing no props, imports or key handling
 - **WHEN** the shortlist is built
 - **THEN** they are not grouped
+
+#### Scenario: Answered group not asked again
+- **GIVEN** an open design-system loose end "Merge ColorGrid, TonePicker (`src/components/canvas/color-grid.tsx`, `src/components/plans/tone-picker.tsx`) into ColorGrid"
+- **WHEN** the shortlist is built again
+- **THEN** that pair is not in it
 
 #### Scenario: Kept apart
 - **GIVEN** DESIGN.md's "Kept apart on purpose" lists `color-picker.tsx` with `color-grid.tsx`

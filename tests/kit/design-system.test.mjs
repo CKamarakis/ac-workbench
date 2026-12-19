@@ -328,3 +328,55 @@ test('build-readiness: a closed merge is no longer named', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(merges({ dir: d, files: ['src/b.tsx'] }), []);
 });
+
+// ---------- review fixes (verify 2026-12-19)
+
+test('design-system: Answered group not asked again - a pair named in an open design-system merge is left out', () => {
+  const d = project({ files: { 'src/components/plans/tone-picker.tsx': TONE, 'src/components/canvas/color-grid.tsx': GRID } });
+  assert.equal(shortlist({ dir: d }).groups.filter(g => g.signal === 'shared props').length, 1);
+  spawnSync(process.execPath, [path.resolve('plugins/kit/scripts/loose-ends.mjs'), 'add', '--dir', d, '--kind', 'cleanup', '--origin', 'review', '--tags', 'design-system',
+    '--text', 'Merge ColorGrid, TonePicker (`@src/components/canvas/color-grid.tsx`, `@src/components/plans/tone-picker.tsx`) into ColorGrid: variant'], { encoding: 'utf8' });
+  assert.deepEqual(shortlist({ dir: d }).groups, []);
+  // The @ form DESIGN.md uses is read too (merges).
+  assert.equal(merges({ dir: d, files: ['src/components/plans/tone-picker.tsx'] }).length, 1);
+});
+
+test('design-system: Kept apart - an arrow-key group never holds a kept-apart pair', () => {
+  const keys = name => `export function ${name}() { return <div onKeyDown={e => e.key === 'ArrowLeft' || e.key === 'ArrowRight'} />; }\n`;
+  const design = DESIGN('### A\nx `@src/components/a-bar.tsx`\n', '- **Bars** (`a-bar.tsx`, `b-bar.tsx`): different jobs.');
+  const d = project({ design, files: { 'src/components/a-bar.tsx': keys('ABar'), 'src/components/b-bar.tsx': keys('BBar'), 'src/components/c-bar.tsx': keys('CBar') } });
+  const groups = shortlist({ dir: d }).groups.filter(g => g.signal === 'own arrow-key code').map(g => g.members.map(m => m.name));
+  assert.ok(groups.every(g => !(g.includes('ABar') && g.includes('BBar'))), JSON.stringify(groups));
+  assert.ok(groups.some(g => g.includes('CBar')));
+});
+
+test('design-system: a relative import means the file next to it, not every file with that name', () => {
+  const comp = (name, imp = '') => `${imp}export function ${name}({ planId, title, onRename, maxLength }: any) { return null; }\n`;
+  const d = project({ files: {
+    'src/components/plans/plan-card.tsx': comp('PlanCard', "import { Header } from './header';\n"),
+    'src/components/plans/header.tsx': 'export function Header() { return null; }\n',
+    'src/components/notes/header.tsx': comp('NoteHeader'),
+  } });
+  const g = shortlist({ dir: d }).groups.find(x => x.signal === 'shared props');
+  assert.deepEqual(g?.members.map(m => m.name).sort(), ['NoteHeader', 'PlanCard']);
+});
+
+test('design-system: typed forwardRef and export lists still give the props', () => {
+  const [field] = componentsIn('src/components/ui/field.tsx', 'type FieldProps = { label: string; hint: string };\nexport const Field = React.forwardRef<HTMLInputElement, FieldProps>((props, ref) => null);\n');
+  assert.deepEqual(field.props, ['label', 'hint']);
+  const list = componentsIn('src/components/ui/button.tsx', 'function Button({ variant, size }: { variant: string; size: string }) { return null; }\nconst buttonVariants = 1;\nexport { Button, buttonVariants };\n');
+  assert.deepEqual(list.map(c => [c.name, c.props]), [['Button', ['variant', 'size']]]);
+});
+
+test('design-system: an npm package in a code span is not a file reference', () => {
+  const c = check({ dir: project({ design: DESIGN('### Popover\nBuilt on `@radix-ui/react-popover`. `@src/components/ui/popover.tsx`\n'), files: { 'src/components/ui/popover.tsx': '' } }) });
+  assert.deepEqual(c.stale, []);
+  assert.deepEqual(c.entries[0].refs, ['src/components/ui/popover.tsx']);
+});
+
+test('build-readiness: reuse-state on a change with no design.md yet says so and doesn\'t stop ready', () => {
+  const d = project();
+  w(d, 'openspec/changes/early/proposal.md', '# P\n');
+  assert.deepEqual(reuseState({ dir: d, change: 'early' }), { change: 'early', section: false, declined: false, noDesign: true });
+  assert.match(cli('reuse-state', '--dir', d, '--change', 'early').stdout, /no design\.md yet/);
+});

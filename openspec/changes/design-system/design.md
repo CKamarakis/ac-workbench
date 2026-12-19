@@ -30,12 +30,14 @@
   - `reuse --change <name> --text-file <f>`: writes or replaces the Reuse section of the change's `design.md`.
   - `lookup --term <t>`: runs Impeccable's `design-lookup` through the project's launcher (`.cmd` on Windows) and passes its output through. A missing launcher is an error with the install line.
   - Alternative: the skill searches the code itself each time. Rejected: not testable, and the trial showed names alone miss groups.
-- **D2 Shortlist signals.** Two components are linked when any of these holds, and linked components form one group:
-  - they share at least 3 prop names, not counting common ones (`children`, `className`, `style`, `id`, `onClick`, `ref`, `key`, `aria-*`, `data-*`);
-  - both have their own arrow-key handling (`ArrowLeft` and `ArrowRight` in the file) and don't import the same shared helper;
-  - jscpd finds pasted code between them, only after its trial adopts it.
-  - The thresholds are a first guess (unverified). Calibration is a task: on the Acme copy, the shortlist must find the colour choosers and the two title editors from the trial, and stay under about 10 groups.
+- **D2 Shortlist signals.** Two components are linked when either of these holds:
+  - they share at least 3 prop names, not counting common ones (`children`, `className`, `style`, `id`, `onClick`, `ref`, `key`, `aria-*`, `data-*`), or 2 that make up at least half of the smaller one's props (small components share few props: this found the two title editors);
+  - both have their own arrow-key handling (`ArrowLeft` and `ArrowRight` in the file).
+  - Never linked: two components in one file, a pair where one imports the other (a parent passing its props to a child), framework route files (`page`, `layout`, `error` and the like), kept-apart pairs, and pairs named together in an open design-system loose end (already answered "same thing" or "variant").
+  - Every member of a group links to every other member, strongest links first, so groups can't chain. The script returns every candidate, strongest first. The agent judges them and shows the user the 10 biggest of those it keeps.
+  - Calibrated on the Acme copy (task 3.1): 14 candidates from 332 components, both known cases found, and the agent kept 3 in the token trial.
   - Imports alone don't link: nearly every component imports the same base controls.
+  - jscpd was trialled and dropped: it found pasted code, but none of the known near-copies.
 - **D3 "Kept apart on purpose" is parsed by its file names.** Each line names files in code spans. Every pair of files on one line is kept apart. The script reads the section by its heading, the last one in DESIGN.md.
 - **D4 Merges go to loose ends.** One `loose-ends.mjs add` per group: `--kind cleanup`, `--origin review` from the first run or `--origin verify` from verify, `--tags design-system`, and text naming the files and the one to keep or build on.
 - **D5 The design check lives inside the UI review at verify.** It runs when `ui-review` runs and DESIGN.md exists: `shortlist --files <changed UI files>` and `check`. Findings use `verify.mjs finding --source ui`.

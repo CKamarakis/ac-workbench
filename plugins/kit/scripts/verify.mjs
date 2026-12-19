@@ -232,7 +232,7 @@ export function docsScan({ dir, change }) {
 }
 
 export function setDocsSync({ dir, change, proposed = 0, written = 0, declined = 0, leftOut = 0, unplanned = [] }) {
-  const n = v => { const x = Number(v ?? 0); if (!Number.isInteger(x) || x < 0) throw new Error('counts must be whole numbers â‰¥ 0'); return x; };
+  const n = v => { const x = Number(v ?? 0); if (!Number.isInteger(x) || x < 0) throw new Error('counts must be whole numbers ≥ 0'); return x; };
   const file = reportPath(dir, change);
   const state = readState(file);
   if (!state) throw new Error('no report yet: run "verify.mjs run" first');
@@ -535,7 +535,7 @@ export function setReview({ dir, change, source, how, note }) {
   return save(file, state);
 }
 
-/** Records an on-request browser check (design-trial D5). Issues are ADVISORY (B1â€¦); a re-run replaces the last one. */
+/** Records an on-request browser check (design-trial D5). Issues are ADVISORY (B1…); a re-run replaces the last one. */
 export function setBrowser({ dir, change, result: res, issues = [], shots = [] }) {
   if (!['pass', 'issues'].includes(res)) throw new Error('--result must be pass or issues');
   const list = (Array.isArray(issues) ? issues : [issues]).map(s => String(s).trim()).filter(Boolean);

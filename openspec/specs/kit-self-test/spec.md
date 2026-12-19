@@ -54,7 +54,7 @@ After a pass, the smoke test SHALL record the current commit, the date and the o
 - **THEN** its output says the last pass was on Windows
 
 ### Requirement: Smoke-test judge
-`npm run smoke:check` SHALL list the kit files changed since the commit of the last passing smoke run, including uncommitted changes, and SHALL say "smoke test recommended" with the count when any changed, or "not needed" when none did. Kit files are the plugin's scripts, hooks, skills, templates and data, its `plugin.json`, the marketplace manifest and `toolkit.yaml`. Docs, notes, roadmap, OpenSpec and eval-run files SHALL NOT count. With no recorded pass, or a recorded commit git no longer knows, it SHALL recommend a run and say why. It SHALL exit 0 when no run is needed and with a distinct non-zero code when a run is recommended, so a release step can stop on it. It SHALL be file-based only: no AI, no judgment of risk.
+`npm run smoke:check` SHALL list the kit files whose content differs from what the last passing smoke run saw as it started, committed or not, added or removed files included. It SHALL say "smoke test recommended" with the count, or "not needed". Kit files are the plugin's scripts, hooks, skills, templates, data and `plugin.json`, the marketplace manifest and `toolkit.yaml`. With no recorded pass it SHALL recommend a run. It SHALL exit 0 when no run is needed and non-zero when one is recommended. It SHALL use no AI.
 
 #### Scenario: Script changed since last pass
 - **GIVEN** the last pass was at commit `abc1234` and `plugins/kit/scripts/verify.mjs` changed since
@@ -70,6 +70,17 @@ After a pass, the smoke test SHALL record the current commit, the date and the o
 - **GIVEN** no smoke pass is recorded
 - **WHEN** the user runs `npm run smoke:check`
 - **THEN** it recommends a run because none is recorded
+
+#### Scenario: Passed on uncommitted files
+- **GIVEN** `plugins/kit/scripts/verify.mjs` was edited and not committed, and `npm run smoke` then passed
+- **WHEN** the user runs `npm run smoke:check`, before or after committing the file
+- **THEN** it prints "smoke test not needed" and exits 0
+
+#### Scenario: Pass recorded by an older kit
+- **GIVEN** the recorded pass has a commit but no file contents, and `plugins/kit/scripts/verify.mjs` changed since that commit
+- **WHEN** the user runs `npm run smoke:check`
+- **THEN** it lists `plugins/kit/scripts/verify.mjs`, as before
+- **AND** a recorded commit git no longer knows makes it recommend a run and say why
 
 ### Requirement: Agent checks the smoke judge on kit changes
 This repo's `CLAUDE.md` SHALL tell the agent to run `npm run smoke:check` when verifying a change that touches kit files, to tell the user what it says, and to run the smoke test before a release.

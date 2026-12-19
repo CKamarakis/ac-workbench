@@ -384,7 +384,7 @@ test('faster-verify 6.2: running and passed runs; no runs; no gh; not on GitHub;
 
 test('faster-verify 6.2: a cancelled run is not a failure; --commit starting with "-" never reaches git or gh', () => {
   const d = onGitHub(repo());
-  assert.equal(ci({ dir: d, gh: fakeGh([run('test', 'completed', 'cancelled')]) }).state, 'passed');
+  assert.equal(ci({ dir: d, gh: fakeGh([run('test', 'completed', 'cancelled')]) }).state, 'cancelled');
   const g = fakeGh([]);
   assert.match(ci({ dir: d, commit: '--output=x', gh: g }).why, /not a commit/);
   assert.equal(g.calls.length, 0);
@@ -394,4 +394,48 @@ test('faster-verify 6.2: a cancelled run is not a failure; --commit starting wit
 test('faster-verify 6.2: summary without --ci has no CI line (close checks CI only after a push)', () => {
   const d = onGitHub(repo());
   assert.ok(!summary({ dir: d, change: 'add-x' }).some(l => /CI/.test(l)));
+});
+
+// ---------- spec review fixes for group 6 (tests written before the fixes) ----------
+test('review fix 6: CI is read on the remote close pushes to, not always origin', () => {
+  const d = repo();
+  git(d, 'remote', 'add', 'github', 'https://github.com/acme/app.git');
+  const c = summary({ dir: d, change: 'add-x', pushTo: 'main', ciGh: fakeGh([run('test', 'completed', 'success')]) });
+  assert.equal(ci({ dir: d, gh: fakeGh([]) }).state, 'none', 'no push target: the only remote is used');
+  assert.match(c.join('\n'), /- CI: passed on/);
+});
+
+test('review fix 6: only cancelled or skipped runs are not "passed"; no runs says not checked', () => {
+  const d = onGitHub(repo());
+  const c = ci({ dir: d, gh: fakeGh([run('test', 'completed', 'cancelled'), run('docs', 'completed', 'skipped')]) });
+  assert.equal(c.state, 'cancelled');
+  assert.match(ciLines(c)[0], /^- CI: no result on [0-9a-f]{7}: test cancelled/);
+  assert.match(ciLines(ci({ dir: d, gh: fakeGh([]) }))[0], /^- CI: not checked: no CI runs for [0-9a-f]{7} yet/);
+});
+
+test('review fix 6: an odd gh answer is "not checked", never a crash', () => {
+  const d = onGitHub(repo());
+  for (const out of ['null', '{}', '"x"']) {
+    const c = ci({ dir: d, gh: () => ({ status: 0, out }) });
+    assert.equal(c.state, 'unchecked', out);
+  }
+});
+
+test('review fix 6: a workflow run again counts by its newest run', () => {
+  const d = onGitHub(repo());
+  const old = { ...run('test', 'completed', 'failure'), createdAt: '2026-12-19T10:00:00Z' };
+  const again = { ...run('test', 'completed', 'success'), createdAt: '2026-12-19T10:05:00Z' };
+  assert.equal(ci({ dir: d, gh: fakeGh([old, again]) }).state, 'passed');
+  assert.equal(ci({ dir: d, gh: fakeGh([again, { ...old, createdAt: '2026-12-19T10:09:00Z' }]) }).state, 'failed');
+});
+
+test('review fix 6: HEAD~1 is a commit; a look-alike host is not GitHub; a running run gives its id to wait on', () => {
+  const d = onGitHub(repo());
+  w(d, 'b.txt', 'b'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'b');
+  assert.notEqual(ci({ dir: d, commit: 'HEAD~1', gh: fakeGh([]) }).state, 'unchecked');
+  const look = repo(); git(look, 'remote', 'add', 'origin', 'https://notgithub.com/x/y.git');
+  assert.match(ci({ dir: look, gh: fakeGh([]) }).why, /isn't on GitHub/);
+  const r = ci({ dir: d, gh: fakeGh([{ ...run('test', 'in_progress', ''), databaseId: 42 }]) });
+  assert.equal(r.state, 'running');
+  assert.match(ciLines(r).join('\n'), /gh run watch 42 --exit-status/);
 });

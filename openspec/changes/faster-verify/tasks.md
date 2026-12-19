@@ -41,9 +41,9 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run `npm test` and `npm run evals`, and fix what fails
-- [ ] 7.2 Run `npm run smoke:check` and then `npm run smoke`, and report what they say
-- [ ] 7.3 Roadmap: tick M35 T1 to T7 as each lands, and update Now. Verify with `roadmap.mjs report`
+- [x] 7.1 Run `npm test` and `npm run evals`, and fix what fails
+- [x] 7.2 Run `npm run smoke:check` and then `npm run smoke`, and report what they say
+- [x] 7.3 Roadmap: tick M35 T1 to T7 as each lands, and update Now. Verify with `roadmap.mjs report`
 
 ## Workflow follow-up
 

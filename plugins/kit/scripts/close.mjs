@@ -237,7 +237,8 @@ export function facts({ dir, change, pushTo }) {
 
 // gh run list --commit <sha> --json ... (gh 2.106.1 manual, checked 2026-12-19). A failure is red; cancelled and
 // skipped runs aren't failures of the code.
-const CI_FIELDS = 'databaseId,name,workflowName,status,conclusion,url,headSha';
+const CI_FIELDS = 'databaseId,name,workflowName,status,conclusion,url,headSha,createdAt';
+const COMMIT = /^(?!-)[A-Za-z0-9._/~^-]+$/; // a sha, a branch or HEAD~1, never a git option
 const RED = ['failure', 'timed_out', 'startup_failure', 'action_required'];
 const defaultGh = () => { const p = locate('gh')?.path; return p ? (args, cwd) => { const r = spawnSync(p, args, { cwd, encoding: 'utf8', timeout: 60000 }); return { status: r.status ?? 1, out: `${r.stdout ?? ''}`, err: `${r.stderr ?? ''}` }; } : null; };
 
@@ -247,26 +248,37 @@ const defaultGh = () => { const p = locate('gh')?.path; return p ? (args, cwd) =
  */
 export function ci({ dir, commit, remote, gh = defaultGh() }) {
   // A value starting with "-" must never reach git as an option (security review S1 of kit-close).
-  if (commit != null && !BRANCH.test(String(commit))) return { state: 'unchecked', commit: String(commit), runs: [], why: `not a commit: ${commit}` };
+  if (commit != null && !COMMIT.test(String(commit))) return { state: 'unchecked', commit: String(commit), runs: [], why: `not a commit: ${commit}` };
   const sha = git(dir, ['rev-parse', '--verify', '--quiet', `${commit ?? 'HEAD'}^{commit}`]);
   if (!sha) return { state: 'unchecked', commit: commit ?? null, runs: [], why: `no commit ${commit ?? 'HEAD'}` };
   const short = sha.slice(0, 7);
   const out = (state, why, runs = []) => ({ state, commit: short, runs, why });
   if (!gh) return out('unchecked', "gh isn't installed");
-  const name = remote ?? git(dir, ['config', '--get', `branch.${git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])}.remote`]) ?? 'origin';
+  // The same remote close pushes to: the upstream's, else origin, else the only or first one (as pushTarget).
+  const remotes = (git(dir, ['remote']) ?? '').split(/\r?\n/).filter(Boolean);
+  const name = remote ?? git(dir, ['config', '--get', `branch.${git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])}.remote`]) ?? (remotes.includes('origin') || !remotes.length ? 'origin' : remotes[0]);
   if (!/^(?!-)[A-Za-z0-9._-]+$/.test(name)) return out('unchecked', `not a remote name: ${name}`);
   const url = git(dir, ['remote', 'get-url', name]);
   if (!url) return out('unchecked', `no remote "${name}"`);
-  if (!/github\.com[:/]/i.test(url)) return out('unchecked', `the remote "${name}" isn't on GitHub`);
+  if (!/(?:^|[@/])github\.com[:/]/i.test(url)) return out('unchecked', `the remote "${name}" isn't on GitHub`);
   const r = gh(['run', 'list', '--commit', sha, '--json', CI_FIELDS, '--limit', '50'], dir);
   if (r.status !== 0) return out('unchecked', `gh couldn't read the runs: ${(r.err || r.out).trim().split(/\r?\n/)[0] || `exit ${r.status}`}`);
   let runs;
   try { runs = JSON.parse(r.out || '[]'); } catch { return out('unchecked', "gh's answer wasn't JSON"); }
-  runs = runs.map(x => ({ id: x.databaseId, name: x.workflowName || x.name, status: x.status, conclusion: x.conclusion || null, url: x.url }));
+  if (!Array.isArray(runs)) return out('unchecked', "gh's answer wasn't a list of runs");
+  // A workflow run again (by hand, or from a second event) counts by its newest run.
+  const newest = new Map();
+  for (const x of runs.filter(x => x && typeof x === 'object')) {
+    const run = { id: x.databaseId, name: x.workflowName || x.name || '?', status: x.status, conclusion: x.conclusion || null, url: x.url ?? '', at: x.createdAt ?? '' };
+    const had = newest.get(run.name);
+    if (!had || run.at > had.at) newest.set(run.name, run);
+  }
+  runs = [...newest.values()];
   if (!runs.length) return out('none', `no CI runs for ${short} yet`);
   const failed = runs.filter(x => x.status === 'completed' && RED.includes(x.conclusion));
   if (failed.length) return out('failed', failed.map(x => x.name).join(', '), runs);
   if (runs.some(x => x.status !== 'completed')) return out('running', runs.filter(x => x.status !== 'completed').map(x => x.name).join(', '), runs);
+  if (!runs.some(x => x.conclusion === 'success')) return out('cancelled', runs.map(x => `${x.name} ${x.conclusion ?? x.status}`).join(', '), runs);
   return out('passed', '', runs);
 }
 
@@ -275,9 +287,13 @@ export function ciLines(c) {
   if (!c) return [];
   const links = runs => runs.map(x => `  - ${x.name}: ${x.conclusion ?? x.status} ${x.url}`);
   if (c.state === 'failed') return [`CI FAILED on ${c.commit}: ${c.why}`, ...links(c.runs.filter(x => RED.includes(x.conclusion)))];
-  if (c.state === 'running') return [`- CI: still running on ${c.commit} (${c.why})`, ...links(c.runs.filter(x => x.status !== 'completed'))];
+  if (c.state === 'running') {
+    const open = c.runs.filter(x => x.status !== 'completed');
+    return [`- CI: still running on ${c.commit} (${c.why}). To wait: ${open.map(x => `gh run watch ${x.id} --exit-status`).join(', ')}`, ...links(open)];
+  }
   if (c.state === 'passed') return [`- CI: passed on ${c.commit}`, ...links(c.runs)];
-  if (c.state === 'none') return [`- CI: ${c.why}`];
+  if (c.state === 'cancelled') return [`- CI: no result on ${c.commit}: ${c.why}`, ...links(c.runs)];
+  if (c.state === 'none') return [`- CI: not checked: ${c.why}`];
   return [`- CI: not checked (${c.why})`];
 }
 
@@ -328,9 +344,11 @@ function factsText(f) {
 }
 
 /** The end summary (spec: change-close "Close summary"), read from the git state now, plus what the skill says it did. */
-export function summary({ dir, change, pushTo, roadmap, docs, report, merged, removed, ci: ciResult = null }) {
+export function summary({ dir, change, pushTo, roadmap, docs, report, merged, removed, ci: ciOpt = null, ciGh, commit }) {
   const f = facts({ dir, change, pushTo });
   if (f.stop) return [`stop: ${f.stop}`];
+  // CI is read on the remote close pushed to (facts' push remote), not always origin.
+  const ciResult = ciOpt && ciOpt !== true ? ciOpt : ciOpt === true || ciGh ? ci({ dir, commit, remote: f.push.remote ?? undefined, ...(ciGh ? { gh: ciGh } : {}) }) : null;
   const head = git(dir, ['log', '-1', '--format=%h %s', f.merge?.merged ? f.merge.into : 'HEAD']);
   const red = ciResult?.state === 'failed' ? ciLines(ciResult) : [];
   const L = [...red, f.change ? `Closed ${f.change}.` : `Closed ${f.branch ?? 'this work'} (no OpenSpec change).`, `- Commit: ${head ?? 'none'}`];
@@ -368,7 +386,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const f = facts({ dir, change: opt('--change'), pushTo: opt('--push-to') });
       console.log(json ? JSON.stringify({ ...f, flowQuestion: f.stop ? null : flowQuestion(f), question: f.stop ? null : question(f) }, null, 2) : factsText(f));
     } else if (args[0] === 'summary') {
-      for (const l of summary({ dir, change: opt('--change'), pushTo: opt('--push-to'), roadmap: opt('--roadmap'), docs: args.includes('--docs'), report: args.includes('--no-report') ? false : undefined, merged: opt('--merged'), removed: opt('--removed'), ci: args.includes('--ci') ? ci({ dir, commit: opt('--commit'), remote: opt('--remote') }) : null })) console.log(l);
+      for (const l of summary({ dir, change: opt('--change'), pushTo: opt('--push-to'), roadmap: opt('--roadmap'), docs: args.includes('--docs'), report: args.includes('--no-report') ? false : undefined, merged: opt('--merged'), removed: opt('--removed'), ci: args.includes('--ci'), commit: opt('--commit') })) console.log(l);
     } else if (args[0] === 'ci') {
       const c = ci({ dir, commit: opt('--commit'), remote: opt('--remote') });
       console.log(json ? JSON.stringify(c, null, 2) : [`ci: ${c.state}`, ...ciLines(c)].join('\n'));

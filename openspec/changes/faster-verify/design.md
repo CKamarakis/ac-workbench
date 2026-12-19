@@ -93,7 +93,7 @@ The run matches the changed files (the list it already builds) against one patte
 2. Runs `gh run list --commit <sha> --json databaseId,name,workflowName,status,conclusion,url`.
 3. Returns `{ state: failed | running | passed | none | unchecked, runs, why }`.
 
-The skill runs it after a successful push. On `running` it offers once to wait. On a yes it runs `gh run watch <id> --exit-status` in the background and reports the result. `close.mjs summary --ci <state>` puts a failed CI first. The `gh` flags and JSON field names come from the gh manual and are checked during apply (**unverified** now).
+The skill runs it after a successful push. On `running` it offers once to wait. On a yes it runs `gh run watch <id> --exit-status` in the background and reports the result. `close.mjs summary --ci` reads CI itself, on the remote close pushed to, and puts a failed CI first. The `gh` flags and JSON field names were checked against gh 2.106.1's help (2026-12-19). Settled during the build (group 6 spec review): a workflow run more than once counts by its newest run, runs that were only cancelled or skipped give "no result" (not passed, not failed), and an answer from gh that isn't a list of runs means "not checked".
 
 ### D9. Test first: a routing rule only
 

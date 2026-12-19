@@ -123,7 +123,7 @@ When the user says "fix all" (or "fix 1 to 6", "fix everything") after a round, 
    - **Fixed:** a bug fix starts with a test that fails on the old code (see the routing block), then `verify.mjs resolve --item <id> --note "fixed in <commit>"`.
    - **Kept:** only when the user says it stays, or you find it's not a real problem and the user agrees. `verify.mjs keep --item <id> --reason "<the user's reason>"`. A HARD item can't be kept: fix it, or override it on the user's word.
    - A loose end from the round is closed (`/kit:loose-ends`), or kept open with the user's reason.
-3. **Check before the re-run:** run `verify.mjs open` again. Start the next `verify.mjs run` only when it says `no findings open`. If something is left, fix it or name it with its reason first.
+3. **Check before the re-run:** run `verify.mjs open` again, and check that every loose end from the round is closed or kept with the user's reason. Start the next `verify.mjs run` only when `open` says `no findings open` and no loose end is left unanswered. An overridden HARD finding counts as answered. If something is left, fix it or name it with its reason first.
 4. Say in one line what was fixed and what was kept, by id.
 
 ## Browser check (on request)

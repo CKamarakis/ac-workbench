@@ -411,17 +411,23 @@ export const REVIEW_HOW = ['ran', 'substitute', 'skipped'];
 const WORD = '(?:^|[/._-])';
 const END = '(?:[/._-]|$)';
 export const SECURITY_PATHS = new RegExp([
-  `${WORD}(?:auth|oauth|login|logout|signin|signup|sign-in|sign-up|session|sessions|password|passwords|token|tokens|permission|permissions|role|roles|acl|rls|polic(?:y|ies)|middleware)${END}`,
+  `${WORD}(?:auth|oauth|login|logout|signin|signup|sign-in|sign-up|session|sessions|password|passwords|token|permission|permissions|role|roles|acl|rls|polic(?:y|ies)|middleware)${END}`,
   `${WORD}(?:db|database|schema|migrations?|storage|supabase|prisma|drizzle|sql|upload|uploads)${END}`,
-  `(?:^|/)(?:api|server|actions)/`,
-  `(?:^|/)(?:route|\\+server)\\.[cm]?[jt]sx?$`,
+  `${WORD}(?:api|server|actions|env)${END}`,
+  `(?:^|/)route\\.[cm]?[jt]sx?$`,
   `(?:^|/)\\.env`,
-].join('|'), 'i');
+].join('|'));
 const NOT_REVIEWED = /^(openspec|knowledge|\.claude|\.impeccable)\/|\.md$/;
+// Only real test files: a live route under app/api/test/ is still an API route (spec review of group 3).
+const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)__tests__\/|^(tests?|e2e|cypress)\//;
+/** A path as words: camelCase and PascalCase split (useAuth -> use-auth), route groups and SvelteKit marks as folders. */
+const words = f => f.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/[()[\]+@]/g, '/').toLowerCase();
 
-/** Is the security review needed for these changed files and Safeguards? { needed, why } (D4). */
+/** Is the security review needed for these changed files and Safeguards? { needed, why } (D4). An empty list means
+ *  the files couldn't be told (no git, or nothing found), so it's needed: a missed review is the costly mistake. */
 export function securityNeed(changed, safeguards) {
-  const files = changed.filter(f => !NOT_REVIEWED.test(f) && !isTest(f) && SECURITY_PATHS.test(f));
+  if (!changed.length) return { needed: true, why: "couldn't tell which files the change touches" };
+  const files = changed.filter(f => !NOT_REVIEWED.test(f) && !TEST_FILE.test(f) && SECURITY_PATHS.test(words(f)));
   const high = safeguards?.ratings?.safety?.level === 'high';
   if (files.length || high) return { needed: true, why: [...(high ? ['safety rated high'] : []), ...(files.length ? [`${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}`] : [])].join('; ') };
   return { needed: false, why: 'no login, permission, data, upload or API files' };
@@ -432,7 +438,7 @@ export function reviewItems(state) {
   const out = [];
   for (const src of ['security', 'code', ...(chose(state.safeguards, 'spec-review') ? ['spec'] : []), ...(chose(state.safeguards, 'ui-review') ? ['ui'] : [])]) {
     const r = state.reviews?.[src];
-    if (!r) out.push({ id: `R:${src}`, level: 'ADVISORY', what: `${src} review not recorded (did it run?)`, source: 'review' });
+    if (!r) out.push({ id: `R:${src}`, level: 'ADVISORY', what: `${src} review not recorded (did it run?)`, ...(src === 'security' && state.securityNeed?.needed ? { detail: `needed: ${state.securityNeed.why}` } : {}), source: 'review' });
     else if (r.how === 'skipped') out.push({ id: `R:${src}`, level: 'ADVISORY', what: `${src} review skipped`, detail: r.note, source: 'review' });
   }
   return out;
@@ -562,15 +568,19 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const prev = readState(file);
   // A command that failed can't be skipped away: that would turn a HARD failure into a pass (spec review of group 2).
   for (const s of skipScripts) {
-    if ((prev?.items ?? []).some(i => i.id === `T:${s}` && i.level === 'HARD')) throw new Error(`${s} failed on the last run, so it can't be skipped: fix it and run again, or override T:${s} with a reason`);
+    if ((prev?.items ?? []).some(i => i.id === `T:${s}` && i.level === 'HARD') && !(prev?.overrides ?? []).some(o => o.item === `T:${s}`)) throw new Error(`${s} failed on the last run, so it can't be skipped: fix it and run again, or override T:${s} with a reason`);
   }
   const type = projectType(dir);
   const policy = policyFor(registry, type);
   const scripts = scriptsOf(dir);
   const code = codeTree(dir) ?? undefined; // the code the tests run on: taken before they start
   const reuse = !fresh && reusable(prev, code);
+  // A "not needed" from an earlier run must not stand while this run's tests go (spec review of group 3).
+  const security = securityNeed(changedFiles(dir, change), safeguardsOf(dir, change));
+  const reviews = { ...(prev?.reviews ?? {}) };
+  if (security.needed && reviews.security?.how === 'not needed') delete reviews.security;
   // Written before the first command, so reviews and findings can be recorded while the tests run (D1).
-  save(file, { ...(prev ?? {}), change, date: today(), commit: prev?.commit ?? 'none', type, tests: prev?.tests ?? [], items: [...(prev?.items ?? []).filter(i => i.id !== RUNNING_ITEM.id), RUNNING_ITEM], overrides: prev?.overrides ?? [], reviews: prev?.reviews ?? {}, running: { started: new Date().toISOString() } });
+  save(file, { ...(prev ?? {}), change, date: today(), commit: prev?.commit ?? 'none', type, tests: prev?.tests ?? [], items: [...(prev?.items ?? []).filter(i => i.id !== RUNNING_ITEM.id), RUNNING_ITEM], overrides: prev?.overrides ?? [], reviews, securityNeed: security, running: { started: new Date().toISOString() } });
   const items = [], tests = [];
   // A yes to an offered command sticks for the change, so a failed build isn't dropped by the next run (D3).
   const wanted = [...new Set([...(prev?.wanted ?? []), ...withScripts])].filter(s => !skipScripts.includes(s));
@@ -657,7 +667,10 @@ function finishRun({ dir, change, file, kept, policy, type, tests, items, code, 
   const ok = prev?.ok;
   if (wantsOk(safeguards) && !ok) items.push({ id: 'K:ok', level: 'ADVISORY', what: 'your OK before merge (high-risk change): not given yet', source: 'ok' });
   // Findings stay; a medium security finding is HARD when the change is high-risk (it may have become high since).
-  const findings = (prev?.items ?? []).filter(i => RESOLVABLE.includes(i.source))
+  // A kept medium security finding can't stay kept once the change is high-risk: it blocks again (spec review of group 4).
+  const unkept = weighted(safeguards) ? (prev?.kept ?? []).filter(k => k.item.startsWith('S') && k.severity === 'medium') : [];
+  const stillKept = (prev?.kept ?? []).filter(k => !unkept.includes(k));
+  const findings = [...(prev?.items ?? []), ...unkept.map(k => ({ id: k.item, level: 'ADVISORY', what: k.what, detail: k.detail, source: 'security', severity: 'medium' }))].filter(i => RESOLVABLE.includes(i.source))
     .map(i => (i.source === 'security' && i.severity === 'medium' ? { ...i, level: weighted(safeguards) ? 'HARD' : 'ADVISORY' } : i));
   const all = [...items, ...findings];
   const overrides = (prev?.overrides ?? []).filter(o => all.some(i => i.id === o.item));
@@ -666,7 +679,7 @@ function finishRun({ dir, change, file, kept, policy, type, tests, items, code, 
   if (!security.needed && !['ran', 'substitute'].includes(reviews.security?.how)) reviews.security = { how: 'not needed', note: security.why, date: today() };
   if (security.needed && reviews.security?.how === 'not needed') delete reviews.security;
   // Start from what was saved, so a field added later (reviews, OK, browser check...) survives a re-run (health check 2026-12-18).
-  return save(file, { ...(prev ?? {}), running: undefined, offers: offers.length ? offers : undefined, wanted: withScripts.length ? withScripts : undefined, declined: declined.length ? declined : undefined, change, date: today(), commit: head ?? 'none', code, type, tests, items: all, overrides, reviews, securityNeed: security, scenarioCheck: check, webUi: isWebUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
+  return save(file, { ...(prev ?? {}), kept: stillKept.length ? stillKept : undefined, running: undefined, offers: offers.length ? offers : undefined, wanted: withScripts.length ? withScripts : undefined, declined: declined.length ? declined : undefined, change, date: today(), commit: head ?? 'none', code, type, tests, items: all, overrides, reviews, securityNeed: security, scenarioCheck: check, webUi: isWebUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
 }
 
 export function setReview({ dir, change, source, how, note }) {
@@ -752,7 +765,7 @@ export function resolveFinding({ dir, change, item, note }) {
 export function openFindings({ dir, change }) {
   const state = readState(reportPath(dir, change));
   if (!state) throw new Error('no report yet: run "verify.mjs run" first');
-  return state.items.filter(i => RESOLVABLE.includes(i.source)).map(i => ({ id: i.id, level: i.level, what: i.what, detail: i.detail ?? '' }));
+  return state.items.filter(i => RESOLVABLE.includes(i.source) && !state.overrides.some(o => o.item === i.id)).map(i => ({ id: i.id, level: i.level, what: i.what, detail: i.detail ?? '' }));
 }
 
 /** An advisory finding the user decided to leave as it is: it leaves the open list for "Kept", with their reason (D5). */
@@ -766,7 +779,7 @@ export function keepFinding({ dir, change, item, reason }) {
   if (!RESOLVABLE.includes(it.source)) throw new Error(`"${item}" is generated by every run; only review findings can be kept`);
   if (it.level === 'HARD') throw new Error(`"${item}" blocks the archive: it can't be kept, only fixed or overridden with the user's reason`);
   state.items = state.items.filter(i => i.id !== item);
-  state.kept = [...(state.kept ?? []).filter(k => k.item !== item), { item, what: it.what, detail: it.detail ?? '', reason: String(reason).trim(), date: today() }];
+  state.kept = [...(state.kept ?? []).filter(k => k.item !== item), { item, what: it.what, detail: it.detail ?? '', ...(it.severity ? { severity: it.severity } : {}), reason: String(reason).trim(), date: today() }];
   return save(file, state);
 }
 

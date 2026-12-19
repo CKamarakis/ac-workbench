@@ -54,6 +54,7 @@ The run matches the changed files (the list it already builds) against one patte
 - **Needed:** it clears an earlier `not needed`, and the report shows the files that made it needed.
 - `reviewed --how ran` still works on a `not needed` change (the user asked).
 - The agent can't record `not needed` itself, so the judgment stays in one place.
+- Settled during the build (group 3 spec review): the path is read as words, so camelCase (`useAuth`), route groups (`(auth)`) and SvelteKit files (`+page.server.ts`) match. Only real test files are left out. An empty file list (no git, nothing found) means needed. The need is worked out before the tests start, so an old `not needed` never stands during a run. Limit: git-ignored env files (`.env.local`) never show up in the changed files, so they can't make the review needed.
 - **Alternative: let the agent decide.** Rejected. It's the kind of call that slides toward skipping, and a pattern is easy to tune.
 
 ### D5. Fix all: `open` and `keep`

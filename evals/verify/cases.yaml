@@ -331,4 +331,4 @@ cases:
         command: node "{{v}}" open --dir . --change add-x
         expect: 0
         stdout_match: 'no findings open'
-      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'Start the next `verify.mjs run` only when it says `no findings open`' }
+      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'Start the next `verify.mjs run` only when `open` says `no findings open`' }

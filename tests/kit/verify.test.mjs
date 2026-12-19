@@ -938,3 +938,56 @@ test('faster-verify 4.1: open lists unresolved, unkept findings; keep needs a re
   assert.equal(addFinding({ dir: d, change: 'add-x', source: 'code', text: 'new' }).items.at(-1).id, 'C5');
   assert.ok(s.kept);
 });
+
+// ---------- spec review fixes for groups 3 and 4 (tests written before the fixes) ----------
+test('review fix 3: camelCase, route groups, server files, actions, API flat routes and env modules need the review', () => {
+  for (const f of ['src/components/LoginForm.tsx', 'src/hooks/useAuth.ts', 'src/providers/AuthProvider.tsx', 'src/hooks/useSession.ts', 'src/lib/supabaseClient.ts', 'src/lib/fileUpload.ts', 'app/(auth)/layout.tsx', 'src/server.ts', 'src/routes/settings/+page.server.ts', 'src/hooks.server.ts', 'app/dashboard/actions.ts', 'app/routes/api.users.ts', 'src/env.ts', 'app/api/test/route.ts']) {
+    assert.equal(securityNeed([f], null).needed, true, f);
+  }
+  for (const f of ['src/components/Card.tsx', 'src/styles/card.css', 'src/hooks/useTokens.ts', 'src/features/author/name.tsx', 'tests/auth.test.ts', 'src/auth/session.test.ts']) {
+    assert.equal(securityNeed([f], null).needed, false, f);
+  }
+});
+
+test('review fix 3: an empty or unreadable file list means needed, not "not needed"', () => {
+  const n = securityNeed([], null);
+  assert.equal(n.needed, true);
+  assert.match(n.why, /couldn't tell which files/);
+});
+
+test('review fix 3: a stale "not needed" is cleared before the tests start; the report names why it is needed', () => {
+  const d = branchProject();
+  w(d, 'src/styles/card.css', '.c{}\n');
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  w(d, 'app/api/upload/route.ts', 'export const POST = 1;\n');
+  let mid = null;
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: () => { mid = readState(path.join(d, 'openspec/changes/add-x/verify.md')); return { status: 0, out: '' }; } });
+  assert.equal(mid.reviews.security, undefined, 'no stale not needed while the tests run');
+  assert.match(reviewItemsOf(s).find(i => i.id === 'R:security').detail, /app\/api\/upload\/route\.ts/);
+});
+
+test('review fix 2: an overridden failed build can be skipped', () => {
+  const d = project({ scripts: { test: 'x', build: 'b' } });
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner({ build: 1 }), withScripts: ['build'] });
+  addOverride({ dir: d, change: 'add-x', item: 'T:build', reason: 'deploys build elsewhere' });
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner({}), skipScripts: ['build'] });
+});
+
+test('review fix 4: an overridden HARD finding has its answer, so open leaves it out', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  addFinding({ dir: d, change: 'add-x', source: 'security', severity: 'high', text: 'false positive' });
+  addOverride({ dir: d, change: 'add-x', item: 'S1', reason: 'test fixture, not a secret' });
+  assert.deepEqual(openFindings({ dir: d, change: 'add-x' }), []);
+});
+
+test('review fix 4: a kept medium security finding comes back as HARD when the change becomes high-risk', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  addFinding({ dir: d, change: 'add-x', source: 'security', severity: 'medium', text: 'weak check' });
+  keepFinding({ dir: d, change: 'add-x', item: 'S1', reason: 'fine for now' });
+  w(d, 'openspec/changes/add-x/design.md', '# D\n\n<!-- kit-safeguards-data {"ratings":{"reach":{"level":"low"},"undo":{"level":"low"},"safety":{"level":"high"}},"chosen":["security-weighted"]} -->\n');
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.equal(s.items.find(i => i.id === 'S1')?.level, 'HARD');
+  assert.ok(!(s.kept ?? []).some(k => k.item === 'S1'));
+});

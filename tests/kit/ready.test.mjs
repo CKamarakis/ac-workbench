@@ -280,3 +280,8 @@ test('a dropped ui-review: its reason is neither checked nor written', () => {
   assert.equal(r.uiWhy, undefined);
   assert.doesNotMatch(fs.readFileSync(path.join(d, 'openspec/changes/add-x/design.md'), 'utf8'), /UI review because/);
 });
+
+test('faster-verify 5.1 review fix: only "## N." headings outside code fences count as task groups; CRLF works', () => {
+  assert.equal(taskGroups('## 2026 notes\n## 1. A\n```\n## 3. in a fence\n```\n## 2. B\n'), 2);
+  assert.equal(taskGroups('## 1. A\r\n## 2. B\r\n## 3. C\r\n## 4. D\r\n## 5. E\r\n## 6. F\r\n'), 6);
+});

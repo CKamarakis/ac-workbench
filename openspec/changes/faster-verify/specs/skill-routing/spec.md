@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Safeguards rule in the routing block
-The routing block SHALL tell the agent to follow the change's `design.md` Safeguards section during `/openspec-apply-change`: build in a native Claude Code worktree when the Safeguards choose one, and run the spec review after each task group when they choose it. With no Safeguards section, the agent SHALL build as today and SHALL NOT add a worktree or group reviews on its own. The routing block SHALL NOT mention a flow judge, a second flow, subagent builds or Superpowers.
+The routing block SHALL tell the agent to follow the change's `design.md` Safeguards section during `/openspec-apply-change`: a worktree and the spec review after each task group, when chosen. With no Safeguards section, the agent SHALL NOT add a worktree or group reviews on its own. The routing block SHALL NOT mention a flow judge or a second flow, and SHALL NOT tell the agent to build with subagents or Superpowers. The "Old design chose subagents" scenario covers older changes.
 
 #### Scenario: Worktree chosen
 - **GIVEN** the change's Safeguards choose a worktree

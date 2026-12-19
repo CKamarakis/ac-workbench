@@ -166,7 +166,7 @@ tools:
       all: claude plugin install superpowers@claude-plugins-official --scope project --json
     rubric:
       problem_fit: Build discipline (TDD, small commits, worktrees)
-      overlap: Brainstorming and plan writing overlap OpenSpec and stay skipped; the kit calls only the build skills
+      overlap: Brainstorming and plan writing overlap OpenSpec and stay skipped; the kit no longer calls any of its skills
       context_cost: Medium; session-start hook and many skills
       run_cost: Uses Claude quota; subagents add requests
       trust: Widely used; past Windows hook bugs, none seen here
@@ -422,7 +422,7 @@ tools:
     install:
       all: claude plugin marketplace add obra/superpowers-marketplace --scope user
     rubric:
-      problem_fit: Needed for per-project Superpowers installs (subagent build)
+      problem_fit: Needed for per-project Superpowers installs (opt-in, the kit no longer calls it)
       overlap: None
       context_cost: None until a plugin from it is enabled
       run_cost: Free

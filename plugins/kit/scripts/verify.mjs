@@ -454,7 +454,7 @@ function safeguardsSection(state) {
   if (!sg) return ['## Safeguards', '', 'None chosen (no Safeguards section in design.md): verify as usual.', '', 'review against the spec: not chosen', '', ...(state.webUi ? [UI_NOT_CHOSEN, ''] : [])];
   const r = sg.ratings ?? {};
   return ['## Safeguards', '',
-    `reach ${r.reach?.level ?? '?'}, undo ${r.undo?.level ?? '?'}, safety ${r.safety?.level ?? '?'}; chosen: ${(sg.chosen ?? []).join(', ') || 'none'}`,
+    `reach ${r.reach?.level ?? '?'}, undo ${r.undo?.level ?? '?'}, safety ${r.safety?.level ?? '?'}; chosen: ${(sg.chosen ?? []).map(c => c === 'subagents' ? 'subagents (no longer used)' : c).join(', ') || 'none'}`,
     ...(chose(sg, 'spec-review') ? [] : ['', 'review against the spec: not chosen']),
     ...(chose(sg, 'ui-review') || !state.webUi ? [] : ['', UI_NOT_CHOSEN]),
     ...(wantsOk(sg) ? ['', `your OK before merge: ${state.ok ? `given ${state.ok.date}${state.ok.note ? ` (${esc(state.ok.note)})` : ''}` : 'not yet'}`] : []), ''];

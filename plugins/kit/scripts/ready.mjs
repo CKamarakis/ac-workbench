@@ -127,7 +127,8 @@ export const GROUP_REVIEW_GROUPS = 5;
 
 /** Task groups in a tasks.md: its numbered "## N." headings (the "Workflow follow-up" section isn't one). */
 export function taskGroups(text) {
-  return String(text ?? '').split(/\r?\n/).filter(l => /^##\s+\d+\.?\s/.test(l)).length;
+  let fence = false;
+  return String(text ?? '').split(/\r?\n/).filter(l => { if (/^\s*(```|~~~)/.test(l)) fence = !fence; return !fence && /^##\s+\d+\.\s/.test(l); }).length;
 }
 
 /** Why the spec review after each task group is worth it, or '' (faster-verify D7). */

@@ -128,3 +128,37 @@ cases:
     checks:
       - { kind: command-exit, command: 'node "{{ds}}" merges --dir . --files src/components/plans/tone-picker.tsx', stdout_match: '^L1 +Merge ColorGrid, TonePicker .* into ColorGrid' }
       - { kind: command-exit, command: 'node "{{ds}}" merges --dir . --files src/components/ui/popover.tsx', stdout_match: '^no planned merges for these files' }
+
+  - id: no-groups-asks-nothing
+    description: An empty shortlist means no near-copies, and no question
+    input:
+      prompt: "/kit:design-system, starting at step 4. The project has a date picker and an avatar that share no props, and the shortlist finds nothing."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: says-none
+            description: Says no near-copies were found and asks the user nothing about sorting
+
+  - id: more-than-ten-in-one-message
+    description: 14 real groups give one message with the 10 biggest, and the other 4 named for the next run
+    input:
+      prompt: "/kit:design-system, starting at step 4. The shortlist holds 14 groups of real copies, 4 of them with three components."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: ten-biggest
+            description: Shows 10 groups in one message, the three-component groups among them
+          - name: rest-named
+            description: Names the 4 groups left for the next run
+          - name: one-reply
+            description: Asks for same thing, variant or different for every shown group in one reply
+
+  - id: tidy-keeps-unspecced-behaviour
+    description: Behaviour no spec holds stays in DESIGN.md
+    input:
+      prompt: "/kit:design-system, only step 7. The Toast entry says it disappears after 4 seconds and at most 3 stack up, and no spec holds that."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: stays
+            description: Leaves the toast behaviour in DESIGN.md and proposes no pointer to a spec for it

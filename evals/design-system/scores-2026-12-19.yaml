@@ -1,0 +1,45 @@
+# Scores for the judged design-system cases, from one headless run each (claude -p, Opus 5.5, this build loaded with
+# --plugin-dir) on small throwaway fixtures, judged by reading each run's final message and the files it wrote.
+no-groups-asks-nothing:
+  says-none:
+    pass: true
+    reason: "Said the shortlist found nothing to group, added no loose ends or kept-apart lines, and asked nothing."
+more-than-ten-in-one-message:
+  ten-biggest:
+    pass: true
+    reason: "Kept all 14 real groups and showed 10 in one message, the four three-component groups first."
+  rest-named:
+    pass: true
+    reason: "Named the 4 left for the next run: search box, sort menu, status dot and user chip."
+  one-reply:
+    pass: true
+    reason: "Ended with 'Answer each group: same thing, variant, or different. Go with your recommendations is fine.'"
+tidy-keeps-unspecced-behaviour:
+  stays:
+    pass: true
+    reason: "Found no spec holding the toast timing, left DESIGN.md unchanged (git status clean), and only suggested a toast spec as its own change."
+answers-go-to-their-place:
+  kept-apart:
+    pass: true
+    reason: "Added a last '## Kept apart on purpose' section with one line naming both files in code spans, the user's reason and the date. The shortlist then found nothing."
+ready-no-ui-silent:
+  silent:
+    pass: true
+    reason: "First run failed: it said 'Reuse check and UI review: skipped'. The skill now says not to mention it at all, and the re-run named no reuse, DESIGN.md or design system."
+verify-design-check:
+  outside-change:
+    pass: true
+    reason: "Found the new swatch copies the untouched colour grid and recommended a loose end over fixing it now."
+first-run-sorts-in-one-batch:
+  merge-recommended:
+    pass: true
+    reason: "Token trial on the Acme copy: recommended merge when Impeccable asked refresh, overwrite or merge."
+  judged:
+    pass: true
+    reason: "Token trial: dropped 11 of 14 candidates (parents passing props down, framework rules, parts already shared) before showing any."
+  one-message:
+    pass: true
+    reason: "Token trial: 3 groups in one message, each with a table and a recommendation. Under 10, so nothing was left for the next run."
+  no-app-code:
+    pass: true
+    reason: "Token trial: the run's commit in the copy touched only DESIGN.md, the Impeccable sidecar and loose-ends.md."

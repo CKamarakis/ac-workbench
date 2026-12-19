@@ -456,3 +456,37 @@ test('kit scripts start git through locate, never a bare "git" (health review: W
   const bare = fs.readdirSync(dir).filter(f => f.endsWith('.mjs') && /spawnSync\(\s*'git'/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
   assert.deepEqual(bare, []);
 });
+
+// L32: a scan for one feature (--spec <prefix>).
+test('scan --spec: only specs starting with the prefix, tools left out; unknown or empty prefix is an error', () => {
+  const d = tmp();
+  w(d, 'package.json', JSON.stringify({ dependencies: { leftpad: '1' } }));
+  w(d, 'openspec/specs/canvas/stickies/spec.md', SPEC('stickies'));
+  w(d, 'openspec/specs/canvas-board/spec.md', SPEC('board'));
+  w(d, 'openspec/specs/billing/spec.md', SPEC('billing'));
+  const s = scan({ dir: d, spec: 'canvas' });
+  assert.deepEqual(s.specs.map(x => x.path), ['canvas-board', 'canvas/stickies']);
+  assert.deepEqual(s.notes.missing, ['canvas-board', 'canvas/stickies']);
+  assert.equal(s.tools, null);
+  assert.equal(s.scope, 'canvas');
+  assert.deepEqual(scan({ dir: d, spec: 'canvas/stickies/' }).specs.map(x => x.path), ['canvas/stickies']);
+  assert.deepEqual(scan({ dir: d }).tools, { unlisted: ['leftpad'], gone: [] });
+  assert.throws(() => scan({ dir: d, spec: 'nope' }), /no spec path starts with "nope". Specs: billing, canvas-board, canvas\/stickies/);
+  assert.throws(() => scan({ dir: d, spec: ' ' }), /--spec needs a spec path/);
+  const SCRIPT = fileURLToPath(new URL('../../plugins/kit/scripts/docs.mjs', import.meta.url));
+  const run = (...a) => spawnSync(process.execPath, [SCRIPT, 'scan', '--dir', d, ...a], { encoding: 'utf8' });
+  const ok = run('--spec', 'canvas');
+  assert.match(ok.stdout, /specs: 2 starting with "canvas"/);
+  assert.match(ok.stdout, /tools: not checked in a scan for one feature/);
+  const bad = run('--spec', '--json');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /^error: --spec needs a spec path/);
+});
+
+// L33: an orphan Why entry is a build warning, not only a line on the page.
+test('build: warns for a Why entry that matches no requirement, not for a matched one', () => {
+  const d = project();
+  const r = build({ dir: d });
+  const why = r.warnings.filter(x => /Why entry/.test(x));
+  assert.deepEqual(why, ['canvas/stickies: the Why entry "Gone requirement" matches no requirement in the spec. Rename it to match one, or remove it']);
+});

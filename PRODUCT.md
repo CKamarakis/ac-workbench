@@ -15,7 +15,7 @@ web
 
 ac-workbench is a personal Claude Code kit (plugin `kit`). Its visual surfaces are generated, read-only pages:
 - the **docs page** (`/kit:docs`, M8): one per project, built from the project's specs, archived changes, decision records and curated notes;
-- the **cockpit** (M5, later): an overview of projects, tools and lanes.
+- the **reports page**: the docs page's Reports tab, or its own local page when a project keeps reports local.
 
 Success for the docs page: a reader finds a behavior and its reason fast, and can't miss what is undecided.
 
@@ -35,11 +35,11 @@ The docs are rebuilt from the project's own planning record (OpenSpec specs and 
 - Must stay readable with 1 or 100 sub-features and long scenario text.
 - The same sources must produce a byte-identical page (no timestamps).
 - Source text is untrusted: everything escaped.
-- The look should be reusable by the M5 cockpit page later.
+- The reports page uses the same look.
 
 ## Evidence on Hand
 
-- Real content: this repo's 11 specs and 6 archived changes; the Acme copy's Canvas specs (`Projects/temp/Acme`).
+- Real content: this repo's 23 specs and 47 archived changes (2026-12-19); the Acme copy's Canvas specs (`Projects/temp/Acme`).
 - No testimonials, users or metrics exist; none may be invented.
 
 ## Product Principles

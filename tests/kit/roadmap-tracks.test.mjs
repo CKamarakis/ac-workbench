@@ -351,3 +351,56 @@ test('verify fix: a planned milestone shows its checkpoint on its row; the other
   assert.match(formatReport(r), /M2 · Before · planned · 0 of 1 done · checkpoint after the archive of a-api/);
   assert.equal(r.alternative.id, 'M5');
 });
+
+// L37 (change roadmap-clear-resume): the old Resume note goes when a milestone is active again.
+test('active again: status --to active clears the Notes Resume line; other notes and a Resume line elsewhere stay', () => {
+  const body = '---\nid: M4\ntitle: Board\nstatus: paused\n---\n\nGoal.\n\n## Tasks\n\n- [x] T1 One\n- [ ] T2 Two\n\n## Log\n\nResume: check with design team\n\n## Notes\n\nResume: stopped after T1 One\n\nMy own note.\n';
+  const d = project({ order: ['M4'], milestones: { 'm4-board.md': body } });
+  setStatus(kroot(d), { id: 'M4', to: 'active' });
+  const f = readR(d, 'milestones/m4-board.md');
+  assert.equal(parseRoadmap(kroot(d)).milestones[0].resume, null);
+  assert.match(f, /## Log\n\nResume: check with design team\n/);
+  assert.match(f, /## Notes\n\nMy own note.\n$/);
+  assert.doesNotMatch(f, /stopped after T1/);
+});
+
+test('active again: a switch at a checkpoint clears the target note; pausing keeps a note; no note leaves the file as it was', () => {
+  const d = two();
+  setResume(kroot(d), { id: 'M1', text: 'stopped after T2 Data import' });
+  tick(kroot(d), { id: 'M4', task: 'T3' });
+  decide(kroot(d), { id: 'M4', switchTo: 'M1', why: 'demo', resume: 'stopped after T3 List view' });
+  const by = id => parseRoadmap(kroot(d)).milestones.find(m => m.id === id);
+  assert.deepEqual([by('M1').status, by('M1').resume], ['active', null]);
+  assert.equal(by('M4').resume, 'stopped after T3 List view');
+  // Paused keeps the note; a second "active" on an active milestone changes nothing.
+  setStatus(kroot(d), { id: 'M4', to: 'paused' });
+  assert.equal(by('M4').resume, 'stopped after T3 List view');
+  const before = readR(d, 'milestones/m1-feature-b.md');
+  setStatus(kroot(d), { id: 'M1', to: 'active' });
+  assert.equal(readR(d, 'milestones/m1-feature-b.md'), before);
+});
+
+// verify C1 and C2 of roadmap-clear-resume.
+test('active again (verify C1): the removed note is returned and printed once; none when there was no note', () => {
+  const d = two();
+  setResume(kroot(d), { id: 'M1', text: 'stopped after T2 Data import' });
+  const out = cli(d, 'status', '--id', 'M1', '--to', 'active').stdout;
+  assert.match(out, /where it stopped \(note removed\): stopped after T2 Data import/);
+  assert.equal(setStatus(kroot(d), { id: 'M2', to: 'active' }).resumeCleared, null);
+  const d2 = two();
+  setResume(kroot(d2), { id: 'M1', text: 'stopped after T2' });
+  tick(kroot(d2), { id: 'M4', task: 'T3' });
+  assert.equal(decide(kroot(d2), { id: 'M4', switchTo: 'M1', why: 'demo' }).resumeCleared, 'stopped after T2');
+});
+
+test('active again (verify C2): every Resume line under Notes goes; a commented example stays and is never taken for the note', () => {
+  const body = '---\nid: M4\ntitle: Board\nstatus: paused\n---\n\nGoal.\n\n## Tasks\n\n- [x] T1 One\n- [ ] T2 Two\n\n## Notes\n\n<!--\nResume: example only\n-->\nResume: first by hand\nResume: stopped after T1 One\n\nMy own note.\n';
+  const d = project({ order: ['M4'], milestones: { 'm4-board.md': body } });
+  assert.equal(parseRoadmap(kroot(d)).milestones[0].resume, 'stopped after T1 One');
+  assert.equal(setStatus(kroot(d), { id: 'M4', to: 'active' }).resumeCleared, 'stopped after T1 One');
+  const f = readR(d, 'milestones/m4-board.md');
+  assert.equal(parseRoadmap(kroot(d)).milestones[0].resume, null);
+  assert.match(f, /<!--\nResume: example only\n-->\n/);
+  assert.doesNotMatch(f, /first by hand|stopped after T1/);
+  assert.match(f, /My own note.\n$/);
+});

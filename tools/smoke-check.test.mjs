@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { check, isKitFile, format } from './smoke-check.mjs';
+import { check, isKitFile, format, fingerprint } from './smoke-check.mjs';
 import { tmpDir } from '../tools/test-root.mjs';
 
 // kit-cross-platform 5.1: a throwaway git repo shaped like this one
@@ -72,4 +72,39 @@ test('no record, or a commit git does not know: recommended with the reason', ()
   const gone = check({ repo: r.dir, record: r.record });
   assert.equal(gone.code, 3);
   assert.match(format(gone), /not found in git/);
+});
+
+// smoke-check-content (L40): the record holds each kit file's content hash, so a run on uncommitted files counts.
+const passWithFiles = r => fs.writeFileSync(r.record, JSON.stringify({ commit: r.head, date: '2026-12-19', platform: 'win32', files: fingerprint(r.dir) }));
+
+test('passed on uncommitted files: not needed, before and after committing them', () => {
+  const r = repo();
+  r.write('plugins/kit/scripts/verify.mjs', 'edited, not committed');
+  r.write('plugins/kit/skills/x/SKILL.md', 'new');
+  passWithFiles(r);
+  assert.deepEqual([check({ repo: r.dir, record: r.record }).code, check({ repo: r.dir, record: r.record }).files], [0, []]);
+  r.git('add', '-A'); r.git('commit', '-qm', 'tested');
+  assert.equal(check({ repo: r.dir, record: r.record }).code, 0);
+  r.write('docs/roadmap.md', 'docs only');
+  assert.equal(check({ repo: r.dir, record: r.record }).code, 0);
+});
+
+test('content record: an edit, an added and a removed kit file after the run are listed', () => {
+  const r = repo();
+  r.write('plugins/kit/skills/x/SKILL.md', 'new');
+  passWithFiles(r);
+  r.write('plugins/kit/scripts/verify.mjs', 'changed after the run');
+  r.write('plugins/kit/hooks/h.mjs', 'added');
+  fs.rmSync(path.join(r.dir, 'plugins/kit/skills/x/SKILL.md'));
+  const c = check({ repo: r.dir, record: r.record });
+  assert.equal(c.code, 3);
+  assert.deepEqual(c.files, ['plugins/kit/hooks/h.mjs', 'plugins/kit/scripts/verify.mjs', 'plugins/kit/skills/x/SKILL.md']);
+});
+
+test('pass recorded by an older kit (no files): compared by commit, as before', () => {
+  const r = repo();
+  r.pass();
+  assert.equal(check({ repo: r.dir, record: r.record }).code, 0);
+  r.write('plugins/kit/scripts/verify.mjs', 'changed');
+  assert.deepEqual(check({ repo: r.dir, record: r.record }).files, ['plugins/kit/scripts/verify.mjs']);
 });

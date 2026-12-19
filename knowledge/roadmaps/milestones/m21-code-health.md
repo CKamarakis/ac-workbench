@@ -16,3 +16,4 @@ A plain-words view of what needs refactoring or re-engineering, ranked by risk, 
 ## Notes
 
 - 2026-12-19 While building project-health-check: fixed the 5 kit bugs its first AI review found (start re-sync settings, git mv past the gate, verify on main, knowledge_dir pages, PRD parts folder), on the user's word
+- 2026-12-19 Parked here from loose end L7: technical health checks in status, such as vulnerabilities

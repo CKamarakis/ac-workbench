@@ -149,9 +149,9 @@ tools:
     tier: project
     reason: Subagent-driven development and test-first per change; added when /kit:ready's safeguards choose them
     recommend: 'no'
-    recommend_why: Only needed when a change's safeguards choose a subagent build or test-first; /kit:ready offers it then
+    recommend_why: Dropped. The kit reuses its two useful ideas (test-first for fixes, review during the build) with its own reviewer
     cost: uses-claude-quota
-    status: trial
+    status: dropped
     scope: project
     plugin: superpowers@claude-plugins-official
     check: claude plugin list --json
@@ -181,6 +181,10 @@ tools:
         status: trial
         rationale: Kept without SuperSpec - its build skills are called from OpenSpec when /kit:ready's safeguards choose them; updated to 7.0.0 (smoke passed); installed from claude-plugins-official, whose catalog pins the v7.0.0 tag (identical commit)
         evidence: openspec/changes/build-safeguards
+      - date: 2026-12-19
+        status: dropped
+        rationale: Not used in 66 Acme changes (subagents chosen twice, 0 Superpowers runs). Same result at about 5x the cost in the 2026-10-01 A/B. Its worktrees, verify and planning overlap the kit. Its start hook adds a long message to every session. Its two useful ideas move into M35 (test-first for fixes, spec review per task group on big changes). Revisit for long unattended builds (M26)
+        evidence: evals/trials/superpowers-review-2026-12-19.md
 
   - name: gitleaks
     source: winget:Gitleaks.Gitleaks

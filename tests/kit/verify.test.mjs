@@ -173,6 +173,7 @@ import { setReview, failureDetail } from '../../plugins/kit/scripts/verify.mjs';
 
 test('a missing security review is visible (advisory); substitute needs a note; status lists reviews', () => {
   const d = project();
+  w(d, 'app/api/x/route.ts', 'export const GET = 1;\n'); // an API route: the security review is needed (faster-verify D4)
   runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
   const md = () => fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8');
   assert.match(md(), /\| R:security \| security review not recorded \(did it run\?\) \|/);
@@ -868,4 +869,50 @@ test('faster-verify review fix: T:running cannot be overridden', () => {
   const d = project();
   assert.throws(() => runVerify({ dir: d, change: 'add-x', registry, run: () => { throw new Error('killed'); } }));
   assert.throws(() => addOverride({ dir: d, change: 'add-x', item: 'T:running', reason: 'x' }), /run verify again/);
+});
+
+// ---------- faster-verify group 3: security review only when it matters ----------
+import { securityNeed, reviewItems as reviewItemsOf } from '../../plugins/kit/scripts/verify.mjs';
+
+const branchProject = () => { const d = project(); g(d, 'checkout', '-q', '-b', 'feature'); return d; };
+
+test('faster-verify 3.1: a styles-only change records the security review as not needed, with no R:security item', () => {
+  const d = branchProject();
+  w(d, 'src/styles/card.css', '.card { color: red; }\n');
+  w(d, 'src/components/Card.tsx', 'export const Card = () => null;\n');
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.deepEqual([s.reviews.security.how, s.reviews.security.note], ['not needed', 'no login, permission, data, upload or API files']);
+  assert.ok(!s.items.some(i => i.id === 'R:security') && !reviewItemsOf(s).some(i => i.id === 'R:security'));
+  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8'), /\| security \| not needed \| no login, permission, data, upload or API files \|/);
+  assert.throws(() => setReview({ dir: d, change: 'add-x', source: 'security', how: 'not needed', note: 'x' }), /--how must be/);
+});
+
+test('faster-verify 3.1: an upload route makes it needed and clears an earlier not needed; a review that ran is kept', () => {
+  const d = branchProject();
+  w(d, 'src/components/Card.tsx', 'export const Card = () => null;\n');
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  w(d, 'app/api/upload/route.ts', 'export const POST = 1;\n');
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.equal(s.reviews.security, undefined);
+  assert.match(s.securityNeed.why, /app\/api\/upload\/route\.ts/);
+  assert.ok(reviewItemsOf(s).some(i => i.id === 'R:security'));
+  setReview({ dir: d, change: 'add-x', source: 'security', how: 'ran' });
+  fs.rmSync(path.join(d, 'app'), { recursive: true });
+  const s2 = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.equal(s2.reviews.security.how, 'ran', 'the user asked for it, or it ran: it stays');
+});
+
+test('faster-verify 3.1: safety rated high makes it needed; test and plan files never do', () => {
+  assert.equal(securityNeed(['src/a.ts'], { ratings: { safety: { level: 'high' } } }).needed, true);
+  assert.match(securityNeed(['src/a.ts'], { ratings: { safety: { level: 'high' } } }).why, /safety rated high/);
+  assert.equal(securityNeed(['tests/auth.test.ts', 'openspec/changes/x/specs/auth/spec.md', 'knowledge/notes/login.md'], null).needed, false);
+  assert.equal(securityNeed(['supabase/migrations/0032.sql'], null).needed, true);
+  assert.equal(securityNeed(['.env.local'], null).needed, true);
+});
+
+test('faster-verify review fix: --skip build after a failed build is refused, so the HARD item stays', () => {
+  const d = project({ scripts: { test: 'x', build: 'b' } });
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner({ build: 1 }), withScripts: ['build'] });
+  assert.throws(() => runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner({}), skipScripts: ['build'] }), /build failed.*can't be skipped/);
+  assert.match(verifyStatus({ dir: d, change: 'add-x' }).hard.join(' '), /npm run build failed/);
 });

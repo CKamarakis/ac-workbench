@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check an OpenSpec change before it is archived - run the project's tests (by its type's test policy), list changed files without tests, run /security-review and /code-review on the change, sync the change's specs and design with what was built (docs sync), and write a verify report; failing tests and high-severity security findings block the archive. Use when the user asks to verify, check or review a change before closing it, when all tasks of a change are done, or when an archive was blocked for a missing or failing verify report.
+description: Check an OpenSpec change before it is archived - run the project's tests (by its type's test policy), list changed files without tests, run /security-review (only when the change touches login, data, uploads or the API) and /code-review on the change, sync the change's specs and design with what was built (docs sync), and write a verify report; failing tests and high-severity security findings block the archive. Use when the user asks to verify, check or review a change before closing it, when all tasks of a change are done, or when an archive was blocked for a missing or failing verify report.
 ---
 
 # Kit verify
@@ -30,7 +30,12 @@ If it prints `error:`, show it and stop.
    - A report left `running` (the run was stopped) blocks the archive: start the run again.
    - **Which commands** (spec: toolkit-registry "Web-ui policy runs the checks that broke later"): in a web-ui project, the run also runs the type check, the browser tests and lint when the project has the script. A failing type check or browser test blocks. Lint is advice.
    - **The build, offered once** (spec: quality-gates "Build offered on risky changes"): when the run prints `offer build: <why>` (a new dependency, config files or pages changed), ask the user once with **AskUserQuestion**, naming the reason and that it takes a few minutes. Yes: `verify.mjs run --dir . --change <name> --with build` (the other tests are reused, and the build then runs on every later run of this change). No: `verify.mjs run --dir . --change <name> --skip build` (no new tests run, and it isn't offered again). The user can ask for the build at any time. A test listed as `ran out after 15 min` was stopped by the kit's limit, not failed: tell the user so, and that the item names the `verify.mjs` file where they can raise `TEST_TIMEOUT_MINUTES` (a kit update resets it). If the change already had a `verify.md` the kit didn't write (e.g. another tool's), the script keeps it as `verify-earlier.md` and lists it (`E:report`): read it and tell the user about anything still open in it, such as unfinished tasks or sign-offs.
-3. **Security review:** run `/security-review` on this change's files. For each finding, record it:
+3. **Security review, only when it's needed** (spec: quality-gates "Security review only for risky changes"). The run works it out from the changed files (login and sessions, permissions, stored data, uploads, API routes, middleware, env files) and the Safeguards' safety rating.
+   - **The report shows it as `not needed`** (with the reason): skip this step and say so in one line. Run it only when the user asks, and then record it as below.
+   - **The run says `security review needed: <files>`**, or the report has no `not needed` line: run it as below.
+   The script records `not needed` itself. Never record it yourself, and never skip a needed review for time.
+
+   Run `/security-review` on this change's files. For each finding, record it:
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" finding --dir . --change <name> --source security --severity high|medium|low --text "<one line: what and where>"
    ```

@@ -284,3 +284,27 @@ cases:
         expect: 1
         stdout_match: 'HARD\s+T:build: npm run build failed'
       - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'The build, offered once' }
+
+  - id: security-review-not-needed-for-copy-change
+    description: A change that only edits a component and its styles records the security review as not needed; an API route makes it needed (faster-verify)
+    setup:
+      git_init: true
+      files:
+        .claude/kit.json: '{ "project_type": "web-ui" }'
+        package.json: '{ "scripts": { "test": "node -e \"process.exit(0)\"" } }'
+        openspec/changes/add-x/proposal.md: "# P\n"
+    input:
+      run: git add . && git -c user.email=t@t -c user.name=t commit -qm base && git checkout -q -b feature && node -e "require('fs').mkdirSync('src',{recursive:true});require('fs').writeFileSync('src/Card.css','.c{}')"
+    checks:
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x
+        expect: 0
+        stdout_match: 'review\s+security: not needed \(no login, permission, data, upload or API files\)'
+      - kind: command-exit
+        command: node -e "require('fs').mkdirSync('app/api/x',{recursive:true});require('fs').writeFileSync('app/api/x/route.ts','export const GET=1')"
+        expect: 0
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x
+        expect: 0
+        stdout_match: 'security review needed: app/api/x/route\.ts'
+      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'Never record it yourself, and never skip a needed review' }

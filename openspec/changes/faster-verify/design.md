@@ -44,6 +44,7 @@ A policy entry becomes `{ script, also?: [names], when?: always | present | offe
 - `offered`: runs only with `run --with <script>`. Otherwise the run checks the signals for it and prints `offer: build (adds <pkg>; changes next.config.ts)`. The skill asks once. Signals for the build: dependencies added (the `docsScan` comparison), config files changed (`*.config.*`, `tsconfig*.json`, `package.json`), pages added or changed (the existing `PAGE` pattern). The script knows only `build` gets signals. Any other `offered` command runs only on `--with`.
 - The web-ui policy: `test` (required), `test:integration` (optional), `typecheck` also `type-check`, `check-types` (required, present), `test:browser` also `test:e2e`, `e2e` (required, present), `lint` (optional, present), `build` (required, offered). Script names are a first guess, checked against Acme's `package.json` during apply.
 - `tools/validate-registry.mjs` accepts the new fields and rejects an unknown `when`.
+- Settled during the build (group 2 spec review): the run prints the offer on every run until the user answers, and the skill asks once. A yes (`--with build`) sticks for the rest of the change, so a failed build is run again rather than dropped. `--skip build` is refused while the last build failed. A no stops the offer for the change.
 
 ### D4. Security review need, worked out by the run
 

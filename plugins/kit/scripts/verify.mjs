@@ -402,6 +402,29 @@ const esc = s => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
 export const REVIEW_HOW = ['ran', 'substitute', 'skipped'];
 
+// ---------- security review need (faster-verify D4; spec: quality-gates "Security review only for risky changes") ----------
+
+// Login and sessions, permissions, stored data, uploads, the API, middleware and env files: by path, one segment or
+// file-name word at a time. Widen it here when a risky file name slips through.
+const WORD = '(?:^|[/._-])';
+const END = '(?:[/._-]|$)';
+export const SECURITY_PATHS = new RegExp([
+  `${WORD}(?:auth|oauth|login|logout|signin|signup|sign-in|sign-up|session|sessions|password|passwords|token|tokens|permission|permissions|role|roles|acl|rls|polic(?:y|ies)|middleware)${END}`,
+  `${WORD}(?:db|database|schema|migrations?|storage|supabase|prisma|drizzle|sql|upload|uploads)${END}`,
+  `(?:^|/)(?:api|server|actions)/`,
+  `(?:^|/)(?:route|\\+server)\\.[cm]?[jt]sx?$`,
+  `(?:^|/)\\.env`,
+].join('|'), 'i');
+const NOT_REVIEWED = /^(openspec|knowledge|\.claude|\.impeccable)\/|\.md$/;
+
+/** Is the security review needed for these changed files and Safeguards? { needed, why } (D4). */
+export function securityNeed(changed, safeguards) {
+  const files = changed.filter(f => !NOT_REVIEWED.test(f) && !isTest(f) && SECURITY_PATHS.test(f));
+  const high = safeguards?.ratings?.safety?.level === 'high';
+  if (files.length || high) return { needed: true, why: [...(high ? ['safety rated high'] : []), ...(files.length ? [`${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}`] : [])].join('; ') };
+  return { needed: false, why: 'no login, permission, data, upload or API files' };
+}
+
 /** Review rows for the report, plus advisory items when a review is missing or skipped (never HARD). */
 export function reviewItems(state) {
   const out = [];
@@ -534,6 +557,10 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const file = reportPath(dir, change);
   const kept = keepForeignReport(file);
   const prev = readState(file);
+  // A command that failed can't be skipped away: that would turn a HARD failure into a pass (spec review of group 2).
+  for (const s of skipScripts) {
+    if ((prev?.items ?? []).some(i => i.id === `T:${s}` && i.level === 'HARD')) throw new Error(`${s} failed on the last run, so it can't be skipped: fix it and run again, or override T:${s} with a reason`);
+  }
   const type = projectType(dir);
   const policy = policyFor(registry, type);
   const scripts = scriptsOf(dir);
@@ -589,11 +616,13 @@ const withRecorded = (check, recorded = {}) => check.map(sc => {
  * so the window in which a recording could be lost is as short as it can be (spec review of group 1).
  */
 function finishRun({ dir, change, file, kept, policy, type, tests, items, code, planned, withScripts, skipScripts }) {
-  for (const f of untestedFiles(dir, changedFiles(dir, change))) items.push({ id: `U:${f}`, level: 'ADVISORY', what: 'changed source file without a matching test', detail: f, source: 'untested' });
+  const changed = changedFiles(dir, change);
+  for (const f of untestedFiles(dir, changed)) items.push({ id: `U:${f}`, level: 'ADVISORY', what: 'changed source file without a matching test', detail: f, source: 'untested' });
   (policy.advisory ?? []).forEach((a, n) => items.push({ id: `P${n + 1}`, level: 'ADVISORY', what: `policy check: ${a}`, source: 'policy' }));
   const open = openLine(decisionStatus({ dir, change }));
   if (open) items.push({ id: 'O:decisions', level: 'ADVISORY', what: open, detail: `openspec/changes/${change}/decisions.md`, source: 'decisions' });
   const safeguards = safeguardsOf(dir, change);
+  const security = securityNeed(changed, safeguards);
   // The UI review judges against the project's design context: name what's missing and the command that writes it.
   if (chose(safeguards, 'ui-review')) {
     for (const [name, cmd] of [['PRODUCT.md', '/impeccable init'], ['DESIGN.md', '/impeccable document']]) {
@@ -611,7 +640,7 @@ function finishRun({ dir, change, file, kept, policy, type, tests, items, code, 
   const prev = readState(file);
   // An offered command (the build) the user said no to is not offered again for this change; a yes (--with) clears that.
   const declined = [...new Set([...(prev?.declined ?? []), ...skipScripts])].filter(s => !withScripts.includes(s));
-  const offers = signals.length && !declined.includes('build') ? [{ script: build.script, why: signals.join('; ') }] : [];
+  const offers = signals.length && !declined.includes('build') ? [{ script: build.name, why: signals.join('; ') }] : [];
   const earlier = kept ? posix(path.relative(dir, kept)) : prev?.earlier;
   if (earlier) items.push({ id: 'E:report', level: 'ADVISORY', what: 'an earlier verify report (not the kit\'s) was kept; read it for open items', detail: earlier, source: 'earlier' });
   const scenarios = prev?.scenarios ?? {};
@@ -629,8 +658,12 @@ function finishRun({ dir, change, file, kept, policy, type, tests, items, code, 
     .map(i => (i.source === 'security' && i.severity === 'medium' ? { ...i, level: weighted(safeguards) ? 'HARD' : 'ADVISORY' } : i));
   const all = [...items, ...findings];
   const overrides = (prev?.overrides ?? []).filter(o => all.some(i => i.id === o.item));
+  // The security review: "not needed" is the run's call, never the agent's; a review that ran stays (D4).
+  const reviews = { ...(prev?.reviews ?? {}) };
+  if (!security.needed && !['ran', 'substitute'].includes(reviews.security?.how)) reviews.security = { how: 'not needed', note: security.why, date: today() };
+  if (security.needed && reviews.security?.how === 'not needed') delete reviews.security;
   // Start from what was saved, so a field added later (reviews, OK, browser check...) survives a re-run (health check 2026-12-18).
-  return save(file, { ...(prev ?? {}), running: undefined, offers: offers.length ? offers : undefined, wanted: withScripts.length ? withScripts : undefined, declined: declined.length ? declined : undefined, change, date: today(), commit: head ?? 'none', code, type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: isWebUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
+  return save(file, { ...(prev ?? {}), running: undefined, offers: offers.length ? offers : undefined, wanted: withScripts.length ? withScripts : undefined, declined: declined.length ? declined : undefined, change, date: today(), commit: head ?? 'none', code, type, tests, items: all, overrides, reviews, securityNeed: security, scenarioCheck: check, webUi: isWebUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
 }
 
 export function setReview({ dir, change, source, how, note }) {
@@ -842,6 +875,7 @@ function summary(s) {
   for (const i of [...reviewItems(s), ...s.items.filter(x => x.level === 'ADVISORY')]) L.push(`  advisory ${i.id}: ${i.what}${i.detail && i.source !== 'tests' ? ` - ${i.detail}` : ''}`);
   for (const r of s.resolved ?? []) L.push(`  resolved ${r.item}: ${r.note}`);
   if (s.scenarioCheck) { const m = s.scenarioCheck.filter(x => x.status === 'maybe').length; L.push(`  scenarios ${s.scenarioCheck.length}: ${s.scenarioCheck.filter(x => x.status === 'missing').length} without a test${m ? `, ${m} maybe` : ''}`); }
+  if (s.securityNeed?.needed && !['ran', 'substitute'].includes(s.reviews?.security?.how)) L.push(`  security review needed: ${s.securityNeed.why}`);
   for (const src of REVIEW_SOURCES) if (s.reviews?.[src]) L.push(`  review   ${src}: ${s.reviews[src].how}${s.reviews[src].note ? ` (${s.reviews[src].note})` : ''}`);
   return L.join('\n');
 }

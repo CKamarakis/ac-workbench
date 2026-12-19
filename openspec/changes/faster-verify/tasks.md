@@ -17,8 +17,8 @@
 
 ## 3. Security review only when it matters (M35 T4)
 
-- [ ] 3.1 The security-need pattern and safety rating in `run`, recording `not needed` with its reason, and clearing it when needed (D4). Verify with tests: a styles-only change gets `not needed` and no `R:security` item, `app/api/upload/route.ts` makes it needed, a high safety rating makes it needed, an earlier `ran` is kept
-- [ ] 3.2 Update the verify skill's security step: skip when the report says `not needed`, run on the user's ask. Verify with an eval case for a copy-only change
+- [x] 3.1 The security-need pattern and safety rating in `run`, recording `not needed` with its reason, and clearing it when needed (D4). Verify with tests: a styles-only change gets `not needed` and no `R:security` item, `app/api/upload/route.ts` makes it needed, a high safety rating makes it needed, an earlier `ran` is kept
+- [x] 3.2 Update the verify skill's security step: skip when the report says `not needed`, run on the user's ask. Verify with an eval case for a copy-only change
 
 ## 4. Fix all, and test first (M35 T5, T6)
 

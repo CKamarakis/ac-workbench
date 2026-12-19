@@ -14,3 +14,5 @@ A plain-words view of what needs refactoring or re-engineering, ranked by risk, 
 - [ ] T1 Explore: research existing tools first (2026-11-20 research), then a by-hand run on the user's projects, before building anything
 
 ## Notes
+
+- 2026-12-19 While building project-health-check: fixed the 5 kit bugs its first AI review found (start re-sync settings, git mv past the gate, verify on main, knowledge_dir pages, PRD parts folder), on the user's word

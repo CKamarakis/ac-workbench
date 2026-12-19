@@ -12,6 +12,7 @@ A plain-words view of what needs refactoring or re-engineering, ranked by risk, 
 ## Tasks
 
 - [ ] T1 Explore: research existing tools first (2026-11-20 research), then a by-hand run on the user's projects, before building anything
+- [ ] T2 When the dependency check isn't set, offer Dependabot and a 3-day wait on new npm versions (from M34, dropped 2026-12-19)
 
 ## Notes
 

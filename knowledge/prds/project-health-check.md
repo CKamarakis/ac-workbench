@@ -1,6 +1,6 @@
 ---
 title: Project health check
-status: Draft
+status: Ready
 sources:
   - notes/2026-12-18-self-review-of-code-health-and-metrics-for-the-kit-s-checks.md
   - notes/2026-11-20-project-health-docs-match-the-build-tests-cover-it-code-qual.md

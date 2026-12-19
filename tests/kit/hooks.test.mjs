@@ -381,30 +381,110 @@ test('tool review reminder: Review due, Not due, Other project; exit 0 always', 
   assert.equal(run(tmpDir('kit-trr-'), '{}').stdout, '');
 });
 
-test('code changed after verify blocks the archive; plan, knowledge and report edits do not (health trial F01)', () => {
-  const d = kitProject();
-  const g = (...a) => assert.equal(spawnSync('git', a, { cwd: d }).status, 0, a.join(' '));
-  g('init', '-q'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base');
-  w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'code');
-  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
-  // the verify report, a task tick and a note after verify: still allowed, committed or not
-  w(d, 'openspec/changes/add-x/tasks.md', '- [x] t\n'); w(d, 'knowledge/notes/n.md', 'n\n');
-  g('add', '-A'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'report');
-  assert.equal(gate(bash('openspec archive add-x'), d), null);
-  // an uncommitted code edit after verify
+const gitIn = d => (...a) => assert.equal(spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: d }).status, 0, a.join(' '));
+const verifyX = d => runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+const archiveX = d => gate(bash('openspec archive add-x'), d);
+
+test('quality-gates: Code edited after verify', () => {
+  const d = kitProject(); const g = gitIn(d);
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  verifyX(d);
   w(d, 'src/a.js', 'y\n');
-  assert.match(gate(bash('openspec archive add-x'), d), /code changed after \/kit:verify for "add-x" \(verified at \w+; changed since: src\/a\.js\)\. Re-run \/kit:verify/);
-  // committed: still blocked; a re-run clears it
-  g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-am', 'fix');
-  assert.match(gate(bash('openspec archive add-x'), d), /code changed after/);
-  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
-  assert.equal(gate(bash('openspec archive add-x'), d), null);
+  assert.match(archiveX(d), /code changed after \/kit:verify for "add-x" \(verified at \w+; changed since: src\/a\.js\)\. Re-run \/kit:verify/);
+  g('commit', '-q', '-am', 'fix');
+  assert.match(archiveX(d), /changed since: src\/a\.js/);
+  w(d, 'src/new.js', 'n\n'); // a new file counts too
+  assert.match(archiveX(d), /src\/new\.js/);
 });
 
-test('a verify commit git no longer knows (rewritten history) does not block', () => {
-  const d = kitProject();
-  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+test('quality-gates: Plan, notes and report edits after verify', () => {
+  const d = kitProject(); const g = gitIn(d);
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  verifyX(d);
+  w(d, 'openspec/changes/add-x/tasks.md', '- [x] t\n'); w(d, 'knowledge/notes/n.md', 'n\n');
+  w(d, '.claude/kit.json', '{"project_type":"none","reports":"local"}'); w(d, '.gitignore', 'x\n');
+  assert.equal(archiveX(d), null);
+  g('add', '-A'); g('commit', '-q', '-m', 'report');
+  assert.equal(archiveX(d), null);
+});
+
+test('quality-gates: Verified before the code was committed', () => {
+  const d = kitProject(); const g = gitIn(d);
+  g('init', '-q'); g('commit', '-q', '--allow-empty', '-m', 'base');
+  w(d, 'src/a.js', 'x\n'); // built, not committed
+  verifyX(d);
+  assert.equal(archiveX(d), null);
+  g('add', '-A'); g('commit', '-q', '-m', 'code and report together');
+  assert.equal(archiveX(d), null);
+});
+
+test('quality-gates: Re-run clears it', () => {
+  const d = kitProject(); const g = gitIn(d);
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  verifyX(d);
+  w(d, 'src/a.js', 'y\n');
+  assert.match(archiveX(d), /code changed after/);
+  verifyX(d);
+  assert.equal(archiveX(d), null);
+});
+
+test('quality-gates: Kit project in a subfolder of a bigger repository', () => {
+  const root = kitProject(false); const g = gitIn(root);
+  const d = path.join(root, 'app');
+  w(d, '.claude/kit.json', '{"project_type":"none"}'); w(d, 'openspec/changes/add-x/proposal.md', '# P\n'); w(d, 'package.json', '{"scripts":{}}'); w(d, 'src/a.js', 'x\n');
+  g('init', '-q'); g('add', '-A'); g('commit', '-q', '-m', 'base');
+  verifyX(d);
+  w(root, 'other/b.js', 'b\n'); w(d, 'openspec/changes/add-x/tasks.md', '- [x] t\n');
+  g('add', '-A'); g('commit', '-q', '-m', 'elsewhere');
+  assert.equal(archiveX(d), null);
+  w(d, 'src/a.js', 'y\n');
+  assert.match(archiveX(d), /changed since: src\/a\.js/);
+});
+
+test('quality-gates: Report from before this check', () => {
+  const d = kitProject(); const g = gitIn(d);
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  verifyX(d);
   const f = path.join(d, 'openspec/changes/add-x/verify.md');
-  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/"commit":"[^"]*"/, '"commit":"deadbee"'));
-  assert.equal(gate(bash('openspec archive add-x'), d), null);
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/,"code":"[0-9a-f]+"/, ''));
+  w(d, 'src/a.js', 'y\n');
+  assert.equal(archiveX(d), null);
+});
+
+test('a code fingerprint that is not an object id never reaches git as an option', () => {
+  const d = kitProject(); const g = gitIn(d);
+  g('init', '-q'); g('add', '-A'); g('commit', '-q', '-m', 'base');
+  verifyX(d);
+  const f = path.join(d, 'openspec/changes/add-x/verify.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/"code":"[0-9a-f]+"/, '"code":"--output=pwned.txt"'));
+  assert.equal(archiveX(d), null);
+  assert.equal(fs.existsSync(path.join(d, 'pwned.txt')), false);
+});
+
+test('the fingerprint leaves the real index and the files alone', () => {
+  const d = kitProject(); const g = gitIn(d);
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  w(d, 'src/a.js', 'y\n'); w(d, 'src/staged.js', 's\n'); g('add', 'src/staged.js');
+  const before = spawnSync('git', ['status', '--porcelain'], { cwd: d, encoding: 'utf8' }).stdout;
+  verifyX(d); archiveX(d);
+  assert.equal(spawnSync('git', ['status', '--porcelain'], { cwd: d, encoding: 'utf8' }).stdout.replace(/.*openspec.*\n/g, ''), before.replace(/.*openspec.*\n/g, ''));
+});
+
+test('verify\'s own later steps and a custom knowledge folder don\'t block the archive', () => {
+  const d = kitProject(); const g = gitIn(d);
+  w(d, '.claude/kit.json', '{"project_type":"none","knowledge_dir":"notes"}');
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  verifyX(d);
+  w(d, 'PRODUCT.md', 'p\n'); w(d, 'DESIGN.md', 'd\n'); w(d, '.impeccable/critique/r.md', 'r\n'); w(d, 'notes/roadmaps/roadmap.md', 'r\n');
+  assert.equal(archiveX(d), null);
+});
+
+test('a lock file left by a killed run doesn\'t switch the check off', () => {
+  const d = kitProject(); const g = gitIn(d);
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  w(d, '.git/kit-code-index.lock', ''); // the 2.3.1 draft's fixed name
+  verifyX(d);
+  w(d, 'src/a.js', 'y\n');
+  assert.match(archiveX(d), /code changed after/);
+  assert.deepEqual(fs.readdirSync(path.join(d, '.git')).filter(f => f.startsWith('kit-code-index-')), []);
 });

@@ -21,3 +21,4 @@ Several agents work on separate tracks of one roadmap: each session knows its tr
 ## Notes
 
 Now: Kit 2.3.1 shipped (verified, archived); next T3 trial on Acme with 2-3 agents in worktrees
+- 2026-12-19 Before the T3 trial, ask an Acme session: 'Read CLAUDE.md and any rules files. Does anything tell you to work only on the roadmap's Now or current milestone, or to stop and ask before working on something else? Quote the lines and their file, or say there are none.' (explore Q3, not checked yet)

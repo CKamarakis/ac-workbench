@@ -23,9 +23,28 @@ Explore: `knowledge/explore/design-system.md`. Test bed: a copy of Acme in `Proj
 - **Context loading reports setup issues** (a stale sidecar, no detector hook) and asks for a set closing line. The kit should pass that line on, not act on it.
 - **Cost:** not measured. The session mixed the explore and the trial, so tokens can't be split out. Measure it on the next run.
 
+## Linter trials (2026-12-19)
+
+Both run on the same copy, on the tidied DESIGN.md and the app's source.
+
+**Google's DESIGN.md linter** (`@google/design.md` 0.5.0, alpha, Apache 2.0). Run: `npx -p @google/design.md designmd lint DESIGN.md` (the README's Windows form).
+- No errors, exit 0. The extra "Kept apart on purpose" section raised nothing, and neither did section order.
+- File references work: a component entry with `` `@src/components/ui/button.tsx` `` passed, and one pointing at a missing file gave `broken-ref: External reference ... does not exist` (a warning).
+- Noise: 31 `orphaned-tokens` warnings. A token used only in the prose counts as unused, since the rule only looks at the frontmatter's components. And 1 `missing-primary`: Impeccable names colours by what they are (`highlighter-yellow`), while Google's linter wants a key called `primary`. The two tools disagree on this one.
+- Verdict: worth using for `broken-ref` and errors only, ignoring `orphaned-tokens` and `missing-primary`. It's fast and needs no tokens. Not a default yet: record it in `toolkit.yaml` when the skill is built.
+
+**`@shadcn/lint`** (0.2.5, MIT, needs Tailwind v4 and ESLint 9.30+). Run with all six rules as warnings, in a separate config so the app's own lint rules stayed out. 12 seconds for the whole app.
+- 1,502 findings in 109 files. Most are noise for an app that isn't built strictly on shadcn's rules:
+  - `no-restyle` 1,024: it flags any class on a shadcn component, and the app styles them everywhere on purpose.
+  - `no-inline-styles` 211: mostly positions and sizes on a drawing board, which need inline values.
+  - `no-arbitrary-values` 223: 212 sizes and widths (many are fine, such as viewport widths) and 11 hard-coded colours in 3 files, 21 of them with a nearest-token suggestion.
+  - `no-unknown-classes` 4: custom classes declared in plain CSS. Likely false alarms.
+  - `no-raw-colors` 0: the app already uses its theme colours.
+- The useful part is the 11 hard-coded colours with "use this token instead". That's what verify needs, but the rule mixes colours with sizes, so the kit would have to filter its messages.
+- Verdict: not a default. Too noisy as it comes. `/impeccable audit` covers hard-coded colours, and a filtered run could come back later if the audit misses them.
+
 ## Open
 
 - A better near-copy signal than names (above).
 - Where the list of merges lives. Loose ends looks like the right home: each merge is "left behind, no owner yet".
 - The size signal, now words instead of lines.
-- The linter check on the extra section.

@@ -21,3 +21,4 @@ Several agents work on separate tracks of one roadmap: each session knows its tr
 ## Notes
 
 Now: Kit 2.3.1 shipped (verified, archived); next T3 trial on Acme with 2-3 agents in worktrees
+- 2026-12-19 Off track: loose-ends cleanup on branch loose-ends-fixes (kit 2.3.2): fixed L28, L32, L33, L37 (change roadmap-clear-resume) and L38, moved L22, L36 and L39 to M20, dropped L8

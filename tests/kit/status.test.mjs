@@ -473,3 +473,12 @@ test('verify fix: with nothing active, a paused never-started milestone is not i
   assert.match(row.status, /checkpoint reached: continue or switch/);
   assert.equal(s.handoff.command, '/kit:roadmap');
 });
+
+// L38: spec project-status "Change with every task done".
+test('change with every task done: "0 of 14 tasks open" and "tasks done: verify, then archive"', () => {
+  const tasks = Array.from({ length: 14 }, (_, i) => `- [x] 1.${i + 1} task ${i + 1}`).join('\n') + '\n';
+  const s = run(project({ 'openspec/changes/task-board/tasks.md': tasks }));
+  const r = s.sections.now.rows.find(x => x.item === 'task board');
+  assert.deepEqual([r.left, r.status], ['0 of 14 tasks open', 'tasks done: verify, then archive']);
+  assert.match(format(s), /0 of 14 tasks open/);
+});

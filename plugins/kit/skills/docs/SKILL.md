@@ -18,6 +18,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/docs.mjs" build --dir .
 ## Steps
 
 1. **Scan:** `docs.mjs scan --dir . --json`. It lists notes that are missing or stale, notes without a first-time-reader intro (`notes.noIntro`: no `title:` or no In short), tools in `package.json` that the inventory doesn't cover (and inventory tools that are gone), the foundation cards found, and whether the page is older than the newest archive.
+   - **One feature only:** when the user asks for the docs of one feature, add `--spec <prefix>` (e.g. `--spec canvas` covers `canvas/stickies` and `canvas-board`). That scan leaves out the tools inventory, and `build` still rebuilds the whole page.
 2. **Nothing to draft** (no missing, stale or intro-less notes, no unlisted or gone tools): run `build` and say in one line that the page is rebuilt. Ask nothing.
 2b. **A big batch: one yes, drafted in parallel** (spec: living-docs "One yes for a big batch"). With more than 3 items to draft (typical on a project's first run, when it has history), don't ask per draft:
    - List the items in your message, one line each with its kind and the path it will be written to. Then ask **once** with **AskUserQuestion**: "Write all N (Recommended)", "One by one" (steps 3-6 as below), "Not now".
@@ -63,6 +64,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/docs.mjs" build --dir .
      - added by: <change>
      - dev: yes|no
      ```
+     Fill a line only from a source: `for:` from the package's own description or how the code uses it, `used by:` from specs or code that import it, `added by:` from a proposal, design or decision that names it. Leave out any line the sources don't give, since every line but `packages:` is optional. A `for:` line you can only guess from the package name ends in `(unverified)`, so the user knows to check it.
    - **Foundation card** `knowledge/foundations/<slug>.md` (app-wide) or `knowledge/foundations/<product>/<slug>.md`, for a technical choice that shapes more than one sub-feature or trades a limit for a gain:
      ```markdown
      ---
@@ -81,7 +83,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/docs.mjs" build --dir .
      A card that a newer choice replaces stays: set `status: replaced` and `replaced_by: <slug>`, and add a History line.
 5. **Show the list first:** "N drafts for you", one line each with its kind and the path it will be written to. Then ask with the **AskUserQuestion** tool, up to 4 per call, calls back to back until all are asked. Options: **Yes** (write it), **Change** (the user says what; redraft and ask again), **Skip**. **Show every draft in full in your message first**, numbered, each with its path; the question then names the draft by its number. Never put draft text in an option preview: the preview box cuts long text off, and the user can't approve what they can't see.
 6. **Write only the yeses.** A skipped item writes nothing and comes back in the next scan.
-7. **Build:** `docs.mjs build --dir .`. Report in one line: what was written, the page counts, any warnings.
+7. **Build:** `docs.mjs build --dir .`. Report in one line: what was written, the page counts, any warnings. A warning that a Why entry matches no requirement means the requirement was renamed or removed. Offer to rename the entry to match, or to remove it.
 
 ## Rules
 

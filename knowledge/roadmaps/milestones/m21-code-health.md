@@ -14,3 +14,5 @@ A plain-words view of what needs refactoring or re-engineering, ranked by risk, 
 - [ ] T1 Explore: research existing tools first (2026-11-20 research), then a by-hand run on the user's projects, before building anything
 
 ## Notes
+
+- 2026-12-19 Parked here from loose end L7: technical health checks in status, such as vulnerabilities

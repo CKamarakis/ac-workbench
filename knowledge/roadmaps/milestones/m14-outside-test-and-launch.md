@@ -12,7 +12,7 @@ v1 phase E: outside testers install from the README; fixes.
 
 - [ ] T1 One or two friends install from the README (no Mac tester, so macOS stays untested)
 - [ ] T2 Fixes from the outside test
-- [ ] T4 Investigate why /kit:verify takes 10+ minutes on a real project (2026-10-21 run); find where the time goes and what can run in parallel or be skipped
+- [-] T4 Investigate why /kit:verify takes 10+ minutes on a real project (2026-10-21 run); find where the time goes and what can run in parallel or be skipped (dropped 2026-12-19: moved to M35 Faster verify that catches more)
 - [x] T5 Plain-language permissions page, with the 2.1.0 README rewrite (done 2026-12-16)
 
 ## Notes

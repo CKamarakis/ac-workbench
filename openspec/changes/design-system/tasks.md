@@ -1,12 +1,12 @@
-# Tasks
+﻿# Tasks
 
 ## 1. Script
 
-- [ ] 1.1 `design-system.mjs components`: exported PascalCase components in UI files (via `visual.mjs classify`, tests excluded) with file, prop names, imports, line count and own arrow-key handling, with tests on fixture files
-- [ ] 1.2 `design-system.mjs shortlist [--files]`: groups from shared props (3 or more, common props ignored) and own arrow-key handling, kept-apart pairs left out, imports alone never linking (D2, D3), with tests for "Shared props", "Name alone" and "Kept apart"
-- [ ] 1.3 `design-system.mjs check`: Components entries without an `@` reference or over 5 lines, stale references, kept-apart lines and the prose word count, plus the linter's `broken-ref` and errors when `node_modules/.bin/designmd` exists (D6), with tests for "Entry too long", "Entry without a file", "Deleted file" and "Linter noise ignored" (fake linter in a fixture)
-- [ ] 1.4 `design-system.mjs reuse` writes or replaces the `## Reuse` section of a change's `design.md`, including the declined line (D7), with tests
-- [ ] 1.5 `design-system.mjs lookup --term`: runs the project's Impeccable launcher (`impeccable.cmd` on Windows) with `design-lookup`, an error with the install line when it's missing, with a test for the missing case
+- [x] 1.1 `design-system.mjs components`: exported PascalCase components in UI files (via `visual.mjs classify`, tests excluded) with file, prop names, imports, line count and own arrow-key handling, with tests on fixture files
+- [x] 1.2 `design-system.mjs shortlist [--files]`: groups from shared props (3 or more, common props ignored) and own arrow-key handling, kept-apart pairs left out, imports alone never linking (D2, D3), with tests for "Shared props", "Name alone" and "Kept apart"
+- [x] 1.3 `design-system.mjs check`: Components entries without an `@` reference or over 5 lines, stale references, kept-apart lines and the prose word count, plus the linter's `broken-ref` and errors when `node_modules/.bin/designmd` exists (D6), with tests for "Entry too long", "Entry without a file", "Deleted file" and "Linter noise ignored" (fake linter in a fixture)
+- [x] 1.4 `design-system.mjs reuse` writes or replaces the `## Reuse` section of a change's `design.md`, including the declined line (D7), with tests
+- [x] 1.5 `design-system.mjs lookup --term`: runs the project's Impeccable launcher (`impeccable.cmd` on Windows) with `design-lookup`, an error with the install line when it's missing, with a test for the missing case
 
 ## 2. Skills
 

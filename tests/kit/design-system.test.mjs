@@ -1,0 +1,302 @@
+﻿// design-system D1-D8 (spec: design-system, build-readiness "Reuse ...", quality-gates "Design check at verify").
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import {
+  topLevelKeys, componentsIn, components, shortlist, keptApart, check, status, reuse, reuseState, lookup, launcher,
+  MAX_ENTRY_LINES, IMPECCABLE_INSTALL, DECLINED,
+} from '../../plugins/kit/scripts/design-system.mjs';
+import { tmpDir } from '../../tools/test-root.mjs';
+
+const w = (d, rel, t) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), t); };
+const SCRIPT = path.resolve('plugins/kit/scripts/design-system.mjs');
+const cli = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: 'utf8' });
+
+function project({ webui = true, impeccable = true, design = null, files = {} } = {}) {
+  const d = tmpDir('kit-design-');
+  w(d, '.claude/kit.json', JSON.stringify({ project_type: webui ? 'web-ui' : 'cli' }));
+  if (impeccable) w(d, '.claude/skills/impeccable/SKILL.md', '# impeccable\n');
+  if (design !== null) w(d, 'DESIGN.md', design);
+  for (const [rel, text] of Object.entries(files)) w(d, rel, text);
+  return d;
+}
+
+const TONE = `export function TonePicker({ value, onPick, label, withDefault, onEscape }: { value: string; onPick: (v: string) => void; label: string; withDefault?: boolean; onEscape?: () => void }) {
+  return <div onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') move(e); }} />;
+}\n`;
+const GRID = `type Props = { value: string; onPick: (v: string) => void; label: string; withDefault?: boolean; columns: number };
+export function ColorGrid(props: Props) { return null; }\n`;
+const DATE = `import { useState } from 'react';
+export function DatePicker({ day, onDay, locale }: { day: Date; onDay: (d: Date) => void; locale: string }) { return null; }\n`;
+const TONE_ONLY_NAME = `export function TonePicker({ shade, onShade }: { shade: string; onShade: () => void }) { return null; }\n`;
+
+const DESIGN = (components, kept = '') => `---
+name: Test
+---
+
+# Design System: Test
+
+## Overview
+
+A calm app.
+
+## Components
+
+${components}
+${kept ? `\n## Kept apart on purpose\n\n${kept}\n` : ''}`;
+
+// ---------- parsing
+
+test('design-system: props come from a destructured parameter, a named type, or an interface', () => {
+  assert.deepEqual(topLevelKeys(' value, onPick = () => {}, label: name, ...rest '), ['value', 'onPick', 'label']);
+  assert.deepEqual(topLevelKeys(' value: string; onPick?: (v: { a: number }) => void; readonly label: string '), ['value', 'onPick', 'label']);
+  const [grid] = componentsIn('src/components/color-grid.tsx', GRID);
+  assert.deepEqual(grid.props, ['value', 'onPick', 'label', 'withDefault', 'columns']);
+  const [iface] = componentsIn('src/components/x.tsx', 'interface XProps { a: string; b: number }\nexport const Thing = ({ a, b }: XProps) => null;\n');
+  assert.deepEqual(iface.props, ['a', 'b']);
+});
+
+test('design-system: ALL_CAPS exports are constants, not components, and tests are left out', () => {
+  const d = project({ files: {
+    'src/components/a.tsx': 'export const EMPTY_LIST = [];\nexport function Alpha({ x }: { x: number }) { return null; }\n',
+    'src/components/a.test.tsx': 'export function AlphaTest() {}\n',
+    'scripts/build.tsx': 'export function NotUi() {}\n',
+  } });
+  assert.deepEqual(components({ dir: d }).map(c => c.name), ['Alpha']);
+});
+
+// ---------- status (spec: First run writes or merges DESIGN.md)
+
+test('design-system: Not a web-ui project - status says so', () => {
+  const s = status({ dir: project({ webui: false }) });
+  assert.equal(s.webUi, false);
+  assert.match(s.why, /project_type: cli/);
+});
+
+test('design-system: Impeccable not installed - status gives the project install line, and lookup refuses', () => {
+  const d = project({ impeccable: false });
+  const s = status({ dir: d });
+  assert.equal(s.impeccable, false);
+  assert.equal(s.install, IMPECCABLE_INSTALL);
+  assert.throws(() => lookup({ dir: d, term: 'button' }), /isn't installed.*--scope=project/);
+});
+
+test('build-readiness: No DESIGN.md - status says reuse first has nothing to read', () => {
+  const s = status({ dir: project() });
+  assert.equal(s.designMd, false);
+  assert.equal(s.usable, false);
+});
+
+// ---------- check (spec: Component list with files, Stale file references)
+
+test('design-system: Entry written - an entry with an @ reference names its file', () => {
+  const d = project({ design: DESIGN('### Buttons\nMain actions.\nFile: `@src/components/ui/button.tsx`.\n'), files: { 'src/components/ui/button.tsx': 'export function Button() {}\n' } });
+  const c = check({ dir: d });
+  assert.deepEqual(c.entries.map(e => [e.heading, e.refs]), [['Buttons', ['src/components/ui/button.tsx']]]);
+  assert.deepEqual(c.noFile, []);
+  assert.deepEqual(c.stale, []);
+  assert.equal(status({ dir: d }).usable, true);
+});
+
+test('design-system: Entry too long - an entry over 5 lines is reported by its heading', () => {
+  const nine = Array.from({ length: 9 }, (_, i) => `Line ${i + 1} \`@src/a.tsx\``).join('\n');
+  const c = check({ dir: project({ design: DESIGN(`### Buttons\n${nine}\n`), files: { 'src/a.tsx': '' } }) });
+  assert.deepEqual(c.long, [{ heading: 'Buttons', lines: 9 }]);
+  assert.ok(MAX_ENTRY_LINES === 5);
+});
+
+test('design-system: Entry without a file - an entry with no @ reference is reported', () => {
+  const c = check({ dir: project({ design: DESIGN('### Buttons\nFile: `src/components/ui/button.tsx`.\n') }) });
+  assert.deepEqual(c.noFile, ['Buttons']);
+});
+
+test('design-system: File lines lost after a refresh - every entry that lost its file line is named', () => {
+  const entries = Array.from({ length: 6 }, (_, i) => `### Part ${i + 1}\nWhat it is for.\n`).join('\n');
+  const c = check({ dir: project({ design: DESIGN(`### Kept\nStill here \`@src/k.tsx\`.\n\n${entries}`), files: { 'src/k.tsx': '' } }) });
+  assert.equal(c.noFile.length, 6);
+  assert.ok(!c.noFile.includes('Kept'));
+});
+
+test('design-system: Deleted file - a reference to a missing file is stale, with its entry', () => {
+  const c = check({ dir: project({ design: DESIGN('### Inputs\nFields. `@src/components/ui/gone-input.tsx`\n') }) });
+  assert.deepEqual(c.stale, [{ ref: 'src/components/ui/gone-input.tsx', entry: 'Inputs', source: 'kit' }]);
+});
+
+test('quality-gates: Stale reference - a file the change deleted shows as stale', () => {
+  const d = project({ design: DESIGN('### Inputs\nFields. `@src/components/ui/input.tsx`\n'), files: { 'src/components/ui/input.tsx': '' } });
+  assert.deepEqual(check({ dir: d }).stale, []);
+  fs.rmSync(path.join(d, 'src/components/ui/input.tsx'));
+  assert.equal(check({ dir: d }).stale[0].entry, 'Inputs');
+});
+
+test('quality-gates: No DESIGN.md - check says there is none and finds nothing', () => {
+  const c = check({ dir: project() });
+  assert.equal(c.exists, false);
+  assert.deepEqual([c.stale, c.noFile], [[], []]);
+});
+
+test('design-system: Linter noise ignored - orphaned-tokens and missing-primary are dropped, broken-ref kept', () => {
+  const d = project({ design: DESIGN('### Buttons\nMain. `@src/b.tsx`\n'), files: { 'src/b.tsx': '' } });
+  w(d, 'node_modules/@google/design.md/package.json', JSON.stringify({ name: '@google/design.md', bin: { designmd: 'cli.js' } }));
+  const findings = [
+    ...Array.from({ length: 31 }, (_, i) => ({ severity: 'warning', rule: 'orphaned-tokens', message: `t${i}` })),
+    { severity: 'warning', rule: 'missing-primary', message: 'No primary' },
+  ];
+  w(d, 'node_modules/@google/design.md/cli.js', `console.log(${JSON.stringify(JSON.stringify({ findings }))});\n`);
+  const c = check({ dir: d });
+  assert.equal(c.linter.ran, true);
+  assert.equal(c.linter.ignored, 32);
+  assert.deepEqual([c.linter.findings, c.stale], [[], []]);
+  // A broken-ref from the linter is added as stale.
+  w(d, 'node_modules/@google/design.md/cli.js', `console.log(${JSON.stringify(JSON.stringify({ findings: [{ severity: 'warning', rule: 'broken-ref', message: 'External reference `@src/old.tsx` does not exist.' }] }))});\n`);
+  assert.deepEqual(check({ dir: d }).stale, [{ ref: 'src/old.tsx', entry: null, source: 'linter' }]);
+});
+
+// ---------- kept apart and shortlist (spec: Near-copy shortlist from code signals)
+
+test('design-system: kept-apart lines are read by their file names', () => {
+  const k = keptApart(DESIGN('### A\nx\n', '- **Pickers** (`color-picker.tsx`, `canvas/color-grid`): different jobs (user, 2026-12-19).'));
+  assert.deepEqual(k[0].files, ['color-picker.tsx', 'canvas/color-grid']);
+});
+
+test('design-system: Shared props - two components in different folders sharing props make one group, with the props as the reason', () => {
+  const d = project({ files: { 'src/components/plans/tone-picker.tsx': TONE, 'src/components/canvas/color-grid.tsx': GRID } });
+  const s = shortlist({ dir: d });
+  const g = s.groups.find(x => x.signal === 'shared props');
+  assert.deepEqual(g.members.map(m => m.name).sort(), ['ColorGrid', 'TonePicker']);
+  assert.match(g.why, /label, onPick, value, withDefault/);
+});
+
+test('design-system: Name alone - two pickers sharing no props, imports or key handling are not grouped', () => {
+  const d = project({ files: { 'src/components/plans/date-picker.tsx': DATE, 'src/components/plans/tone-picker.tsx': TONE_ONLY_NAME } });
+  assert.deepEqual(shortlist({ dir: d }).groups, []);
+});
+
+test('design-system: imports alone never link, and a parent passing props to a child it imports is not a copy', () => {
+  const child = 'export function Card({ planId, card, labels, onMove }: { planId: string; card: string; labels: string[]; onMove: () => void }) { return null; }\n';
+  const parent = "import { Card } from './card';\nexport function Board({ planId, card, labels, onMove }: { planId: string; card: string; labels: string[]; onMove: () => void }) { return null; }\n";
+  const d = project({ files: { 'src/components/plans/card.tsx': child, 'src/components/plans/board.tsx': parent } });
+  assert.deepEqual(shortlist({ dir: d }).groups, []);
+});
+
+test('design-system: Kept apart - a kept-apart pair is left out of the shortlist', () => {
+  const files = { 'src/components/plans/tone-picker.tsx': TONE, 'src/components/canvas/color-grid.tsx': GRID };
+  const design = DESIGN('### A\nx `@src/components/canvas/color-grid.tsx`\n', '- **Pickers** (`tone-picker.tsx`, `canvas/color-grid.tsx`): different jobs.');
+  assert.deepEqual(shortlist({ dir: project({ files, design }) }).groups.filter(g => g.signal === 'shared props'), []);
+});
+
+test('design-system: groups never chain - A like B and B like C does not put A with C', () => {
+  const comp = (name, props) => `export function ${name}({ ${props.join(', ')} }: any) { return null; }\n`;
+  const d = project({ files: {
+    'src/components/a.tsx': comp('Alpha', ['p1', 'p2', 'p3']),
+    'src/components/b.tsx': comp('Beta', ['p1', 'p2', 'p3', 'q1', 'q2', 'q3']),
+    'src/components/c.tsx': comp('Gamma', ['q1', 'q2', 'q3']),
+  } });
+  const groups = shortlist({ dir: d }).groups.map(g => g.members.map(m => m.name).sort());
+  assert.ok(!groups.some(g => g.includes('Alpha') && g.includes('Gamma')), JSON.stringify(groups));
+});
+
+test('design-system: own arrow-key code in two files makes one group', () => {
+  const keys = name => `export function ${name}() { return <div onKeyDown={e => e.key === 'ArrowLeft' || e.key === "ArrowRight"} />; }\n`;
+  const d = project({ files: { 'src/components/a-bar.tsx': keys('ABar'), 'src/components/b-bar.tsx': keys('BBar') } });
+  const g = shortlist({ dir: d }).groups.find(x => x.signal === 'own arrow-key code');
+  assert.deepEqual(g.members.map(m => m.name), ['ABar', 'BBar']);
+});
+
+test('design-system: framework route files never link (Next.js error and page files)', () => {
+  const route = 'export default function Error({ error, retry }: { error: Error; retry: () => void }) { return null; }\n';
+  const d = project({ files: { 'src/app/error.tsx': route, 'src/app/settings/error.tsx': route } });
+  assert.deepEqual(shortlist({ dir: d }).groups, []);
+});
+
+test('quality-gates: New near-copy - only groups touching the change\'s files are listed', () => {
+  const d = project({ files: {
+    'src/components/plans/tone-picker.tsx': TONE, 'src/components/canvas/color-grid.tsx': GRID,
+    'src/components/x/one.tsx': 'export function One({ a1, a2, a3 }: any) { return null; }\n',
+    'src/components/y/two.tsx': 'export function Two({ a1, a2, a3 }: any) { return null; }\n',
+  } });
+  const s = shortlist({ dir: d, files: ['src/components/canvas/color-grid.tsx'] });
+  assert.equal(s.groups.length, 1);
+  assert.ok(s.groups[0].members.some(m => m.name === 'TonePicker'));
+});
+
+// ---------- reuse (spec: build-readiness)
+
+function withChange(design = '# Design\n\n## Decisions\n\n- D1 x\n\n## Safeguards\n\nreach low\n') {
+  const d = project();
+  w(d, 'openspec/changes/label-colour/proposal.md', '# P\n');
+  w(d, 'openspec/changes/label-colour/design.md', design);
+  return d;
+}
+
+test('build-readiness: Answers written - the Reuse section goes before Safeguards and a second run replaces it', () => {
+  const d = withChange();
+  reuse({ dir: d, change: 'label-colour', text: '- Color choice `@src/components/canvas/color-grid.tsx`: use' });
+  let t = fs.readFileSync(path.join(d, 'openspec/changes/label-colour/design.md'), 'utf8');
+  assert.match(t, /## Reuse\n\n- Color choice `@src\/components\/canvas\/color-grid\.tsx`: use\n\n## Safeguards/);
+  reuse({ dir: d, change: 'label-colour', text: '- Title editing `@src/components/workspace/title-input.tsx`: extend' });
+  t = fs.readFileSync(path.join(d, 'openspec/changes/label-colour/design.md'), 'utf8');
+  assert.equal(t.match(/## Reuse/g).length, 1);
+  assert.match(t, /title-input/);
+  assert.doesNotMatch(t, /color-grid/);
+  assert.match(t, /## Safeguards\n\nreach low/);
+});
+
+test('build-readiness: Near-copy accepted - the Reuse section keeps both names and the reason', () => {
+  const d = withChange('# Design\n');
+  reuse({ dir: d, change: 'label-colour', text: '- Accepted near-copy: `label-swatch.tsx` next to `color-grid.tsx`, a different job (user)' });
+  assert.match(reuseState({ dir: d, change: 'label-colour' }).text, /label-swatch.*color-grid.*different job/);
+});
+
+test('build-readiness: Declined - a declined first run is written once and read back', () => {
+  const d = withChange();
+  reuse({ dir: d, change: 'label-colour', declined: true, date: '2026-12-19' });
+  const s = reuseState({ dir: d, change: 'label-colour' });
+  assert.equal(s.declined, true);
+  assert.equal(s.text, `${DECLINED} (2026-12-19).`);
+});
+
+test('build-readiness: reuse refuses a change without design.md', () => {
+  const d = project();
+  w(d, 'openspec/changes/no-design/proposal.md', '# P\n');
+  assert.throws(() => reuse({ dir: d, change: 'no-design', text: 'x' }), /design\.md doesn't exist/);
+});
+
+// ---------- lookup
+
+test('design-system: lookup runs the launcher and passes its output through', () => {
+  const d = project();
+  w(d, '.claude/skills/impeccable/scripts/impeccable', '#!/bin/sh\n');
+  w(d, '.claude/skills/impeccable/scripts/impeccable.cmd', '@echo off\n');
+  const calls = [];
+  // On Windows the command is one string with no argument list, so the options come second.
+  const run = (cmd, args, opts) => { if (!Array.isArray(args)) { opts = args; args = null; } calls.push({ cmd, args, opts }); return { status: 0, stdout: 'Color choice (component): File ... (DESIGN.md:255)\n' }; };
+  const r = lookup({ dir: d, term: 'picker', run, platform: 'linux' });
+  assert.match(r.output, /Color choice/);
+  assert.deepEqual(calls[0].args, ['design-lookup', 'picker']);
+  const win = lookup({ dir: d, term: 'colour picker', run, platform: 'win32' });
+  assert.match(calls[1].cmd, /impeccable\.cmd" design-lookup "colour picker"$/);
+  assert.equal(calls[1].opts.shell, true);
+  assert.ok(win.output);
+  assert.ok(launcher(d, 'win32').endsWith('impeccable.cmd'));
+});
+
+test('design-system: lookup refuses a term with shell characters', () => {
+  const d = project();
+  w(d, '.claude/skills/impeccable/scripts/impeccable.cmd', '@echo off\n');
+  assert.throws(() => lookup({ dir: d, term: 'x" & del *', run: () => ({}), platform: 'win32' }), /may only hold/);
+});
+
+// ---------- CLI
+
+test('design-system: the CLI prints status, the shortlist and check, and errors on an unknown command', () => {
+  const d = project({ files: { 'src/components/plans/tone-picker.tsx': TONE, 'src/components/canvas/color-grid.tsx': GRID } });
+  assert.match(cli('status', '--dir', d).stdout, /web-ui: yes/);
+  assert.match(cli('shortlist', '--dir', d).stdout, /candidate group/);
+  assert.match(cli('check', '--dir', d).stdout, /no DESIGN\.md/);
+  const bad = cli('nope', '--dir', d);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /usage: design-system\.mjs/);
+});

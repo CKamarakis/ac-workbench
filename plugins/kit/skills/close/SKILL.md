@@ -28,7 +28,8 @@ Close never blocks. If the flow was skipped (no verify, no archive), it recommen
 Script, run from the project folder. If it prints `error:`, show it and stop.
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" facts --dir . [--change <name>] [--push-to <branch>] --json
-node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" summary --dir . [--change <name>] [--push-to <branch>] [--roadmap "<ID> T<n>"] [--docs] [--no-report] [--merged "<from> into <base>"] [--removed <path>]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" summary --dir . [--change <name>] [--push-to <branch>] [--roadmap "<ID> T<n>"] [--docs] [--no-report] [--merged "<from> into <base>"] [--removed <path>] [--ci]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" ci --dir . [--json]   (read-only: the CI runs of the pushed commit on GitHub)
 ```
 
 ## Steps
@@ -64,7 +65,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" summary --dir . [--change <name>]
      2. **Push**: `git push <remote> <branch>:<target>` with the facts' `push.branch` and `push.target` (add `-u` when the target is new on the remote and has the same name). **Never** `--force`, never retry. If it fails, name the error and stop. The worktree stays (decision D2).
      3. **Remove the worktree**: `git worktree remove <path>`, then `git branch -d <branch>`. Never `--force` or `-D`. If git refuses (an untracked or changed file, a branch not merged), name what is left and remove nothing more.
    - **No**: do none of them. The summary lists the commands for later.
-8. **Summary**: run `close.mjs summary` from the folder you are in now (the main checkout after a merge back), with `--roadmap`, `--docs`, `--merged` and `--removed` for what you did, and show it as printed. It reads the git state now, so it is the truth about what happened. Its "Left for you" names the skipped steps, open decisions and other uncommitted files once. Don't ask about them. Then offer `/kit:next`.
+8. **Summary**: run `close.mjs summary` from the folder you are in now (the main checkout after a merge back), with `--roadmap`, `--docs`, `--merged` and `--removed` for what you did, and `--ci` when you pushed, and show it as printed. It reads the git state now, so it is the truth about what happened. Its "Left for you" names the skipped steps, open decisions and other uncommitted files once. Don't ask about them. Then offer `/kit:next`.
+   - **CI after a push** (spec: change-close "CI result after the push"): with `--ci` the summary reads the pushed commit's CI runs once (`gh run list --commit`). A red run comes first, as `CI FAILED on <commit>: <workflow>`, with its link: say it plainly before anything else, and offer to look at the failure. Never say the work is done while CI is red, and never re-run or retry CI yourself. When CI is still running, say so and offer to check again with `close.mjs ci` (it reads once, no waiting). No `gh`, no GitHub remote or no runs: the line says why, and that is not a failure.
 
 ## Where the push goes
 

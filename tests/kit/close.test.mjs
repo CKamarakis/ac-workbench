@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { facts, question, flowQuestion, summary, lastArchived } from '../../plugins/kit/scripts/close.mjs';
+import { facts, question, flowQuestion, summary, lastArchived, ci, ciLines } from '../../plugins/kit/scripts/close.mjs';
 import { saveReportsSetting } from '../../plugins/kit/scripts/report.mjs';
 import { addDecision, later } from '../../plugins/kit/scripts/decisions.mjs';
 import { runVerify } from '../../plugins/kit/scripts/verify.mjs';
@@ -344,4 +344,54 @@ test('change-close: the health pages lines and a custom knowledge folder count a
   assert.ok(f.uncommitted.own.includes('kb/docs/index.html'));
   assert.match(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /^kb\/health\/$/m);
   assert.match(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /^kb\/reports\/$/m);
+});
+
+// ---------- faster-verify 6.2: CI after the push (spec: change-close "CI result after the push") ----------
+const onGitHub = d => { git(d, 'remote', 'add', 'origin', 'https://github.com/acme/app.git'); return d; };
+const fakeGh = (runs, status = 0, err = '') => { const calls = []; const f = (args, cwd) => { calls.push(args); return { status, out: JSON.stringify(runs), err }; }; f.calls = calls; return f; };
+const run = (name, status, conclusion) => ({ databaseId: 1, name, workflowName: name, status, conclusion, url: `https://github.com/acme/app/actions/runs/${name}` });
+
+test('faster-verify 6.2: a red CI run is reported first and loud in the summary, with its link', () => {
+  const d = onGitHub(repo());
+  const gh = fakeGh([run('test', 'completed', 'failure'), run('lint', 'completed', 'success')]);
+  const c = ci({ dir: d, gh });
+  assert.equal(c.state, 'failed');
+  assert.deepEqual(gh.calls[0].slice(0, 3), ['run', 'list', '--commit']);
+  assert.equal(gh.calls[0][3], git(d, 'rev-parse', 'HEAD'), 'asks for the full commit sha');
+  const L = summary({ dir: d, change: 'add-x', ci: c });
+  assert.match(L[0], /^CI FAILED on [0-9a-f]{7}: test$/);
+  assert.match(L[1], /test: failure https:\/\/github\.com\/acme\/app\/actions\/runs\/test/);
+  assert.ok(!L.slice(1).some(l => /lint/.test(l)), 'only the red runs are listed');
+});
+
+test('faster-verify 6.2: running and passed runs; no runs; no gh; not on GitHub; gh error -> said plainly, never a failure', () => {
+  const d = onGitHub(repo());
+  assert.equal(ci({ dir: d, gh: fakeGh([run('test', 'in_progress', ''), run('lint', 'completed', 'success')]) }).state, 'running');
+  const p = ci({ dir: d, gh: fakeGh([run('test', 'completed', 'success'), run('docs', 'completed', 'skipped')]) });
+  assert.equal(p.state, 'passed');
+  assert.match(summary({ dir: d, change: 'add-x', ci: p }).join('\n'), /- CI: passed on [0-9a-f]{7}/);
+  assert.equal(ci({ dir: d, gh: fakeGh([]) }).state, 'none');
+  assert.deepEqual([ci({ dir: d, gh: null }).state, ci({ dir: d, gh: null }).why], ['unchecked', "gh isn't installed"]);
+  assert.match(ci({ dir: d, gh: fakeGh([], 4, 'gh auth login required\nmore') }).why, /gh couldn't read the runs: gh auth login required$/);
+  const local = repo();
+  const g = fakeGh([run('test', 'completed', 'failure')]);
+  assert.match(ci({ dir: local, gh: g }).why, /no remote "origin"/);
+  assert.equal(g.calls.length, 0, 'gh never called without a GitHub remote');
+  git(local, 'remote', 'add', 'origin', 'https://gitlab.com/acme/app.git');
+  assert.match(ci({ dir: local, gh: g }).why, /isn't on GitHub/);
+  assert.match(ciLines(ci({ dir: local, gh: g }))[0], /^- CI: not checked/);
+});
+
+test('faster-verify 6.2: a cancelled run is not a failure; --commit starting with "-" never reaches git or gh', () => {
+  const d = onGitHub(repo());
+  assert.equal(ci({ dir: d, gh: fakeGh([run('test', 'completed', 'cancelled')]) }).state, 'passed');
+  const g = fakeGh([]);
+  assert.match(ci({ dir: d, commit: '--output=x', gh: g }).why, /not a commit/);
+  assert.equal(g.calls.length, 0);
+  assert.match(ci({ dir: d, remote: '--upload-pack=x', gh: g }).why, /not a remote name/);
+});
+
+test('faster-verify 6.2: summary without --ci has no CI line (close checks CI only after a push)', () => {
+  const d = onGitHub(repo());
+  assert.ok(!summary({ dir: d, change: 'add-x' }).some(l => /CI/.test(l)));
 });

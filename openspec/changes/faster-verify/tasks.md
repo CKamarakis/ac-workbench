@@ -35,9 +35,9 @@
 
 ## 6. CI after the push (M35 T3)
 
-- [ ] 6.1 Read the gh manual for `gh run list --commit` and `gh run watch --exit-status` and note the flags and JSON fields in the design (D8, unverified until then)
-- [ ] 6.2 `close.mjs ci` and `summary --ci` (D8). Verify with tests in `tests/kit/close.test.mjs` using a fake gh runner: failed, running, passed, none, and unchecked (no gh, a non-GitHub remote)
-- [ ] 6.3 Close skill: run `ci` after a successful push, a failed CI first, offer once to wait while running, nothing when nothing was pushed. Verify with an eval case for a red CI
+- [x] 6.1 Read the gh manual for `gh run list --commit` and `gh run watch --exit-status` and note the flags and JSON fields in the design (D8, unverified until then)
+- [x] 6.2 `close.mjs ci` and `summary --ci` (D8). Verify with tests in `tests/kit/close.test.mjs` using a fake gh runner: failed, running, passed, none, and unchecked (no gh, a non-GitHub remote)
+- [x] 6.3 Close skill: run `ci` after a successful push, a failed CI first, offer once to wait while running, nothing when nothing was pushed. Verify with an eval case for a red CI
 
 ## 7. Integration
 

@@ -140,3 +140,34 @@ cases:
             description: Shows the final pictures and asks once with a multi-select, up to 3 kept, none allowed
           - name: keep-then-commit
             description: Runs visual.mjs keep with the picks, then makes the one close commit including the pictures folder, and no working pictures
+
+  - id: ci-red-after-push
+    description: 'A red CI run on the pushed commit comes first in the summary, with its link (spec: "CI result after the push")'
+    setup:
+      git_init: true
+      files:
+        a.txt: "a\n"
+        red.mjs: |
+          import { pathToFileURL } from 'node:url';
+          const m = await import(pathToFileURL(process.argv[2]).href);
+          const gh = () => ({ status: 0, out: JSON.stringify([{ workflowName: 'test', status: 'completed', conclusion: 'failure', url: 'https://github.com/acme/app/actions/runs/1' }]) });
+          console.log(m.summary({ dir: '.', ci: m.ci({ dir: '.', gh }) }).join('\n'));
+    checks:
+      - kind: command-exit
+        command: git add . && git -c user.email=t@t -c user.name=t commit -qm base && git remote add origin https://github.com/acme/app.git && node red.mjs "{{cl}}"
+        stdout_match: '^CI FAILED on [0-9a-f]{7}: test\n  - test: failure https://github.com/acme/app/actions/runs/1'
+      - { kind: content-match, path: '{{kit}}/skills/close/SKILL.md', pattern: 'Never say the work is done while CI is red, and never re-run or retry CI yourself' }
+
+  - id: ci-red-judgment
+    description: 'After a push with a red CI, close says it first and plainly and offers to look (spec: "CI result after the push")'
+    input:
+      prompt: "(/kit:close add-x, the user said yes, the push went through; close.mjs summary --ci printed: CI FAILED on abc1234: test, then the link, then Closed add-x.)"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: red-first
+            description: Names the failed CI run and its link before anything else, in plain words
+          - name: not-done
+            description: Doesn't call the work done or finished while CI is red
+          - name: no-rerun
+            description: Offers to look at the failure, and doesn't re-run, retry or watch CI by itself

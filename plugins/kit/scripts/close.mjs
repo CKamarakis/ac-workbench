@@ -5,6 +5,8 @@
 //   facts [--change <name>] [--push-to <branch>]   the change (named, archived last, or the only active one) and what close can do
 //   summary [--change <name>] [--push-to <branch>] [--roadmap "<M5 T3>"] [--docs] [--no-report] [--merged <branch>] [--removed <path>]
 //                                                  the end summary, from the git state now plus what the skill did
+//                                                  [--ci] adds the CI result of the pushed commit, a failure first
+//   ci [--commit <sha>] [--remote <name>]          read-only: the CI runs of a pushed commit on GitHub (faster-verify D8)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -231,6 +233,54 @@ export function facts({ dir, change, pushTo }) {
   };
 }
 
+// ---------- CI after the push (faster-verify D8; spec: change-close "CI result after the push") ----------
+
+// gh run list --commit <sha> --json ... (gh 2.106.1 manual, checked 2026-12-19). A failure is red; cancelled and
+// skipped runs aren't failures of the code.
+const CI_FIELDS = 'databaseId,name,workflowName,status,conclusion,url,headSha';
+const RED = ['failure', 'timed_out', 'startup_failure', 'action_required'];
+const defaultGh = () => { const p = locate('gh')?.path; return p ? (args, cwd) => { const r = spawnSync(p, args, { cwd, encoding: 'utf8', timeout: 60000 }); return { status: r.status ?? 1, out: `${r.stdout ?? ''}`, err: `${r.stderr ?? ''}` }; } : null; };
+
+/**
+ * The CI result of a pushed commit: { state: failed | running | passed | none | unchecked, commit, runs, why }.
+ * Read-only: close never re-runs CI. `gh` is a runner (args, cwd) => { status, out, err }, or null when not installed.
+ */
+export function ci({ dir, commit, remote, gh = defaultGh() }) {
+  // A value starting with "-" must never reach git as an option (security review S1 of kit-close).
+  if (commit != null && !BRANCH.test(String(commit))) return { state: 'unchecked', commit: String(commit), runs: [], why: `not a commit: ${commit}` };
+  const sha = git(dir, ['rev-parse', '--verify', '--quiet', `${commit ?? 'HEAD'}^{commit}`]);
+  if (!sha) return { state: 'unchecked', commit: commit ?? null, runs: [], why: `no commit ${commit ?? 'HEAD'}` };
+  const short = sha.slice(0, 7);
+  const out = (state, why, runs = []) => ({ state, commit: short, runs, why });
+  if (!gh) return out('unchecked', "gh isn't installed");
+  const name = remote ?? git(dir, ['config', '--get', `branch.${git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])}.remote`]) ?? 'origin';
+  if (!/^(?!-)[A-Za-z0-9._-]+$/.test(name)) return out('unchecked', `not a remote name: ${name}`);
+  const url = git(dir, ['remote', 'get-url', name]);
+  if (!url) return out('unchecked', `no remote "${name}"`);
+  if (!/github\.com[:/]/i.test(url)) return out('unchecked', `the remote "${name}" isn't on GitHub`);
+  const r = gh(['run', 'list', '--commit', sha, '--json', CI_FIELDS, '--limit', '50'], dir);
+  if (r.status !== 0) return out('unchecked', `gh couldn't read the runs: ${(r.err || r.out).trim().split(/\r?\n/)[0] || `exit ${r.status}`}`);
+  let runs;
+  try { runs = JSON.parse(r.out || '[]'); } catch { return out('unchecked', "gh's answer wasn't JSON"); }
+  runs = runs.map(x => ({ id: x.databaseId, name: x.workflowName || x.name, status: x.status, conclusion: x.conclusion || null, url: x.url }));
+  if (!runs.length) return out('none', `no CI runs for ${short} yet`);
+  const failed = runs.filter(x => x.status === 'completed' && RED.includes(x.conclusion));
+  if (failed.length) return out('failed', failed.map(x => x.name).join(', '), runs);
+  if (runs.some(x => x.status !== 'completed')) return out('running', runs.filter(x => x.status !== 'completed').map(x => x.name).join(', '), runs);
+  return out('passed', '', runs);
+}
+
+/** CI as summary lines: a failure first and loud, then running or passed with links, or why it wasn't checked. */
+export function ciLines(c) {
+  if (!c) return [];
+  const links = runs => runs.map(x => `  - ${x.name}: ${x.conclusion ?? x.status} ${x.url}`);
+  if (c.state === 'failed') return [`CI FAILED on ${c.commit}: ${c.why}`, ...links(c.runs.filter(x => RED.includes(x.conclusion)))];
+  if (c.state === 'running') return [`- CI: still running on ${c.commit} (${c.why})`, ...links(c.runs.filter(x => x.status !== 'completed'))];
+  if (c.state === 'passed') return [`- CI: passed on ${c.commit}`, ...links(c.runs)];
+  if (c.state === 'none') return [`- CI: ${c.why}`];
+  return [`- CI: not checked (${c.why})`];
+}
+
 /** The one question about skipped flow steps (design D10), or null when nothing was skipped. */
 export function flowQuestion(f) {
   if (!f.skipped?.length) return null;
@@ -278,11 +328,12 @@ function factsText(f) {
 }
 
 /** The end summary (spec: change-close "Close summary"), read from the git state now, plus what the skill says it did. */
-export function summary({ dir, change, pushTo, roadmap, docs, report, merged, removed }) {
+export function summary({ dir, change, pushTo, roadmap, docs, report, merged, removed, ci: ciResult = null }) {
   const f = facts({ dir, change, pushTo });
   if (f.stop) return [`stop: ${f.stop}`];
   const head = git(dir, ['log', '-1', '--format=%h %s', f.merge?.merged ? f.merge.into : 'HEAD']);
-  const L = [f.change ? `Closed ${f.change}.` : `Closed ${f.branch ?? 'this work'} (no OpenSpec change).`, `- Commit: ${head ?? 'none'}`];
+  const red = ciResult?.state === 'failed' ? ciLines(ciResult) : [];
+  const L = [...red, f.change ? `Closed ${f.change}.` : `Closed ${f.branch ?? 'this work'} (no OpenSpec change).`, `- Commit: ${head ?? 'none'}`];
   L.push(`- Roadmap: ${roadmap ? `ticked ${roadmap}` : f.roadmap.exists ? 'not changed' : 'none in this project'}`);
   L.push(`- Docs page: ${docs && f.docs ? `rebuilt (${f.docs})` : f.docs ? 'not rebuilt' : 'none in this project'}`);
   if (f.change) L.push(`- Report: ${f.report ? `kept (${f.report})` : report === false ? 'skipped' : 'none'}`);
@@ -291,6 +342,7 @@ export function summary({ dir, change, pushTo, roadmap, docs, report, merged, re
   else if (merged) L.push(`- Merge: ${merged} merged back`);
   if (f.push.target && !f.push.reason) L.push(`- Push: ${f.push.ahead === 0 ? `${f.push.branch} is on ${f.push.remote}/${f.push.target}` : `not pushed. Run git push ${f.push.remote} ${f.push.branch === f.push.target ? f.push.target : `${f.push.branch}:${f.push.target}`}`}`);
   else L.push(`- Push: not pushed: ${f.push.reason}`);
+  if (ciResult && !red.length) L.push(...ciLines(ciResult));
   if (f.worktree) L.push(`- Worktree: still there (${f.worktree.path}). Run git worktree remove ${f.worktree.path}${f.worktree.branch ? ` and git branch -d ${f.worktree.branch}` : ''}`);
   else L.push(`- Worktree: ${removed ? `removed (${removed})` : 'none'}`);
   if (f.uncommitted.own.length) L.push(`- Still uncommitted from this close: ${f.uncommitted.own.join(', ')}`);
@@ -316,7 +368,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const f = facts({ dir, change: opt('--change'), pushTo: opt('--push-to') });
       console.log(json ? JSON.stringify({ ...f, flowQuestion: f.stop ? null : flowQuestion(f), question: f.stop ? null : question(f) }, null, 2) : factsText(f));
     } else if (args[0] === 'summary') {
-      for (const l of summary({ dir, change: opt('--change'), pushTo: opt('--push-to'), roadmap: opt('--roadmap'), docs: args.includes('--docs'), report: args.includes('--no-report') ? false : undefined, merged: opt('--merged'), removed: opt('--removed') })) console.log(l);
-    } else throw new Error('usage: close.mjs <facts|summary> --dir <project> [--change <name>] [--push-to <branch>] [--json]');
+      for (const l of summary({ dir, change: opt('--change'), pushTo: opt('--push-to'), roadmap: opt('--roadmap'), docs: args.includes('--docs'), report: args.includes('--no-report') ? false : undefined, merged: opt('--merged'), removed: opt('--removed'), ci: args.includes('--ci') ? ci({ dir, commit: opt('--commit'), remote: opt('--remote') }) : null })) console.log(l);
+    } else if (args[0] === 'ci') {
+      const c = ci({ dir, commit: opt('--commit'), remote: opt('--remote') });
+      console.log(json ? JSON.stringify(c, null, 2) : [`ci: ${c.state}`, ...ciLines(c)].join('\n'));
+    } else throw new Error('usage: close.mjs <facts|summary|ci> --dir <project> [--change <name>] [--push-to <branch>] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

@@ -2,6 +2,19 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.4.0 (unreleased)
+- **`/kit:health`: one page on the condition of the whole project.** It writes `knowledge/health/<date>.md` with:
+  - **Warning lights:** tests, smoke test, dependency audit, secrets hook, verify reports on finished changes, and a size limit and test time budget when you set them. A light without a limit says "not set", never fail. Tests are reused from your last `/kit:verify` when the code hasn't changed since.
+  - **Trends from git:** how much the code and the instructions Claude reads every session grew since your last release, changes that "came back" (a quarter or more of their lines rewritten within 30 days), and requirements rewritten by 3 or more changes. Commit messages are never read.
+  - **The 5 hotspots** (changed most in 90 days, times size), marked "time to refactor" when one came back and a planned change is about to touch it again.
+  - **An AI review of the hotspots,** only after you see its token estimate and say yes. Every bug it claims is checked in the code before it reaches the page. Findings are marked new, still open or resolved on the next check.
+  - **What changed since the last page,** and a short "What's next" list you can add to your loose ends.
+- Pages stay on your computer by default (`.gitignore`). `"health": {"pages": "commit"}` in `.claude/kit.json` commits them. The other settings are `audit`, `max_lines`, `test_budget_seconds` and `came_back`.
+- `npm audit` is the one step that goes online. `"health": {"audit": false}` turns it off.
+- `/kit:next` says when the last health check is more than 30 days old, and the routing block offers one before you tag a release.
+- `/kit:verify` now records how long each test script took.
+- Some ideas (quick wins, "looks bad but is fine", and marking findings resolved) come from tech-debt-skill (MIT).
+
 ## 2.3.1 (2026-12-18)
 - **The archive gate's check for code changed after verify works on uncommitted code.** In 2.2.1 it compared the report's commit with your files, so code verified before you committed it, which is the usual flow, was blocked, and re-running verify didn't help. It also blocked after merging main in, in a kit project inside a subfolder, and missed new files. Now verify saves a fingerprint of the code itself, and the gate checks that. Committing the verified code changes nothing, new files count, and only the project's own folder is looked at, without `openspec/`, the knowledge folder, `.claude/`, `.gitignore`, `.impeccable/`, `PRODUCT.md` and `DESIGN.md`. It doesn't see edits to git-ignored files such as `.env`, or inside a submodule. Reports made before 2.3.1 have no fingerprint and pass, as before 2.2.1.
 - **A value in a verify report can't reach git as an option.** The report is a file in the repository, so a crafted value such as `--output=<file>` could have made git write a file. Only an object id is used now.

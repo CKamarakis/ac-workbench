@@ -111,6 +111,9 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     /kit:roadmap      your roadmap: goals in order, Now, decisions waiting on you
 
     /kit:loose-ends   what was left behind while building, by importance
+
+    /kit:health       how healthy the whole project is: warning lights, what's
+                      getting worse, hotspots, and an AI review if you say yes
 ```
 
 ![/kit:status: what the project is, what's built, what's under way and what's next](docs/images/kit-status.png)
@@ -183,6 +186,7 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
 | `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
 | `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided, and how it looks in the pictures kept at close) and Reports. Each tab has its own search |
+| `/kit:health` | One dated page on the whole project: warning lights (tests, smoke test, dependency audit, secrets hook, verify reports, size and time limits), what's getting worse, the 5 hotspots and when it's time to refactor. An AI review of the hotspots runs only after you see its token estimate and say yes. Pages stay on your computer unless you choose to commit them |
 | `/kit:harness-review` | Read-only check-up of the project's Claude Code setup, at most three fixes |
 | `/kit:setup` | Install or check the machine tools |
 | `/kit:tool-review` | Monthly check of the kit's tools: update, hold or drop each one |

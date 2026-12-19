@@ -30,6 +30,6 @@
 
 ## 5. Trials and docs
 
-- [ ] 5.1 Run on this repository: the measured part matches the 2026-12-18 page (hotspots, rewritten requirements), and two AI review runs each find at least one of the two known bugs on v2.2.0. Record tokens and minutes
-- [ ] 5.2 Run on a throwaway Acme copy in `../temp`: check the "came back" thresholds, blame time and the token estimate against the trial's 122k. Details in `private/`, findings about Acme in `evals/trials/`
-- [ ] 5.3 Set this repo's `health` setting to commit. README skill list, permissions page (npm audit goes online, pages local by default), CHANGELOG, `plugin.json` version
+- [x] 5.1 Run on this repository: the measured part matches the 2026-12-18 page (hotspots, rewritten requirements), and two AI review runs each find at least one of the two known bugs on v2.2.0. Record tokens and minutes
+- [x] 5.2 Run on a throwaway Acme copy in `../temp`: check the "came back" thresholds, blame time and the token estimate against the trial's 122k. Details in `private/`, findings about Acme in `evals/trials/`
+- [x] 5.3 Set this repo's `health` setting to commit. README skill list, permissions page (npm audit goes online, pages local by default), CHANGELOG, `plugin.json` version

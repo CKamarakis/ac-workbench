@@ -1,3 +1,6 @@
 {
-  "reports": "local"
+  "reports": "local",
+  "health": {
+    "pages": "commit"
+  }
 }

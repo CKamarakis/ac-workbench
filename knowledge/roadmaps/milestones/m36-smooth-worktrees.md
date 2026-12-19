@@ -1,7 +1,9 @@
 ---
 id: M36
 title: Smooth worktrees
-status: planned
+status: active
+changes:
+  - smooth-worktrees
 ---
 
 One kit step sets up a worktree (dependencies, env file, generated types) and removes it safely on Windows, the archive gate reads the worktree, and long requirements are caught in ready
@@ -13,3 +15,5 @@ One kit step sets up a worktree (dependencies, env file, generated types) and re
 - [ ] T3 /kit:ready runs openspec validate --strict so long requirements are split before the build
 
 ## Notes
+
+Now: Plan written (smooth-worktrees), waiting for the user's OK to build

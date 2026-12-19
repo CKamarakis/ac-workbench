@@ -2,6 +2,7 @@
 title: Design system for consistent UI
 sources:
   - notes/2026-12-18-design-system-for-consistent-ui-across-projects.md
+prd: prds/design-system-for-consistent-ui.md
 ---
 
 # Design system for consistent UI
@@ -30,5 +31,3 @@ Written by the kit (`explore.mjs`) at the end of `/openspec-explore`; saves only
 - Q2 Size warning for DESIGN.md: about 300 lines is a guess, tuned in the trial
 - Q3 Does /impeccable audit already flag hard-coded colors and spacing that should be tokens? (unverified)
 - Q4 Which outside tools help (Storybook, shadcn-style registries, token linters)? Not researched yet
-
-<!-- kit-explore-undo {"new":true} -->

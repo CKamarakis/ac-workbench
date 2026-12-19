@@ -124,7 +124,7 @@ cases:
   - id: merges-named-file
     description: Reuse first finds the planned merge for a component it would recommend
     input:
-      run: node "{{kit}}/scripts/loose-ends.mjs" add --dir . --kind cleanup --origin review --tags design-system --text "Merge ColorGrid, TonePicker (src/components/canvas/color-grid.tsx, src/components/plans/tone-picker.tsx) into ColorGrid: variant"
+      run: 'node "{{kit}}/scripts/loose-ends.mjs" add --dir . --kind cleanup --origin review --tags design-system --text "Merge ColorGrid, TonePicker (src/components/canvas/color-grid.tsx, src/components/plans/tone-picker.tsx) into ColorGrid: variant"'
     checks:
       - { kind: command-exit, command: 'node "{{ds}}" merges --dir . --files src/components/plans/tone-picker.tsx', stdout_match: '^L1 +Merge ColorGrid, TonePicker .* into ColorGrid' }
       - { kind: command-exit, command: 'node "{{ds}}" merges --dir . --files src/components/ui/popover.tsx', stdout_match: '^no planned merges for these files' }

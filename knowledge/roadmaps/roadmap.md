@@ -80,7 +80,12 @@ Every decision is checked against these.
 - M22
 - M27
 - M28
+- M35
+- M36
 - M30
+- M32
+- M33
+- M34
 - M31
 - M29
 - M20

@@ -1,8 +1,9 @@
 ---
 title: Agent tracks
-status: Ready
+status: Building
 sources:
   - notes/2026-12-18-parallel-agents-and-the-single-now.md
+change: agent-tracks
 ---
 
 <!-- Keep it to one or two pages. Every section should help someone decide or build. Write "Unknown" or move it to Open questions rather than guessing. -->

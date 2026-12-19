@@ -42,6 +42,16 @@ case "$1" in
             echo "private-words: a listed word is in the metadata of $f" >&2
             found=1
           fi ;;
+        *)
+          # Any other binary file (git shows no text lines for it): read the text inside it (pdf, docx, gif...).
+          if git -C "$ROOT" diff --cached --numstat -- "$f" | grep -q '^-	-	'; then
+            if ! command -v node >/dev/null 2>&1; then
+              echo "private-words: node not found; text inside $f not checked" >&2
+            elif git -C "$ROOT" show ":$f" | node "$(dirname "$0")/image-text.mjs" --any | grep -iwqF -f "$PAT"; then
+              echo "private-words: a listed word is inside $f" >&2
+              found=1
+            fi
+          fi ;;
       esac
     done < "$PAT.files"
     rm -f "$PAT.files"

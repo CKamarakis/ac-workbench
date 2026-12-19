@@ -16,6 +16,7 @@ import { decisionStatus, openLine, archivedOpen, archivedLine } from './decision
 import { readLooseEnds, isOpen as looseOpen } from './loose-ends.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { parseRoadmap, reportRoadmap, archivedNames, resolveTrack } from './roadmap.mjs';
+import { jsonFromOutput } from './json-output.mjs';
 
 const lane = (map, phase) => map.lanes.find(l => l.phase === phase) ?? { phase, owner: null, alternatives: [] };
 // The command a reason names for a phase: its lane owner's, not a hard-coded one; null when no tool owns it, and the
@@ -478,9 +479,7 @@ export function openspecJson(args, cwd) {
   const os = locate('openspec');
   if (!os) return null;
   const r = spawnSync(`"${os.path}" ${args}`, { cwd, shell: true, encoding: 'utf8', env: { ...process.env, PATH: pathWith({ os }) }, timeout: 60000 });
-  const out = r.stdout ?? '';
-  const start = out.indexOf('{');
-  try { return start >= 0 ? JSON.parse(out.slice(start)) : null; } catch { return null; }
+  return jsonFromOutput(r.stdout);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

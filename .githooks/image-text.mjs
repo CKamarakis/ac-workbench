@@ -1,7 +1,7 @@
 // Prints the text metadata of an image read from stdin (spec: repo-privacy "Image metadata checked").
 // Only metadata blocks are read, never pixel data, so random image bytes can't look like a word:
 // PNG tEXt/zTXt/iTXt/eXIf chunks; JPEG APP1-APP15 and comment segments (EXIF, XMP, IPTC); WebP EXIF and XMP chunks.
-import { inflateSync } from 'node:zlib';
+import { inflateSync, inflateRawSync } from 'node:zlib';
 
 const runs = buf => (buf.toString('latin1').match(/[\x20-\x7e]{4,}/g) ?? []).join('\n');
 const inflate = buf => { try { return inflateSync(buf); } catch { return Buffer.alloc(0); } };
@@ -38,7 +38,38 @@ export function imageText(b) {
   return out.filter(Boolean).join('\n');
 }
 
+const inflateRaw = buf => { try { return inflateRawSync(buf); } catch { return Buffer.alloc(0); } };
+const runs16 = buf => (buf.toString('utf16le').match(/[\x20-\x7e]{4,}/g) ?? []).join('\n');
+
+/** Text in any other binary file (health review: a .pdf or .docx with a listed word went through): the entries of a
+ *  zip (.docx, .xlsx, .pptx, .odt), the compressed streams of a PDF, and plain or UTF-16 text runs in anything else
+ *  (.gif, .tiff, ...). Best effort: a PDF that splits a word into pieces can still hide it. */
+export function binaryText(b) {
+  const out = [];
+  if (b.length > 4 && b.readUInt32LE(0) === 0x04034b50) {
+    for (let i = 0; i + 30 <= b.length && b.readUInt32LE(i) === 0x04034b50;) {
+      const method = b.readUInt16LE(i + 8), size = b.readUInt32LE(i + 18), nlen = b.readUInt16LE(i + 26), xlen = b.readUInt16LE(i + 28);
+      const start = i + 30 + nlen + xlen;
+      out.push(b.toString('utf8', i + 30, i + 30 + nlen));
+      if (!size) break; // sizes after the data (a data descriptor): stop, the plain runs below still apply
+      const data = b.subarray(start, start + size);
+      out.push((method === 8 ? inflateRaw(data) : data).toString('utf8').replace(/<[^>]*>/g, ' '));
+      i = start + size;
+    }
+  }
+  if (b.toString('latin1', 0, 5) === '%PDF-') {
+    const t = b.toString('latin1');
+    for (const m of t.matchAll(/stream\r?\n/g)) {
+      const end = t.indexOf('endstream', m.index);
+      if (end > 0) out.push(runs(inflate(b.subarray(m.index + m[0].length, end))));
+    }
+  }
+  out.push(runs(b), runs16(b));
+  return out.filter(Boolean).join('\n');
+}
+
 if (process.argv[1]?.endsWith('image-text.mjs')) {
   const chunks = [];
-  process.stdin.on('data', c => chunks.push(c)).on('end', () => process.stdout.write(imageText(Buffer.concat(chunks)) + '\n'));
+  const any = process.argv[2] === '--any';
+  process.stdin.on('data', c => chunks.push(c)).on('end', () => { const b = Buffer.concat(chunks); process.stdout.write((any ? binaryText(b) : imageText(b)) + '\n'); });
 }

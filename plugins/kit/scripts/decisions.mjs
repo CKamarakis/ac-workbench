@@ -14,6 +14,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { localDate } from './local-date.mjs';
+import { locate } from './locate.mjs';
+let gitPath; // git through locate: on Windows it may not be on the agent's PATH
+const gitBin = () => (gitPath ??= locate('git')?.path ?? 'git');
 
 export const KINDS = ['gap', 'difference', 'confirm', 'new-tool', 'unplanned-tool', 'behavior', 'decision'];
 const DATA = /<!-- kit-decisions-data (\{[\s\S]*?\}) -->/;
@@ -134,7 +137,7 @@ export function later({ dir, change, id }) {
 }
 
 function git(dir, args) {
-  const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8', timeout: 30000 });
+  const r = spawnSync(gitBin(), args, { cwd: dir, encoding: 'utf8', timeout: 30000 });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 

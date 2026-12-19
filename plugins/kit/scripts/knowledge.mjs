@@ -46,6 +46,12 @@ export const FINISHED = ['Shipped', 'Dropped'];
 const posix = p => p.split(path.sep).join('/');
 // A BOM (some Windows editors add one) would hide the frontmatter: drop it (health trial F02, 2026-12-18).
 const norm = s => s.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+/** Writes over an existing file in its own line endings: a CRLF file stays CRLF, so one edit doesn't rewrite every line
+ *  in the diff (health review). */
+const writeKeepingEol = (file, out) => {
+  let raw = null; try { raw = fs.readFileSync(file, 'utf8'); } catch { /* new file */ }
+  fs.writeFileSync(file, raw?.includes('\r\n') ? out.replace(/\r?\n/g, '\r\n') : out);
+};
 const read = p => { try { return norm(fs.readFileSync(p, 'utf8')); } catch { return null; } };
 
 // ---------- location (D1) ----------
@@ -173,13 +179,36 @@ const mtimeIso = file => fs.statSync(file).mtime.toISOString();
  */
 export function gitUpdatedOf(root) {
   const git = locate('git')?.path ?? 'git';
-  const run = (args, cwd) => spawnSync(git, args, { cwd, encoding: 'utf8', timeout: 10000 });
+  const run = args => spawnSync(git, ['-c', 'core.quotePath=false', ...args], { cwd: root, encoding: 'utf8', timeout: 10000, maxBuffer: 64 * 1024 * 1024 });
+  // Three git processes for the whole list, not two per PRD (health review): the toplevel, the uncommitted files, and
+  // one log of the folder, newest first, keeping each path's first (newest) date.
+  let cache = null;
+  const key = f => (process.platform === 'win32' ? f.toLowerCase() : f);
+  const load = () => {
+    const top = run(['rev-parse', '--show-toplevel']);
+    if (top.status !== 0) return { ok: false };
+    const base = top.stdout.trim();
+    const abs = rel => key(path.resolve(base, rel));
+    const dirty = new Set();
+    const st = run(['status', '--porcelain', '-z', '--', '.']);
+    if (st.status !== 0) return { ok: false };
+    for (const e of st.stdout.split('\0')) if (e.length > 3) dirty.add(abs(e.slice(3)));
+    const dates = new Map();
+    const log = run(['log', '--format=%x01%cI', '--name-only', '--', '.']);
+    if (log.status === 0) {
+      let date = null;
+      for (const line of log.stdout.split('\n')) {
+        if (line.startsWith('\x01')) date = line.slice(1).trim();
+        else if (line && date && !dates.has(abs(line))) dates.set(abs(line), date);
+      }
+    }
+    return { ok: true, dirty, dates };
+  };
   return file => {
-    const cwd = path.dirname(file);
-    const st = run(['status', '--porcelain', '--', path.basename(file)], cwd);
-    if (st.status !== 0 || st.stdout.trim()) return mtimeIso(file);
-    const log = run(['log', '-1', '--format=%cI', '--', path.basename(file)], cwd);
-    const t = log.status === 0 ? log.stdout.trim() : '';
+    cache ??= load();
+    const f = key(path.resolve(file));
+    if (!cache.ok || cache.dirty.has(f)) return mtimeIso(file);
+    const t = cache.dates.get(f);
     return t ? new Date(t).toISOString() : mtimeIso(file);
   };
 }
@@ -402,7 +431,7 @@ function rewriteSources(root, prdRel, from, to) {
   if (!fm.ok) throw new Error(`${prdRel}: ${fm.error}`);
   const list = Array.isArray(fm.data.sources) ? fm.data.sources : [fm.data.sources];
   fm.data.sources = list.map(s => (posix(path.normalize(s)) === from ? to : s));
-  fs.writeFileSync(file, writeFrontmatter(fm.data, fm.body));
+  writeKeepingEol(file, writeFrontmatter(fm.data, fm.body));
 }
 
 /**
@@ -436,8 +465,13 @@ export function move(root, fromRel, to, { projectDir = null } = {}) {
   // Only a PRD can be named in a proposal's PRD lines.
   const proposals = projectDir && from.startsWith('prds/') ? proposalsCiting(projectDir, root, [from, ...parts.map(p => p.path)]) : [];
   fs.mkdirSync(destDir, { recursive: true });
-  fs.renameSync(src, dest);
+  // Parts folder first, then the file: if the file can't move (a Windows lock), the folder is put back, so a parent
+  // never ends up archived while its parts stay live (health review).
   if (partsDir) fs.renameSync(partsDir, partsDest);
+  try { fs.renameSync(src, dest); } catch (e) {
+    if (partsDir) { try { fs.renameSync(partsDest, partsDir); } catch { throw new Error(`moved ${posix(path.relative(root, partsDir))} but not ${from} (${e.message}); move ${posix(path.relative(root, partsDest))} back by hand`); } }
+    throw new Error(`nothing moved: ${from} couldn't be moved (${e.message})`);
+  }
   for (const p of cited) rewriteSources(root, p, from, toRel);
   return { from, to: toRel, moved: true, parts: parts.map(p => p.name), updated: cited, proposals };
 }
@@ -544,7 +578,7 @@ export function setField(root, rel, key, value) {
   const before = fm.data[key] ?? null;
   if (removable && value === '') delete fm.data[key];
   else fm.data[key] = String(value);
-  fs.writeFileSync(file, writeFrontmatter(fm.data, fm.body));
+  writeKeepingEol(file, writeFrontmatter(fm.data, fm.body));
   // A parent marked Shipped with open parts gets the warning, also when a part under a Shipped parent is
   // reopened; the write stands (prd-parts D6).
   let warnings = [];
@@ -671,7 +705,7 @@ export function sectionSet(file, heading, newText, expect) {
     out = [...s.lines.slice(0, s.start + 1), '', body, ...(after.length ? [''] : []), ...after].join('\n');
     if (!after.length) out += '\n';
   }
-  fs.writeFileSync(file, out);
+  writeKeepingEol(file, out);
   return { conflict: false, heading, hash: hash(body) };
 }
 

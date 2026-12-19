@@ -132,3 +132,26 @@ test('repo-privacy: Image metadata checked (PNG text chunk, JPEG XMP); pixel byt
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /metadata of img\/photo\.jpg/);
 });
+
+import { deflateSync, deflateRawSync } from 'node:zlib';
+
+test('other binary files are read too: a word inside a .docx, a PDF stream or a .gif blocks the commit (health review)', () => {
+  const d = repo();
+  const put = (rel, buf) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), buf); };
+  // A one-entry zip (.docx): local header + deflated XML.
+  const xml = Buffer.from('<w:t>Notes from Zebrafish</w:t>', 'utf8'), data = deflateRawSync(xml), name = Buffer.from('word/document.xml');
+  const head = Buffer.alloc(30); head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(8, 8); head.writeUInt32LE(data.length, 18); head.writeUInt32LE(xml.length, 22); head.writeUInt16LE(name.length, 26);
+  put('doc/notes.docx', Buffer.concat([head, name, data, Buffer.from([0, 0xff, 0])]));
+  let r = commit(d);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /a listed word is inside doc\/notes\.docx/);
+  g(d, 'reset', '-q'); fs.rmSync(path.join(d, 'doc'), { recursive: true });
+
+  put('doc/report.pdf', Buffer.concat([Buffer.from('%PDF-1.4\n1 0 obj\nstream\n', 'latin1'), deflateSync(Buffer.from('BT (zebrafish trial) Tj ET')), Buffer.from('\nendstream\n\0\xff', 'latin1')]));
+  r = commit(d);
+  assert.match(r.stderr, /inside doc\/report\.pdf/);
+  g(d, 'reset', '-q'); fs.rmSync(path.join(d, 'doc'), { recursive: true });
+
+  put('doc/clean.gif', Buffer.concat([Buffer.from('GIF89a', 'latin1'), Buffer.from([0, 0xff, 0x10]), Buffer.from('nothing listed here', 'latin1')]));
+  assert.equal(commit(d).status, 0);
+});

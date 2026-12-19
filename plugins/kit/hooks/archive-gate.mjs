@@ -231,6 +231,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         const context = reminder(ev, dir);
         if (context) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: context } }));
       }
-    } catch { /* never break the session over a hook error */ }
+    } catch (e) {
+      // Never break the session over a hook error, but never fail open in silence either (health review): when the
+      // command may be an archive, the agent is told the gate couldn't check it.
+      if (/archive/i.test(raw)) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `The kit's archive gate couldn't check this command (${String(e?.message ?? e).slice(0, 200)}), so it didn't block it. Tell the user, and make sure /kit:verify passed before archiving.` } }));
+    }
   });
 }

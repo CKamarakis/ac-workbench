@@ -18,6 +18,7 @@ import { locate } from './locate.mjs';
 import { localDate } from './local-date.mjs';
 import { knowledgeDir, knowledgeRel } from './knowledge.mjs';
 import { readState, result as verifyResult, codeTree, defaultRun } from './verify.mjs';
+import { jsonFromOutput } from './json-output.mjs';
 
 const DAY = 86400;
 const posix = p => p.split(path.sep).join('/');
@@ -159,7 +160,7 @@ export function lights(dir, { run = defaultRun, noRun = false, codeLines = null,
   else {
     const r = run('npm audit --omit=dev --json', dir, 120000);
     // Only the JSON: npm may print notices after it (stdout and stderr come joined). It ends at a `}` on its own line.
-    let v = null; try { const s = r.out.indexOf('{'); const e = r.out.slice(s).search(/\n\}\s*(\n|$)/); v = JSON.parse(e < 0 ? r.out.slice(s) : r.out.slice(s, s + e + 2)).metadata?.vulnerabilities; } catch { /* unreadable */ }
+    const v = jsonFromOutput(r.out)?.metadata?.vulnerabilities ?? null;
     if (!v) out.push(light('Dependency audit', 'not set', `npm audit gave no answer${tail(r.out) ? `: ${tail(r.out)}` : ''}`));
     else { const bad = (v.high ?? 0) + (v.critical ?? 0); out.push(light('Dependency audit', bad ? 'fail' : 'pass', `npm audit (online, production dependencies): ${v.critical ?? 0} critical, ${v.high ?? 0} high, ${v.moderate ?? 0} moderate, ${v.low ?? 0} low`)); }
   }

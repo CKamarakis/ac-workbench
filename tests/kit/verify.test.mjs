@@ -121,7 +121,10 @@ test('changed source file without a test is advisory; a matching or changed test
   w(d, 'tests/unit/price.test.ts', 'test');
   g(d, 'add', '.'); g(d, 'commit', '-qm', 'test');
   assert.deepEqual(untestedFiles(d, changedFiles(d, 'add-x')), []);
-  assert.deepEqual(untestedFiles(d, ['src/lib/other.ts', 'src/x.test.ts']), []);
+  // A changed test file covers only the source files it names (health review): one edited test no longer hides the rest.
+  assert.deepEqual(untestedFiles(d, ['src/lib/other.ts', 'src/x.test.ts']), ['src/lib/other.ts']);
+  w(d, 'src/x.test.ts', "import { o } from './lib/other';\n");
+  assert.deepEqual(untestedFiles(d, ['src/lib/other.ts', 'src/lib/third.ts', 'src/x.test.ts']), ['src/lib/third.ts']);
 });
 
 // 2.3

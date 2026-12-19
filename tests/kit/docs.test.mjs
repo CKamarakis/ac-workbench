@@ -444,3 +444,15 @@ test('knowledge-capture: a custom knowledge folder holds the docs page, its note
   saveReportsSetting(e, 'local');
   assert.match(fs.readFileSync(path.join(e, '.gitignore'), 'utf8'), /^kb\/reports\/$/m);
 });
+
+test('the docs page reads frontmatter like prd-check does: a title ending in a quote keeps it (health review)', async () => {
+  const { parseCard: pc } = await import('../../plugins/kit/scripts/docs.mjs');
+  assert.equal(pc('---\ntitle: Say "hi"\nstatus: current\n---\n## What\nx\n', 'a.md').title, 'Say "hi"');
+  assert.equal(pc('---\ntitle: "Quoted"\n---\n', 'b.md').title, 'Quoted');
+});
+
+test('kit scripts start git through locate, never a bare "git" (health review: Windows without git on PATH)', () => {
+  const dir = fileURLToPath(new URL('../../plugins/kit/scripts/', import.meta.url));
+  const bare = fs.readdirSync(dir).filter(f => f.endsWith('.mjs') && /spawnSync\(\s*'git'/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  assert.deepEqual(bare, []);
+});

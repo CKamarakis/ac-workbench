@@ -9,6 +9,7 @@ import { loadRegistry, defaultDeps, installFor, nothingToInstall } from './setup
 import { DEFAULT_DIR, SUBDIRS, stampKnowledgeDir } from './knowledge.mjs';
 import { WEB_APP_CONFIG } from './project.mjs';
 import { localDate } from './local-date.mjs';
+import { jsonFromOutput } from './json-output.mjs';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ACTIVE = ['adopted', 'trial'];
@@ -123,9 +124,8 @@ const firstLine = s => String(s ?? '').split(/\r?\n/).map(l => l.trim()).find(Bo
 export function openspecSkillsCheck(dir, deps) {
   const r = deps.run(OPENSPEC_DRY_RUN, { cwd: dir, timeout: DRY_RUN_TIMEOUT });
   if (r.status !== 0) return { error: firstLine(r.stderr) || firstLine(r.stdout) || `exit ${r.status}` };
-  let j;
   // The JSON starts on its own line; a banner line before it may contain `{` too (probe X5).
-  try { const out = String(r.stdout ?? ''); const at = out.search(/^\{/m); j = at < 0 ? null : JSON.parse(out.slice(at)); } catch { j = null; }
+  const j = jsonFromOutput(r.stdout);
   if (!j || !Array.isArray(j.changes)) return { error: 'its output could not be read' };
   if (Array.isArray(j.failures) && j.failures.length) return { error: firstLine(j.failures[0]?.message ?? j.failures[0]?.error ?? JSON.stringify(j.failures[0])) };
   return { stale: j.changes.length > 0, files: j.changes.length };

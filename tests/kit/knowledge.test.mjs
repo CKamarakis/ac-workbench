@@ -804,3 +804,44 @@ test('knowledge_dir must point inside the project and not be its root; otherwise
   put(d, '.claude/kit.json', '{"knowledge_dir":"../outside"}');
   assert.equal(knowledgeRel(d), 'knowledge');
 });
+
+import { move as moveNote } from '../../plugins/kit/scripts/knowledge.mjs';
+
+test('moving a parent with parts: if the file can\'t move, the parts folder is put back and nothing moved (health review)', () => {
+  const d = tmp();
+  put(d, 'knowledge/prds/acme-v1.md', parent({ status: 'Shipped' }));
+  put(d, 'knowledge/prds/acme-v1/part-a.md', part('Part A', 'Shipped', { change: 'acme-part-a' }));
+  const real = fs.renameSync;
+  fs.renameSync = (a, b) => { if (String(a).endsWith('acme-v1.md')) throw new Error('EBUSY: locked'); return real(a, b); };
+  try {
+    assert.throws(() => moveNote(path.join(d, 'knowledge'), 'prds/acme-v1.md', 'archive'), /nothing moved: prds\/acme-v1\.md couldn't be moved \(EBUSY/);
+  } finally { fs.renameSync = real; }
+  assert.ok(fs.existsSync(path.join(d, 'knowledge/prds/acme-v1/part-a.md')));
+  assert.ok(fs.existsSync(path.join(d, 'knowledge/prds/acme-v1.md')));
+  assert.ok(!fs.existsSync(path.join(d, 'knowledge/archive/prds/acme-v1')));
+});
+
+test('PRD dates come from one git log for the folder: each file gets its own newest commit (health review)', async () => {
+  const { spawnSync: sp } = await import('node:child_process');
+  const d = tmp();
+  const g = (date, ...a) => sp('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: d, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+  put(d, 'knowledge/prds/old.md', '# old\n'); put(d, 'knowledge/prds/new.md', '# new\n');
+  g('2020-01-01T00:00:00Z', 'init', '-q'); g('2020-01-01T00:00:00Z', 'add', '.'); g('2020-01-01T00:00:00Z', 'commit', '-qm', 'one');
+  put(d, 'knowledge/prds/new.md', '# new v2\n'); g('2022-03-03T00:00:00Z', 'commit', '-qam', 'two');
+  const up = gitUpdatedOf(path.join(d, 'knowledge'));
+  assert.match(up(path.join(d, 'knowledge/prds/old.md')), /^2020-01-01/);
+  assert.match(up(path.join(d, 'knowledge/prds/new.md')), /^2022-03-03/);
+});
+
+test('a CRLF PRD stays CRLF after set-field and section-set (health review)', () => {
+  const r = tmp();
+  put(r, 'prds/x.md', prd([]).replace(/\n/g, '\r\n'));
+  const f = path.join(r, 'prds/x.md');
+  setField(r, 'prds/x.md', 'status', 'Review');
+  const h = sectionGet(f, 'Problem').hash;
+  sectionSet(f, 'Problem', 'New problem text.\nSecond line.', h);
+  const out = fs.readFileSync(f, 'utf8');
+  assert.match(out, /status: Review/);
+  assert.match(out, /New problem text\./);
+  assert.equal(out.replace(/\r\n/g, '').includes('\n'), false, 'no bare LF left');
+});

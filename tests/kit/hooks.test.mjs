@@ -498,3 +498,11 @@ test('quality-gates: Archive by git mv is checked like mv', () => {
   runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
   assert.equal(gate(bash('git mv openspec/changes/add-x openspec/changes/archive/2026-11-28-add-x'), d), null);
 });
+
+test('a gate error on an archive command is said out loud, never a silent pass (health review)', () => {
+  const hook = fileURLToPath(new URL('../../plugins/kit/hooks/archive-gate.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [hook], { input: '{"tool_name":"Bash","tool_input":{"command":"openspec archive add-x"', encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  assert.match(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, /couldn't check this command/);
+  assert.equal(spawnSync(process.execPath, [hook], { input: '{"tool_name":"Bash","tool_input":{"command":"ls"', encoding: 'utf8' }).stdout, '');
+});

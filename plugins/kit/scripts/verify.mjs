@@ -111,10 +111,14 @@ export function changedFiles(dir, change) {
 }
 
 export function untestedFiles(dir, changed) {
-  if (changed.some(isTest)) return [];
   const all = new Set([...(git(dir, ['ls-files']) ?? '').split('\n'), ...(git(dir, ['ls-files', '--others', '--exclude-standard']) ?? '').split('\n')].filter(Boolean));
   const testNames = new Set([...all].filter(isTest).map(f => path.posix.basename(f).replace(/\.(test|spec)\.[^.]+$/, '')));
-  return changed.filter(isSource).filter(f => !testNames.has(path.posix.basename(f).replace(/\.[^.]+$/, '')));
+  // A test file changed in the same change covers the source files it names (an import or a path), not every file:
+  // one edited test used to hide every other hint (health review).
+  const changedTests = changed.filter(isTest).map(f => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch { return ''; } });
+  const stem = f => path.posix.basename(f).replace(/\.[^.]+$/, '');
+  const named = f => changedTests.some(t => new RegExp(`[/'"\`]${stem(f).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.[cm]?[jt]sx?)?['"\`]`).test(t));
+  return changed.filter(isSource).filter(f => !testNames.has(stem(f)) && !named(f));
 }
 
 // ---------- browser-check hint (browser-check-hint D1-D3; spec: quality-gates "On-demand browser check") ----------

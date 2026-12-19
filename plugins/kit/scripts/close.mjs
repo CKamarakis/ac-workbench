@@ -16,14 +16,17 @@ import { readDecisions } from './decisions.mjs';
 import { knowledgeDir, knowledgeRel } from './knowledge.mjs';
 import { parseRoadmap } from './roadmap.mjs';
 import { closeFacts as pictureFacts } from './visual.mjs';
+import { locate } from './locate.mjs';
+let gitPath; // git through locate: on Windows it may not be on the agent's PATH
+const gitBin = () => (gitPath ??= locate('git')?.path ?? 'git');
 
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 const BRANCH = /^(?!-)[A-Za-z0-9._/-]+$/; // no leading "-": never read as a git option (security review S1)
 const PASSED = ['pass', 'overridden'];
 const WORKING_PICTURES = /(^|\/)openspec\/changes\/(archive\/)?[^/]+\/visual\//;
 const posix = p => p.split(path.sep).join('/');
-const git = (dir, args) => { const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8' }); return r.status === 0 ? r.stdout.replace(/\s+$/, '') : null; }; // leading spaces are status columns
-const ok = (dir, args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' }).status === 0;
+const git = (dir, args) => { const r = spawnSync(gitBin(), args, { cwd: dir, encoding: 'utf8' }); return r.status === 0 ? r.stdout.replace(/\s+$/, '') : null; }; // leading spaces are status columns
+const ok = (dir, args) => spawnSync(gitBin(), args, { cwd: dir, encoding: 'utf8' }).status === 0;
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const dirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
 

@@ -17,6 +17,8 @@ import { COUNTED, JUDGED, CATEGORIES, MODES, SECTIONS, frontBlock, listValue, pa
 import { reportsSetting } from './docs.mjs';
 import { locate } from './locate.mjs';
 import { knowledgeRel } from './knowledge.mjs';
+let gitPath; // git through locate: on Windows it may not be on the agent's PATH
+const gitBin = () => (gitPath ??= locate('git')?.path ?? 'git');
 
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 const NAME = /^(\d{4}-\d{2}-\d{2}-)?[a-z0-9][a-z0-9-]*$/;
@@ -54,7 +56,7 @@ function tasksDone(text) {
   return { done: boxes.filter(b => b[1] !== ' ').length, total: boxes.length };
 }
 
-const git = (dir, args) => { const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8' }); return r.status === 0 ? r.stdout : null; };
+const git = (dir, args) => { const r = spawnSync(gitBin(), args, { cwd: dir, encoding: 'utf8' }); return r.status === 0 ? r.stdout : null; };
 
 /**
  * The change's commits, oldest first, from its active and its archived folder paths. Only this change's: from its

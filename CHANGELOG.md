@@ -21,6 +21,16 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
   - **The docs page and the reports page follow your knowledge folder.** With `knowledge_dir` set, `/kit:docs` wrote a second `knowledge/` folder and `/kit:start` kept saying the page was missing. The pages, notes, foundation cards, the reports `.gitignore` line, `/kit:next` and `/kit:close` all use the setting now.
   - **Moving a PRD never leaves its folder behind.** When the folder next to it held no valid part, the PRD moved alone. Now it stops and names the files, as it does for a folder with mixed files.
   - `/kit:close` counts the health pages' `.gitignore` lines as the kit's own, like the reports lines.
+- **Smaller fixes from the same review:**
+  - **The archive gate tells you when it couldn't check a command.** Before, an error inside the gate let an archive through without a word.
+  - **One changed test file no longer hides every "no test" hint in `/kit:verify`.** A changed test now covers only the files it names.
+  - **The private-words check reads inside other binary files,** such as `.pdf`, `.docx` and `.gif`. It still can't see a word that a PDF splits into pieces.
+  - **Moving a PRD with parts is all or nothing.** If the PRD itself can't move (a locked file on Windows), its parts folder is moved back.
+  - **The docs page reads PRD and card frontmatter with the same parser as `prd-check`,** so the two never disagree.
+  - **`/kit:next` reads all PRD dates with three git calls,** not two per PRD.
+  - **Editing a PRD keeps its line endings.** A CRLF file stays CRLF, so one change doesn't rewrite every line in the diff.
+  - **Every kit script finds git the same way,** also on Windows when git isn't on the agent's PATH.
+  - **OpenSpec and npm output is read the same way everywhere,** past a banner line before the JSON and a notice after it.
 
 ## 2.3.1 (2026-12-18)
 - **The archive gate's check for code changed after verify works on uncommitted code.** In 2.2.1 it compared the report's commit with your files, so code verified before you committed it, which is the usual flow, was blocked, and re-running verify didn't help. It also blocked after merging main in, in a kit project inside a subfolder, and missed new files. Now verify saves a fingerprint of the code itself, and the gate checks that. Committing the verified code changes nothing, new files count, and only the project's own folder is looked at, without `openspec/`, the knowledge folder, `.claude/`, `.gitignore`, `.impeccable/`, `PRODUCT.md` and `DESIGN.md`. It doesn't see edits to git-ignored files such as `.env`, or inside a submodule. Reports made before 2.3.1 have no fingerprint and pass, as before 2.2.1.

@@ -6,11 +6,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readDecisions } from './decisions.mjs';
-import { prdLink, knowledgeRel } from './knowledge.mjs';
+import { prdLink, knowledgeRel, parseFrontmatter } from './knowledge.mjs';
 import { renderPage, PAGE_MARK } from './docs-page.mjs';
 import { parseReport } from './report-format.mjs';
 import { deltaRequirements } from './verify.mjs';
 import { localDate } from './local-date.mjs';
+import { locate } from './locate.mjs';
+
+// Git through locate, like the other scripts: on Windows git may not be on the agent's PATH (health review).
+let gitPath;
+const gitBin = () => (gitPath ??= locate('git')?.path ?? 'git');
 
 export { PAGE_MARK };
 
@@ -122,7 +127,7 @@ const cmp = (a, b) => a.localeCompare(b, 'en'); // fixed locale: the same order 
 
 /** When an archive folder was first committed (seconds), or Infinity when it isn't committed yet (just archived). */
 function archivedAt(dir, name) {
-  const r = spawnSync('git', ['log', '--diff-filter=A', '--format=%ct', '--', path.join('openspec', 'changes', 'archive', name)], { cwd: dir, encoding: 'utf8' });
+  const r = spawnSync(gitBin(), ['log', '--diff-filter=A', '--format=%ct', '--', path.join('openspec', 'changes', 'archive', name)], { cwd: dir, encoding: 'utf8' });
   const times = r.status === 0 ? r.stdout.split(/\r?\n/).filter(Boolean).map(Number) : [];
   return times.length ? Math.min(...times) : Infinity;
 }
@@ -195,7 +200,7 @@ export function reportsSetting(dir) {
   const at = d => { try { const v = JSON.parse(fs.readFileSync(path.join(d, '.claude', 'kit.json'), 'utf8')).reports; return v === 'commit' || v === 'local' ? v : null; } catch { return null; } };
   const here = at(dir);
   if (here) return here;
-  const r = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: dir, encoding: 'utf8' });
+  const r = spawnSync(gitBin(), ['worktree', 'list', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   const main = r.status === 0 ? /^worktree (.+)$/m.exec(r.stdout)?.[1] : null;
   return main && path.resolve(main) !== path.resolve(dir) ? at(main) : null;
 }
@@ -264,13 +269,16 @@ export function parseCard(text, rel) {
   };
 }
 
-/** Simple `key: value` frontmatter (cards, PRDs) and the body after it. */
+/** Frontmatter (cards, PRDs, notes) and the body after it, read by the same parser prd-check uses (knowledge.mjs), so the
+ *  docs page and the kit never read one PRD two ways (health review). Broken frontmatter keeps what was read before the
+ *  error; prd-check reports the error itself. */
 function frontmatter(text) {
-  const t = lines(text ?? '').join('\n').replace(/^\uFEFF/, '');
-  const m = /^---\n([\s\S]*?)\n---\n?/.exec(t);
+  const r = parseFrontmatter(lines(text ?? '').join('\n'));
   const fm = {};
-  if (m) for (const l of m[1].split('\n')) { const kv = /^([\w-]+):\s*(.*)$/.exec(l); if (kv) fm[kv[1]] = kv[2].trim().replace(/^["']|["']$/g, ''); }
-  return { fm, body: m ? t.slice(m[0].length) : t };
+  for (const [k, v] of Object.entries(r.data)) fm[k] = Array.isArray(v) ? v : String(v);
+  const t = lines(text ?? '').join('\n').replace(/^\uFEFF/, '');
+  const m = r.ok ? null : /^---\n[\s\S]*?\n---\n?/.exec(t);
+  return { fm, body: r.ok ? r.body : (m ? t.slice(m[0].length) : t) };
 }
 
 export const PAGE = ['knowledge', 'docs', 'index.html'];
@@ -282,9 +290,9 @@ export const reportsPage = dir => [...knowledgeRel(dir).split('/'), 'reports', '
  *  (/kit:docs never commits) uses its modified date, so a just-refreshed note isn't reported stale again. */
 function fileDate(dir, file) {
   if (!fs.existsSync(file)) return null;
-  const st = spawnSync('git', ['status', '--porcelain', '--', file], { cwd: dir, encoding: 'utf8' });
+  const st = spawnSync(gitBin(), ['status', '--porcelain', '--', file], { cwd: dir, encoding: 'utf8' });
   if (st.status === 0 && st.stdout.trim()) return localDate(fs.statSync(file).mtime);
-  const r = spawnSync('git', ['log', '-1', '--format=%cs', '--', file], { cwd: dir, encoding: 'utf8' });
+  const r = spawnSync(gitBin(), ['log', '-1', '--format=%cs', '--', file], { cwd: dir, encoding: 'utf8' });
   const d = r.status === 0 ? r.stdout.trim() : '';
   return d || localDate(fs.statSync(file).mtime);
 }

@@ -99,7 +99,10 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.2.1 is released (2026-12-18): fixes from the first health check and a trial of tech-debt-skill, including the archive gate now blocking when code changed after verify. The /kit:health PRD (knowledge/prds/project-health-check.md) is Draft with no open questions, shaped by trials on this repo and on Acme (evals/trials/health-check-reuse.md). Next: add the archive gate scenario to the quality-gates spec, mark the PRD Ready and propose it, then M20 test confidence. Open: Superpowers 7.1.0 once the marketplace has it. M14 T1 outside test by one or two friends.
+Kit 2.4.0 is on main: /kit:health and /kit:design-system merged.
+Next: M35 Faster verify and M36 Smooth worktrees, built in parallel by two agents, then release 2.5.0.
+Evidence for both: the Acme transcript review (private notes) and evals/trials/superpowers-review-2026-12-19.md.
+Open: M14 T1 outside test by one or two friends.
 
 ## Waiting on you
 

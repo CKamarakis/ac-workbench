@@ -18,6 +18,7 @@ import { classify } from './visual.mjs';
 import { findChange } from './report.mjs';
 import { webUi } from './project.mjs';
 import { localDate } from './local-date.mjs';
+import { readLooseEnds } from './loose-ends.mjs';
 
 export const MAX_ENTRY_LINES = 5;
 export const MIN_SHARED_PROPS = 3;
@@ -342,6 +343,21 @@ export function lookup({ dir, term, run = spawnSync, platform = process.platform
   return { term: String(term), output: String(r.stdout ?? '').trim() };
 }
 
+// ---------- planned merges (reuse first must not recommend a component that is due to merge)
+
+const PATH_IN_TEXT = /[\w@./-]+\.(?:tsx|jsx|ts|js|vue|svelte)\b/g;
+
+/** Open design-system loose ends (planned merges) that name one of the given files. Each comes with the files it names. */
+export function merges({ dir, files }) {
+  const want = (files ?? []).map(String).filter(Boolean);
+  if (!want.length) throw new Error('--files is required');
+  const { items } = readLooseEnds(dir);
+  return items
+    .filter(i => i.state === 'open' && i.tags.includes('design-system'))
+    .map(i => ({ id: i.id, text: i.text, files: [...new Set(i.text.match(PATH_IN_TEXT) ?? [])] }))
+    .filter(i => i.files.some(f => want.some(w => sameFile(w, f) || sameFile(f, w))));
+}
+
 // ---------- CLI
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -382,9 +398,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } else if (cmd === 'reuse-state') {
       const r = reuseState({ dir, change });
       say(r, !r.section ? 'no Reuse section' : r.declined ? 'first run declined for this change' : `Reuse section:\n${r.text}`);
+    } else if (cmd === 'merges') {
+      const l = merges({ dir, files: opt('--files')?.split(',').map(x => x.trim()).filter(Boolean) });
+      say(l, l.length ? l.map(i => `${i.id}  ${i.text}`).join('\n') : 'no planned merges for these files');
     } else if (cmd === 'lookup') {
       const r = lookup({ dir, term: opt('--term') });
       say(r, r.output || `nothing found for "${r.term}"`);
-    } else throw new Error('usage: design-system.mjs <status|components|shortlist|check|reuse|reuse-state|lookup> --dir <project> [--files a,b] [--change <name>] [--text-file <f> | --declined] [--term <t>] [--json]');
+    } else throw new Error('usage: design-system.mjs <status|components|shortlist|check|reuse|reuse-state|merges|lookup> --dir <project> [--files a,b] [--change <name>] [--text-file <f> | --declined] [--term <t>] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  topLevelKeys, componentsIn, components, shortlist, keptApart, check, status, reuse, reuseState, lookup, launcher,
+  topLevelKeys, componentsIn, components, shortlist, keptApart, check, status, reuse, reuseState, lookup, launcher, merges,
   MAX_ENTRY_LINES, IMPECCABLE_INSTALL, DECLINED,
 } from '../../plugins/kit/scripts/design-system.mjs';
 import { tmpDir } from '../../tools/test-root.mjs';
@@ -299,4 +299,32 @@ test('design-system: the CLI prints status, the shortlist and check, and errors 
   const bad = cli('nope', '--dir', d);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /usage: design-system\.mjs/);
+});
+
+// ---------- planned merges (build-readiness "Component due to merge")
+
+test('build-readiness: Component due to merge - merges finds the open design-system loose end that names the file', () => {
+  const d = project();
+  const le = path.resolve('plugins/kit/scripts/loose-ends.mjs');
+  const add = (text, tags) => spawnSync(process.execPath, [le, 'add', '--dir', d, '--kind', 'cleanup', '--origin', 'review', '--tags', tags, '--text', text], { encoding: 'utf8' });
+  add('Merge ColorGrid, TonePicker (src/components/canvas/color-grid.tsx, src/components/plans/tone-picker.tsx) into ColorGrid: variant', 'design-system');
+  add('Tidy src/components/plans/tone-picker.tsx imports', 'other');
+  const found = merges({ dir: d, files: ['src/components/plans/tone-picker.tsx'] });
+  assert.equal(found.length, 1);
+  assert.match(found[0].text, /into ColorGrid/);
+  assert.deepEqual(found[0].files, ['src/components/canvas/color-grid.tsx', 'src/components/plans/tone-picker.tsx']);
+  assert.deepEqual(merges({ dir: d, files: ['plans/tone-picker'] }).map(i => i.id), [found[0].id]);
+  assert.deepEqual(merges({ dir: d, files: ['src/components/ui/popover.tsx'] }), []);
+  assert.throws(() => merges({ dir: d, files: [] }), /--files is required/);
+});
+
+test('build-readiness: a closed merge is no longer named', () => {
+  const d = project();
+  const le = path.resolve('plugins/kit/scripts/loose-ends.mjs');
+  const run = (...a) => spawnSync(process.execPath, [le, ...a, '--dir', d], { encoding: 'utf8' });
+  run('add', '--kind', 'cleanup', '--origin', 'review', '--tags', 'design-system', '--text', 'Merge A, B (src/a.tsx, src/b.tsx) into A: variant');
+  assert.equal(merges({ dir: d, files: ['src/b.tsx'] }).length, 1);
+  const r = run('done', '--id', 'L1', '--reason', 'merged');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(merges({ dir: d, files: ['src/b.tsx'] }), []);
 });

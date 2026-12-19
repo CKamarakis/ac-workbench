@@ -3,12 +3,17 @@
 ## ADDED Requirements
 
 ### Requirement: Reuse first for UI changes
-In a web-ui project, when the change's `design.md` or `tasks.md` names UI files, the readiness check SHALL show the components and tokens from DESIGN.md that fit the change, found through Impeccable's `design-lookup`, and any near-copy the planned files would create. A word in the text SHALL NOT trigger it on its own. Changes with no UI files SHALL see nothing about it.
+In a web-ui project, when the change's `design.md` or `tasks.md` names UI files, the readiness check SHALL show the components and tokens from DESIGN.md that fit the change, found through Impeccable's `design-lookup`, and any near-copy the planned files would create. A word in the text SHALL NOT trigger it on its own. Changes with no UI files SHALL see nothing about it. A component that an open design-system loose end plans to merge into another SHALL NOT be recommended as it is: the check SHALL name the loose end and recommend the component it merges into.
 
 #### Scenario: UI change with a DESIGN.md
 - **GIVEN** a web-ui project whose DESIGN.md lists a colour choice entry with its file, and a change whose `tasks.md` names `src/components/plans/label-colour.tsx` for picking a colour
 - **WHEN** the readiness check runs
 - **THEN** it shows the colour choice entry and its file as the component to reuse
+
+#### Scenario: Component due to merge
+- **GIVEN** an open design-system loose end "Merge ColorGrid, TonePicker (`src/components/canvas/color-grid.tsx`, `src/components/plans/tone-picker.tsx`) into ColorGrid", and a change that would reuse `TonePicker`
+- **WHEN** the readiness check builds the reuse list
+- **THEN** it names the loose end and recommends `ColorGrid`, not `TonePicker` as it is
 
 #### Scenario: No UI files
 - **GIVEN** a web-ui project and a change whose plan only names `scripts/migrate.mjs`

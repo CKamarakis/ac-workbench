@@ -43,7 +43,7 @@ A policy entry becomes `{ script, also?: [names], when?: always | present | offe
 - `present`: the first of `script`/`also` found in `package.json` runs. None found: no row, no item.
 - `offered`: runs only with `run --with <script>`. Otherwise the run checks the signals for it and prints `offer: build (adds <pkg>; changes next.config.ts)`. The skill asks once. Signals for the build: dependencies added (the `docsScan` comparison), config files changed (`*.config.*`, `tsconfig*.json`, `package.json`), pages added or changed (the existing `PAGE` pattern). The script knows only `build` gets signals. Any other `offered` command runs only on `--with`.
 - The web-ui policy: `test` (required), `test:integration` (optional), `typecheck` also `type-check`, `check-types` (required, present), `test:browser` also `test:e2e`, `e2e` (required, present), `lint` (optional, present), `build` (required, offered). Script names are a first guess, checked against Acme's `package.json` during apply.
-- `setup.mjs` registry validation accepts the new fields and rejects an unknown `when`.
+- `tools/validate-registry.mjs` accepts the new fields and rejects an unknown `when`.
 
 ### D4. Security review need, worked out by the run
 

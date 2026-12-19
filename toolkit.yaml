@@ -14,6 +14,12 @@ project_types:
     tests:
       - { script: test, required: true }
       - { script: "test:integration", required: false }
+      # faster-verify D3: run when the project has the script; the type check and browser tests block, lint is advice.
+      - { script: typecheck, also: [type-check, check-types], when: present, required: true }
+      - { script: "test:browser", also: ["test:e2e", e2e], when: present, required: true }
+      - { script: lint, when: present, required: false }
+      # Offered once on changes that add a dependency or touch config files or pages; blocks when it runs and fails.
+      - { script: build, when: offered, required: true }
     missing_required: hard
     advisory: []
   none:

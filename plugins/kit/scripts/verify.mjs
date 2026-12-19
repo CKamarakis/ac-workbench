@@ -3,7 +3,7 @@
 // finding); everything else is ADVISORY. The report is <change>/verify.md: readable Markdown plus a data
 // comment the archive gate and /kit:next read. Zero dependencies.
 // Usage: node verify.mjs <command> --dir <project> --change <name> [--json]
-//   run [--fresh] [--with build]             run the policy's tests (reused on the same code after a pass) + changed-files check
+//   run [--fresh] [--with build | --skip build] run the policy's tests (reused on the same code after a pass) + changed-files check
 //   finding --source security|code|spec|probe|ui [--severity high|medium|low] --text "..."   (severity required for security|code)
 //   reviewed --source security|code|spec|ui --how ran|substitute|skipped [--note "why"]
 //   scenarios                                read-only: the change's scenarios and which have a test
@@ -459,7 +459,7 @@ export function render(state) {
     `# Verify: ${state.change}`, '',
     `result: ${state.result}`, `date: ${state.date}`, `commit: ${state.commit}`, `type: ${state.type}`, '',
     '## Tests', '', '| Script | Required | Result |', '|---|---|---|',
-    ...(state.running ? [`| - | - | running since ${state.running.started ?? '?'} (if the run was stopped, run verify again) |`] : []), ...(state.tests.length ? state.tests.map(t => `| ${t.script} | ${t.required ? 'yes' : 'no'} | ${t.result}${t.reused ? ` (reused from ${t.reused}: same code)` : ''} |`) : ['| - | - | no test commands in the policy |']), '',
+    ...(state.offers ?? []).map(o => `| ${o.script} | - | not run: worth running for this change (${esc(o.why)}). Run verify with --with ${o.script} on a yes |`), ...(state.running ? [`| - | - | running since ${state.running.started ?? '?'} (if the run was stopped, run verify again) |`] : []), ...(state.tests.length ? state.tests.map(t => `| ${t.script} | ${t.required ? 'yes' : 'no'} | ${t.result}${t.reused ? ` (reused from ${t.reused}: same code)` : ''} |`) : ['| - | - | no test commands in the policy |']), '',
     '## Reviews', '', '| Review | How | Note |', '|---|---|---|', rv('security'), rv('code'), ...(chose(state.safeguards, 'spec-review') ? [rv('spec')] : []), ...(chose(state.safeguards, 'ui-review') ? [rv('ui')] : []), '',
     ...safeguardsSection(state),
     ...scenariosSection(state.scenarioCheck),
@@ -508,13 +508,29 @@ export function plannedCommands(policy, scripts, withScripts = []) {
   });
 }
 
+// Files whose change can break a production build that the tests pass: config and package files (faster-verify D3).
+const CONFIG = /(^|\/)([^/]*\.config\.[^/]+|tsconfig[^/]*\.json|package\.json)$/;
+
+/** Why the build is worth offering for this change: dependencies added, config files or pages changed. [] when none. */
+export function buildSignals(dir, change) {
+  const changed = changedFiles(dir, change);
+  const why = [];
+  const added = docsScan({ dir, change }).deps?.added?.map(d => d.name) ?? [];
+  if (added.length) why.push(`adds ${added.slice(0, 3).join(', ')}${added.length > 3 ? ` and ${added.length - 3} more` : ''}`);
+  const config = changed.filter(f => CONFIG.test(f) && !(f.endsWith('package.json') && added.length));
+  if (config.length) why.push(`changes ${config.slice(0, 3).join(', ')}`);
+  const pages = changed.filter(f => PAGE.test(f) && !isTest(f));
+  if (pages.length) why.push(`changes page ${pages.slice(0, 3).join(', ')}${pages.length > 3 ? ` and ${pages.length - 3} more` : ''}`);
+  return why;
+}
+
 /** Can this run reuse the last run's test results? Same code, a finished run, and no failing required test (D2). */
 function reusable(prev, code) {
   return !!(prev && !prev.running && code && prev.code === code && prev.tests?.length
     && !(prev.items ?? []).some(i => i.source === 'tests' && i.level === 'HARD'));
 }
 
-export function runVerify({ dir, change, registry = loadRegistry(), run = defaultRun, fresh = false, withScripts = [] }) {
+export function runVerify({ dir, change, registry = loadRegistry(), run = defaultRun, fresh = false, withScripts = [], skipScripts = [] }) {
   const file = reportPath(dir, change);
   const kept = keepForeignReport(file);
   const prev = readState(file);
@@ -526,7 +542,10 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   // Written before the first command, so reviews and findings can be recorded while the tests run (D1).
   save(file, { ...(prev ?? {}), change, date: today(), commit: prev?.commit ?? 'none', type, tests: prev?.tests ?? [], items: [...(prev?.items ?? []).filter(i => i.id !== RUNNING_ITEM.id), RUNNING_ITEM], overrides: prev?.overrides ?? [], reviews: prev?.reviews ?? {}, running: { started: new Date().toISOString() } });
   const items = [], tests = [];
-  for (const t of plannedCommands(policy, scripts, withScripts)) {
+  // A yes to an offered command sticks for the change, so a failed build isn't dropped by the next run (D3).
+  const wanted = [...new Set([...(prev?.wanted ?? []), ...withScripts])].filter(s => !skipScripts.includes(s));
+  const planned = plannedCommands(policy, scripts, wanted);
+  for (const t of planned) {
     const id = `T:${t.script}`;
     if (t.skip) continue;
     if (t.missing) {
@@ -534,7 +553,8 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
       if (t.required) items.push({ id, level: policy.missing_required === 'hard' ? 'HARD' : 'ADVISORY', what: `required test script "${t.script}" is missing from package.json`, source: 'tests' });
       continue;
     }
-    const before = reuse && prev.tests.find(x => x.script === t.script && x.result !== 'missing');
+    // Only a row run under the same rule: a script that became required runs again (spec review of group 1).
+    const before = reuse && prev.tests.find(x => x.script === t.script && x.result !== 'missing' && x.required === t.required);
     if (before) {
       tests.push({ script: t.script, required: t.required, result: before.result, reused: before.reused ?? prev.date });
       items.push(...prev.items.filter(i => i.id === id));
@@ -554,33 +574,54 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
     tests.push({ script: t.script, required: t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds });
     if (!ok) items.push({ id, level, what: `npm run ${t.script} failed (exit ${r.status})`, detail: failureDetail(r.out), source: 'tests' });
   }
-  return finishRun({ dir, change, file, kept, policy, type, tests, items, code });
+  return finishRun({ dir, change, file, kept, policy, type, tests, items, code, planned, withScripts: wanted, skipScripts });
 }
 
-/** The end of a run: everything recorded while the tests ran is read back and kept; the run replaces only its own part (D1). */
-function finishRun({ dir, change, file, kept, policy, type, tests, items, code }) {
-  const prev = readState(file);
+/** A scenario recorded by hand or with a test, over what the run found (cheap: no file reads). */
+const withRecorded = (check, recorded = {}) => check.map(sc => {
+  const rec = recorded[sc.name];
+  return rec ? { capability: sc.capability, scenario: sc.scenario, name: sc.name, status: rec.byHand ? 'by-hand' : 'recorded', test: rec.test ?? null, note: rec.note ?? '' } : sc;
+});
+
+/**
+ * The end of a run: everything recorded while the tests ran is kept, and the run replaces only its own part (D1).
+ * The slow work (git, test files, signals) is done first, and the report is read again just before it is saved,
+ * so the window in which a recording could be lost is as short as it can be (spec review of group 1).
+ */
+function finishRun({ dir, change, file, kept, policy, type, tests, items, code, planned, withScripts, skipScripts }) {
   for (const f of untestedFiles(dir, changedFiles(dir, change))) items.push({ id: `U:${f}`, level: 'ADVISORY', what: 'changed source file without a matching test', detail: f, source: 'untested' });
   (policy.advisory ?? []).forEach((a, n) => items.push({ id: `P${n + 1}`, level: 'ADVISORY', what: `policy check: ${a}`, source: 'policy' }));
   const open = openLine(decisionStatus({ dir, change }));
   if (open) items.push({ id: 'O:decisions', level: 'ADVISORY', what: open, detail: `openspec/changes/${change}/decisions.md`, source: 'decisions' });
-  const earlier = kept ? posix(path.relative(dir, kept)) : prev?.earlier;
-  if (earlier) items.push({ id: 'E:report', level: 'ADVISORY', what: 'an earlier verify report (not the kit\'s) was kept; read it for open items', detail: earlier, source: 'earlier' });
   const safeguards = safeguardsOf(dir, change);
-  const scenarios = prev?.scenarios ?? {};
-  const check = scenarioCheck(dir, change, scenarios);
-  for (const x of check.filter(c => c.status === 'missing')) items.push({ id: `N:${x.name}`, level: 'ADVISORY', what: 'scenario without a test', detail: x.name, source: 'scenarios' });
-  for (const x of check.filter(c => c.status === 'maybe')) items.push({ id: `N:${x.name}`, level: 'ADVISORY', what: 'scenario test unclear (name only outside test titles)', detail: `${x.name} (${x.test})`, source: 'scenarios' });
   // The UI review judges against the project's design context: name what's missing and the command that writes it.
   if (chose(safeguards, 'ui-review')) {
-    for (const [file, cmd] of [['PRODUCT.md', '/impeccable init'], ['DESIGN.md', '/impeccable document']]) {
-      if (!fs.existsSync(path.join(dir, file))) items.push({ id: `M:${file}`, level: 'ADVISORY', what: `${file} is missing for the UI review: offer ${cmd} first`, source: 'ui-context' });
+    for (const [name, cmd] of [['PRODUCT.md', '/impeccable init'], ['DESIGN.md', '/impeccable document']]) {
+      if (!fs.existsSync(path.join(dir, name))) items.push({ id: `M:${name}`, level: 'ADVISORY', what: `${name} is missing for the UI review: offer ${cmd} first`, source: 'ui-context' });
     }
   }
+  const found = scenarioCheck(dir, change, {});
+  const head = git(dir, ['rev-parse', '--short', 'HEAD']);
+  const isWebUi = webUi(dir).webUi;
+  const hint = isWebUi ? browserHint(browserSignals(dir, change)) : null;
+  const build = planned.find(t => t.when === 'offered' && t.skip && !t.missing && t.name === 'build');
+  const signals = build ? buildSignals(dir, change) : [];
+
+  // From here on, nothing slow: read what was recorded meanwhile, then save.
+  const prev = readState(file);
+  // An offered command (the build) the user said no to is not offered again for this change; a yes (--with) clears that.
+  const declined = [...new Set([...(prev?.declined ?? []), ...skipScripts])].filter(s => !withScripts.includes(s));
+  const offers = signals.length && !declined.includes('build') ? [{ script: build.script, why: signals.join('; ') }] : [];
+  const earlier = kept ? posix(path.relative(dir, kept)) : prev?.earlier;
+  if (earlier) items.push({ id: 'E:report', level: 'ADVISORY', what: 'an earlier verify report (not the kit\'s) was kept; read it for open items', detail: earlier, source: 'earlier' });
+  const scenarios = prev?.scenarios ?? {};
+  const check = withRecorded(found, scenarios);
+  for (const x of check.filter(c => c.status === 'missing')) items.push({ id: `N:${x.name}`, level: 'ADVISORY', what: 'scenario without a test', detail: x.name, source: 'scenarios' });
+  for (const x of check.filter(c => c.status === 'maybe')) items.push({ id: `N:${x.name}`, level: 'ADVISORY', what: 'scenario test unclear (name only outside test titles)', detail: `${x.name} (${x.test})`, source: 'scenarios' });
   // Recommend, never run (browser-check-hint D4): web-ui only, and not once a browser check is recorded.
   // A check counts for the commit it was recorded at (older reports have none: they still count).
-  const checked = prev?.browser && (!prev.browser.commit || prev.browser.commit === git(dir, ['rev-parse', '--short', 'HEAD']));
-  if (webUi(dir).webUi && !checked) { const h = browserHint(browserSignals(dir, change)); if (h) items.push(h); }
+  const checked = prev?.browser && (!prev.browser.commit || prev.browser.commit === head);
+  if (hint && !checked) items.push(hint);
   const ok = prev?.ok;
   if (wantsOk(safeguards) && !ok) items.push({ id: 'K:ok', level: 'ADVISORY', what: 'your OK before merge (high-risk change): not given yet', source: 'ok' });
   // Findings stay; a medium security finding is HARD when the change is high-risk (it may have become high since).
@@ -589,7 +630,7 @@ function finishRun({ dir, change, file, kept, policy, type, tests, items, code }
   const all = [...items, ...findings];
   const overrides = (prev?.overrides ?? []).filter(o => all.some(i => i.id === o.item));
   // Start from what was saved, so a field added later (reviews, OK, browser check...) survives a re-run (health check 2026-12-18).
-  return save(file, { ...(prev ?? {}), running: undefined, change, date: today(), commit: git(dir, ['rev-parse', '--short', 'HEAD']) ?? 'none', code, type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: webUi(dir).webUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
+  return save(file, { ...(prev ?? {}), running: undefined, offers: offers.length ? offers : undefined, wanted: withScripts.length ? withScripts : undefined, declined: declined.length ? declined : undefined, change, date: today(), commit: head ?? 'none', code, type, tests, items: all, overrides, reviews: prev?.reviews ?? {}, scenarioCheck: check, webUi: isWebUi, ...(Object.keys(scenarios).length ? { scenarios } : {}), safeguards: safeguards ?? undefined, ...(ok ? { ok } : {}), ...(earlier ? { earlier } : {}), ...(prev?.browser ? { browser: prev.browser } : {}), ...(prev?.docsSync ? { docsSync: prev.docsSync } : {}), ...(prev?.resolved?.length ? { resolved: prev.resolved } : {}) });
 }
 
 export function setReview({ dir, change, source, how, note }) {
@@ -649,6 +690,7 @@ export function addOverride({ dir, change, item, reason }) {
   const it = state.items.find(i => i.id === item);
   if (!it) throw new Error(`no item "${item}" in the report`);
   if (it.level !== 'HARD') throw new Error(`"${item}" is advisory; only HARD items need an override`);
+  if (item === RUNNING_ITEM.id) throw new Error('the tests have not finished, and that cannot be overridden: run verify again');
   state.overrides = state.overrides.filter(o => o.item !== item);
   state.overrides.push({ item, reason: String(reason).trim(), date: today() });
   return save(file, state);
@@ -770,6 +812,7 @@ function parseArgs(argv) {
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json' || a === '--install' || a === '--fresh') o[a.slice(2)] = true;
+    else if (a === '--skip') (o.skipScripts ??= []).push(...String(argv[++i] ?? '').split(',').map(x => x.trim()).filter(Boolean));
     else if (a === '--with') (o.withScripts ??= []).push(...String(argv[++i] ?? '').split(',').map(x => x.trim()).filter(Boolean));
     else if (a === '--by-hand') o.byHand = true;
     else if (a === '--issue') (o.issues ??= []).push(argv[++i]);
@@ -793,6 +836,7 @@ function summary(s) {
   const r = result(s);
   const hard = s.items.filter(i => i.level === 'HARD');
   const L = [`verify ${s.change}: ${r.toUpperCase()}  (report: openspec/changes/${s.change}/verify.md)`];
+  for (const o of s.offers ?? []) L.push(`  offer    ${o.script}: ${o.why} (ask the user once; yes: run again with --with ${o.script}, no: --skip ${o.script})`);
   for (const t of s.tests) L.push(`  test     ${t.script.padEnd(18)} ${t.result}${t.reused ? ` (reused from ${t.reused}: same code)` : ''}`);
   for (const i of hard) L.push(`  HARD     ${i.id}: ${i.what}${s.overrides.some(o => o.item === i.id) ? ' (overridden)' : ''}`);
   for (const i of [...reviewItems(s), ...s.items.filter(x => x.level === 'ADVISORY')]) L.push(`  advisory ${i.id}: ${i.what}${i.detail && i.source !== 'tests' ? ` - ${i.detail}` : ''}`);

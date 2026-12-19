@@ -29,7 +29,7 @@ For each of the security review and the code review, the report SHALL record how
 #### Scenario: No report and no run
 - **GIVEN** the change has no report and no run has started
 - **WHEN** the agent records a finding
-- **THEN** it is refused with "no report yet: run verify.mjs run first"
+- **THEN** it is refused with `no report yet: run "verify.mjs run" first`
 
 ### Requirement: A finished run keeps what was recorded
 When a run ends, it SHALL read the report again and keep everything recorded since it started (findings, review status, scenario links, docs sync, resolves, overrides, the user's OK, a browser check), and SHALL only replace what the run itself produces: the test results and the items it generates.

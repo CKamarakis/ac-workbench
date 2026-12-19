@@ -257,3 +257,30 @@ cases:
         expect: 0
         stdout_match: 'test\s+pass \(reused from \d{4}-\d\d-\d\d: same code\)'
       - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: "Never re-run only to record a review" }
+
+  - id: build-offered-on-new-dependency
+    description: A change that adds a dependency gets the build offered once, not run; --skip stops the offer (faster-verify)
+    setup:
+      git_init: true
+      files:
+        .claude/kit.json: '{ "project_type": "web-ui" }'
+        package.json: '{ "scripts": { "test": "node -e \"process.exit(0)\"", "build": "node -e \"process.exit(3)\"" } }'
+        openspec/changes/add-x/proposal.md: "# P\n"
+    input:
+      run: git add . && git -c user.email=t@t -c user.name=t commit -qm base && git checkout -q -b feature && node -e "const f='package.json',p=JSON.parse(require('fs').readFileSync(f));p.dependencies={'left-pad':'1'};require('fs').writeFileSync(f,JSON.stringify(p))"
+    checks:
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x
+        expect: 0
+        stdout_match: 'offer\s+build: adds left-pad'
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x --skip build
+        expect: 0
+      - kind: command-exit
+        command: node -e "const t=require('fs').readFileSync('openspec/changes/add-x/verify.md','utf8');process.exit(Number(t.includes('worth running for this change')))"
+        expect: 0
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x --with build
+        expect: 1
+        stdout_match: 'HARD\s+T:build: npm run build failed'
+      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'The build, offered once' }

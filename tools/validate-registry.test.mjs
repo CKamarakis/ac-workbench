@@ -426,3 +426,13 @@ test('tool-version-sync: project_version needs file, pattern and an update comma
   Object.assign(tool(badRe, 'superpowers'), { project_version: { file: 'a', pattern: '(' }, update: 'u' });
   assert.ok(validate(badRe).errors.some((e) => e.includes('pattern: not a valid regular expression')));
 });
+
+test('project_types: when must be always, present or offered, and also a list of names (faster-verify 2.1)', () => {
+  const doc = validDoc();
+  doc.project_types = { none: { tests: [{ script: 'test', when: 'sometimes' }], missing_required: 'advisory' } };
+  assert.match(validate(doc).errors.join('\n'), /tests\[0\]\.when: must be always, present or offered/);
+  doc.project_types = { none: { tests: [{ script: 'test', also: 'tsc' }], missing_required: 'advisory' } };
+  assert.match(validate(doc).errors.join('\n'), /tests\[0\]\.also: must be a list/);
+  doc.project_types = { none: { tests: [{ script: 'typecheck', also: ['type-check'], when: 'present', required: true }], missing_required: 'advisory' } };
+  assert.doesNotMatch(validate(doc).errors.join('\n'), /project_types/);
+});

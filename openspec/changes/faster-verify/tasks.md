@@ -10,10 +10,10 @@
 
 ## 2. Checks that broke later (M35 T2)
 
-- [ ] 2.1 Policy entries take `also` and `when` (always, present, offered), and `setup.mjs` validates them (D3). Verify with tests in `tests/kit/setup.test.mjs` (an unknown `when` is rejected) and `tests/kit/verify.test.mjs` (`type-check` found under `typecheck`, a missing `present` script adds no row or item)
-- [ ] 2.2 Read Acme's `package.json` script names for the type check, browser tests, lint and build (read-only, from its folder, names only), then set the web-ui policy in `toolkit.yaml` (D3) and run `npm run registry`. Verify that the registry passes and the lane map prints as before
-- [ ] 2.3 `run --with build` and the build offer signals: new dependency, config files, pages (D3). Verify with tests: a new package gives an `offer` line naming it, a component-only change gives none, a failed build is HARD
-- [ ] 2.4 Update the verify skill and the report text: what blocks (type check, browser tests, build) and what is advice (lint), and the one build offer. Verify with an eval case for the build offer
+- [x] 2.1 Policy entries take `also` and `when` (always, present, offered), and `tools/validate-registry.mjs` validates them (D3). Verify with tests in `tools/validate-registry.test.mjs` (an unknown `when` is rejected) and `tests/kit/verify.test.mjs` (`type-check` found under `typecheck`, a missing `present` script adds no row or item)
+- [x] 2.2 Read Acme's `package.json` script names for the type check, browser tests, lint and build (read-only, from its folder, names only), then set the web-ui policy in `toolkit.yaml` (D3) and run `npm run registry`. Verify that the registry passes and the lane map prints as before
+- [x] 2.3 `run --with build` and the build offer signals: new dependency, config files, pages (D3). Verify with tests: a new package gives an `offer` line naming it, a component-only change gives none, a failed build is HARD
+- [x] 2.4 Update the verify skill and the report text: what blocks (type check, browser tests, build) and what is advice (lint), and the one build offer. Verify with an eval case for the build offer
 
 ## 3. Security review only when it matters (M35 T4)
 

@@ -9,7 +9,7 @@ Checks one change and writes `openspec/changes/<change>/verify.md`. **HARD** ite
 
 | HARD (blocks) | ADVISORY (user's call) |
 |---|---|
-| a required test script fails | changed source files without a matching test |
+| a required test script fails (in a web-ui project also the type check, the browser tests and the build, when they run) | changed source files without a matching test, a failing lint |
 | a required test script is missing (when the project type's policy says so) | code-review findings, lower-severity security findings |
 | a **high**-severity security finding (and a **medium** one when the change's Safeguards choose medium security findings blocking) | policy checks such as a browser check for UI flows |
 | | scenarios without a test, review-against-the-spec findings and edge-case probes, UI review findings, the user's OK before merge (when chosen) |
@@ -27,7 +27,9 @@ If it prints `error:`, show it and stop.
    - Start the run only after the round's fixes are in. A run started before them tests old code.
    - Never re-run only to record a review, a scenario link or the docs sync. Those are recorded straight into the report.
    - On the same code as a passing run, a new run reuses its test results and runs nothing (the report says "reused"). Pass `--fresh` only when the user asks for a new run, or to rule out a flaky test.
-   - A report left `running` (the run was stopped) blocks the archive: start the run again. A test listed as `ran out after 15 min` was stopped by the kit's limit, not failed: tell the user so, and that the item names the `verify.mjs` file where they can raise `TEST_TIMEOUT_MINUTES` (a kit update resets it). If the change already had a `verify.md` the kit didn't write (e.g. another tool's), the script keeps it as `verify-earlier.md` and lists it (`E:report`): read it and tell the user about anything still open in it, such as unfinished tasks or sign-offs.
+   - A report left `running` (the run was stopped) blocks the archive: start the run again.
+   - **Which commands** (spec: toolkit-registry "Web-ui policy runs the checks that broke later"): in a web-ui project, the run also runs the type check, the browser tests and lint when the project has the script. A failing type check or browser test blocks. Lint is advice.
+   - **The build, offered once** (spec: quality-gates "Build offered on risky changes"): when the run prints `offer build: <why>` (a new dependency, config files or pages changed), ask the user once with **AskUserQuestion**, naming the reason and that it takes a few minutes. Yes: `verify.mjs run --dir . --change <name> --with build` (the other tests are reused, and the build then runs on every later run of this change). No: `verify.mjs run --dir . --change <name> --skip build` (no new tests run, and it isn't offered again). The user can ask for the build at any time. A test listed as `ran out after 15 min` was stopped by the kit's limit, not failed: tell the user so, and that the item names the `verify.mjs` file where they can raise `TEST_TIMEOUT_MINUTES` (a kit update resets it). If the change already had a `verify.md` the kit didn't write (e.g. another tool's), the script keeps it as `verify-earlier.md` and lists it (`E:report`): read it and tell the user about anything still open in it, such as unfinished tasks or sign-offs.
 3. **Security review:** run `/security-review` on this change's files. For each finding, record it:
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" finding --dir . --change <name> --source security --severity high|medium|low --text "<one line: what and where>"

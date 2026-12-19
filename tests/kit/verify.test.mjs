@@ -794,3 +794,78 @@ test('faster-verify 1.4: docs-sync refreshes open decisions without a run; a cod
   assert.equal(f.items.find(i => i.detail === 'no severity given').severity, 'medium');
   assert.throws(() => addFinding({ dir: d, change: 'add-x', source: 'security', text: 'x' }), /--severity/);
 });
+
+// ---------- faster-verify group 2: commands that run when present or when offered ----------
+const registry2 = {
+  project_types: {
+    'web-ui': {
+      tests: [
+        { script: 'test', required: true },
+        { script: 'typecheck', also: ['type-check'], when: 'present', required: true },
+        { script: 'test:browser', also: ['test:e2e'], when: 'present', required: true },
+        { script: 'lint', when: 'present', required: false },
+        { script: 'build', when: 'offered', required: true },
+      ],
+      missing_required: 'hard', advisory: [],
+    },
+  },
+};
+
+test('faster-verify 2.1: another name runs; a missing "present" script adds no row or item; type check failure is HARD, lint advisory', () => {
+  const d = project({ scripts: { test: 'x', 'type-check': 'y', lint: 'z' } });
+  const ran = [];
+  const s = runVerify({ dir: d, change: 'add-x', registry: registry2, run: cmd => { ran.push(cmd); return { status: cmd.endsWith('lint') ? 1 : 0, out: '' }; } });
+  assert.deepEqual(ran, ['npm run test', 'npm run type-check', 'npm run lint']);
+  assert.deepEqual(s.tests.map(t => t.script), ['test', 'type-check', 'lint']);
+  assert.ok(!s.items.some(i => /browser|build/.test(i.id)));
+  assert.equal(s.items.find(i => i.id === 'T:lint').level, 'ADVISORY');
+  assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'pass');
+  const e = project({ scripts: { test: 'x', typecheck: 'y' } });
+  runVerify({ dir: e, change: 'add-x', registry: registry2, run: runner({ typecheck: 2 }) });
+  assert.match(verifyStatus({ dir: e, change: 'add-x' }).hard.join(' '), /npm run typecheck failed/);
+});
+
+test('faster-verify 2.3: a new package offers the build; --with runs it and sticks; a failed build is HARD; --skip stops the offer', () => {
+  const d = project({ scripts: { test: 'x', build: 'b' } });
+  fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ scripts: { test: 'x', build: 'b' }, dependencies: { 'left-pad': '1' } }));
+  const ran = [];
+  const rec = res => cmd => { ran.push(cmd); return runner(res)(cmd); };
+  const s = runVerify({ dir: d, change: 'add-x', registry: registry2, run: rec({}) });
+  assert.deepEqual(ran, ['npm run test']);
+  assert.match(s.offers[0].why, /adds left-pad/);
+  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8'), /\| build \| - \| not run: worth running/);
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: rec({ build: 1 }), withScripts: ['build'] });
+  assert.match(verifyStatus({ dir: d, change: 'add-x' }).hard.join(' '), /npm run build failed/);
+  ran.length = 0;
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: rec({}) });
+  assert.ok(ran.includes('npm run build'), 'the yes sticks, so a failed build is run again');
+  assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'pass');
+  const s2 = runVerify({ dir: d, change: 'add-x', registry: registry2, run: rec({}), skipScripts: ['build'] });
+  assert.equal(s2.offers, undefined);
+});
+
+test('faster-verify 2.3: a component-only change gets no build offer, and the build does not run', () => {
+  const d = project({ scripts: { test: 'x', build: 'b' } });
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'src/components/Card.tsx', 'export const Card = () => null;\n');
+  const ran = [];
+  const s = runVerify({ dir: d, change: 'add-x', registry: registry2, run: cmd => { ran.push(cmd); return { status: 0, out: '' }; } });
+  assert.equal(s.offers, undefined);
+  assert.deepEqual(ran, ['npm run test']);
+});
+
+test('faster-verify review fix: a script that became required is run again, not reused from an advisory failure', () => {
+  const d = project({ scripts: { test: 'x', 'test:integration': 'y' } });
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({ 'test:integration': 2 }) });
+  const strict = { project_types: { 'web-ui': { ...registry.project_types['web-ui'], tests: [{ script: 'test', required: true }, { script: 'test:integration', required: true }] } } };
+  const ran = [];
+  runVerify({ dir: d, change: 'add-x', registry: strict, run: cmd => { ran.push(cmd); return runner({ 'test:integration': 2 })(cmd); } });
+  assert.deepEqual(ran, ['npm run test:integration']);
+  assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'fail');
+});
+
+test('faster-verify review fix: T:running cannot be overridden', () => {
+  const d = project();
+  assert.throws(() => runVerify({ dir: d, change: 'add-x', registry, run: () => { throw new Error('killed'); } }));
+  assert.throws(() => addOverride({ dir: d, change: 'add-x', item: 'T:running', reason: 'x' }), /run verify again/);
+});

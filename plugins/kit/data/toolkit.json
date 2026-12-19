@@ -32,6 +32,34 @@
         {
           "script": "test:integration",
           "required": false
+        },
+        {
+          "script": "typecheck",
+          "also": [
+            "type-check",
+            "check-types"
+          ],
+          "when": "present",
+          "required": true
+        },
+        {
+          "script": "test:browser",
+          "also": [
+            "test:e2e",
+            "e2e"
+          ],
+          "when": "present",
+          "required": true
+        },
+        {
+          "script": "lint",
+          "when": "present",
+          "required": false
+        },
+        {
+          "script": "build",
+          "when": "offered",
+          "required": true
         }
       ],
       "missing_required": "hard",

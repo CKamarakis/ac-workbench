@@ -1,8 +1,9 @@
 ---
 title: Design system for consistent UI
-status: Ready
+status: Building
 sources:
   - notes/2026-12-18-design-system-for-consistent-ui-across-projects.md
+change: design-system
 ---
 
 <!-- Keep it to one or two pages. Every section should help someone decide or build. Write "Unknown" or move it to Open questions rather than guessing. -->

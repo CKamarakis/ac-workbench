@@ -43,6 +43,23 @@ Both run on the same copy, on the tidied DESIGN.md and the app's source.
 - The useful part is the 11 hard-coded colours with "use this token instead". That's what verify needs, but the rule mixes colours with sizes, so the kit would have to filter its messages.
 - Verdict: not a default. Too noisy as it comes. `/impeccable audit` covers hard-coded colours, and a filtered run could come back later if the audit misses them.
 
+## Shortlist calibration (2026-12-19, task 3.1)
+
+`design-system.mjs shortlist` on the Acme copy, 332 components in the UI folders.
+- **First run:** 404 "components" and groups of 16 and 10. Constants in capitals counted as components, a parent passing its props to a child it renders looked like a copy, and one shared prop chained whole folders together.
+- **Fixes:** a name needs a lowercase letter. A pair where one file imports the other never links. Framework route files (error and page files) never link. Every member of a group must link to every other member, so groups can't chain.
+- **Now:** 14 candidate groups, sorted by how much of their props they share. Both known cases are in: the two title editors, and two of the colour choosers (the other two share no props, and the user had sorted one of them as different). The own-arrow-key group of 13 holds all four colour choosers.
+- **Noise left:** about 4 of the 14 are board parts that take the same board state, not copies. The skill has the agent judge every group before the user sees one, so the user should get 10 or fewer. That's the pass mark, and it's met only with the agent's judgment, not by the script alone.
+- **DESIGN.md check:** the trial's file lines were plain code spans, so the check counted all 11 entries as having no file. As `@` references, 10 of 11 name a file, none is stale, and `design-lookup picker` returns the colour choice entry with its file.
+
+## jscpd trial (2026-12-19, task 3.3)
+
+`npx jscpd@5.4.4 src/components --min-tokens 50` on the Acme copy: 5.5 seconds, 339 files.
+- 504 clones, 141 inside one file and 363 between files, in 219 file pairs. Half of the between-file clones are 9 lines or fewer.
+- The biggest pairs are board toolbars sharing pasted code (up to 127 lines) and pairs of tests.
+- **None of the 4 known near-copy pairs** (the colour choosers, the title editors). They were rebuilt, not pasted, so a token match can't see them.
+- Verdict: dropped (`toolkit.yaml`). Pasted code is worth a code review, but it isn't the design system's question.
+
 ## Open
 
 - A better near-copy signal than names (above).

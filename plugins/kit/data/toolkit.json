@@ -987,6 +987,33 @@
           "evidence": "evals/trials/tool-review-2026-10-01.md"
         }
       ]
+    },
+    {
+      "name": "jscpd",
+      "source": "npm:jscpd",
+      "tier": "project",
+      "reason": "Finds code pasted between files (token-based copy detection), a possible extra signal for the design-system near-copy shortlist",
+      "cost": "free",
+      "status": "dropped",
+      "rubric": {
+        "problem_fit": "Weak for near-copies. It finds pasted code, but the near-copies the kit looks for were rebuilt, not pasted",
+        "overlap": "The shortlist's shared-props and arrow-key signals found the known cases it missed",
+        "context_cost": "None unless its report is read. The JSON report was 600 KB on a mid-size app",
+        "run_cost": "Free, 5.5 s on 339 component files",
+        "trust": "Long-running MIT project, active (5.4.4, December 2026)",
+        "reversibility": "Nothing installed (run through npx in a throwaway copy)",
+        "license": "MIT"
+      },
+      "reviewed_version": "5.4.4",
+      "reviewed_on": "2026-12-19",
+      "verdicts": [
+        {
+          "date": "2026-12-19",
+          "status": "dropped",
+          "rationale": "Trial on the Acme copy (src/components, 50-token minimum) - 504 clones, 363 between files in 219 file pairs, and none of the 4 known near-copy pairs. Useful for pasted toolbar code, but that's a code-review job, not the design system's. Not adopted into the shortlist",
+          "evidence": "evals/trials/design-system-trial.md"
+        }
+      ]
     }
   ]
 }

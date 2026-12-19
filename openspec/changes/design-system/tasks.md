@@ -17,11 +17,11 @@
 
 ## 3. Trial
 
-- [ ] 3.1 Calibrate D2 on the Acme copy in `../temp`: the shortlist finds the colour choosers and the two title editors, with about 10 groups or fewer. Record the numbers in `evals/trials/design-system-trial.md`
+- [x] 3.1 Calibrate D2 on the Acme copy in `../temp`: the shortlist finds the colour choosers and the two title editors, with about 10 groups or fewer. Record the numbers in `evals/trials/design-system-trial.md`
 - [ ] 3.2 Run the first run on the Acme copy end to end and measure its tokens. Then one UI change there through ready and verify, measuring tokens for that pair
-- [ ] 3.3 Trial jscpd on the Acme copy (pasted code between components, noise, time) and record the verdict and evidence in `toolkit.yaml` (`npm run registry`). Adopt it into the shortlist only on a good result and the user's yes
+- [x] 3.3 Trial jscpd on the Acme copy (pasted code between components, noise, time) and record the verdict and evidence in `toolkit.yaml` (`npm run registry`). Adopt it into the shortlist only on a good result and the user's yes
 
 ## 4. Release pieces
 
-- [ ] 4.1 Smoke steps for `components`, `shortlist`, `check` and `reuse`
-- [ ] 4.2 README (skill row), CHANGELOG under 2.4.0, plugin version 2.4.0
+- [x] 4.1 Smoke steps for `components`, `shortlist`, `check` and `reuse`
+- [x] 4.2 README (skill row), CHANGELOG under 2.4.0, plugin version 2.4.0

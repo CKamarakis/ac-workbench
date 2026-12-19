@@ -121,6 +121,19 @@ function main() {
     { name: 'next: apply', ...node('scripts/next.mjs', d), expect: { line: /Next: \/openspec-apply-change/ } },
     // visual-check 4.1: no question outside web-ui projects (spec: visual-check "Not a web-ui project")
     { name: 'visual: offer (not web-ui)', ...node('scripts/visual.mjs', ['offer', ...c]), expect: { line: /^no: not a web-ui project/ } },
+    // design-system 4.1: the facts side of /kit:design-system, reuse first and the design check (spec: design-system)
+    { name: 'design-system: status (not web-ui)', ...node('scripts/design-system.mjs', ['status', ...d]), expect: { line: /^web-ui: no / } },
+    { name: 'design-system: two pickers', ...local('write components and DESIGN.md', () => {
+      const w = (rel, t) => { fs.mkdirSync(path.dirname(path.join(proj, rel)), { recursive: true }); fs.writeFileSync(path.join(proj, rel), t); };
+      w('src/components/board/tone-picker.tsx', 'export function TonePicker({ value, onPick, label }: any) { return null; }\n');
+      w('src/components/notes/color-grid.tsx', 'export function ColorGrid({ value, onPick, label, columns }: any) { return null; }\n');
+      w('DESIGN.md', '---\nname: Smoke\n---\n\n## Components\n\n### Color choice\nPick a colour. `@src/components/notes/color-grid.tsx`\n\n### Buttons\nMain actions. `@src/components/ui/button.tsx`\n');
+    }) },
+    { name: 'design-system: components', ...node('scripts/design-system.mjs', ['components', ...d]), expect: { line: /^ColorGrid {2}src\/components\/notes\/color-grid\.tsx {2}props: value, onPick, label, columns$/m } },
+    { name: 'design-system: shortlist', ...node('scripts/design-system.mjs', ['shortlist', ...d]), expect: { line: /^1 candidate group\(s\) from 2 components[\s\S]*shared props: label, onPick, value/ } },
+    { name: 'design-system: check', ...node('scripts/design-system.mjs', ['check', ...d]), expect: { line: /stale: Buttons: src\/components\/ui\/button\.tsx/ } },
+    { name: 'design-system: reuse', ...node('scripts/design-system.mjs', ['reuse', ...c, '--declined']), expect: { line: /^first run declined, written to openspec\/changes\/smoke-change\/design\.md/ } },
+    { name: 'design-system: reuse-state', ...node('scripts/design-system.mjs', ['reuse-state', ...c]), expect: { line: /^first run declined for this change/ } },
     // change-reports 6.1: facts, keep and the reports-only page while the project has no living docs (spec: change-reports)
     { name: 'report: facts (not verified)', ...node('scripts/report.mjs', ['facts', ...c]), expect: { line: /verify: missing -> no report until \/kit:verify passes/ } },
     { name: 'report: draft', ...local('write report-draft.md', () => fs.writeFileSync(path.join(proj, 'report-draft.md'), `---\nchange: ${CHANGE}\ndate: 2026-01-02\nmode: short\ncategories: Feature, Added\n---\n# Sticky notes on the board\n\n## What\nSticky notes you can drag.\n\n## Why\nUsers asked for them.\n\n## You should know\n- An empty board shows a hint.\n\n## Still open\nNothing.\n\n## How it was checked\nnpm test.\n\n## Capabilities\n- board\n`)) },

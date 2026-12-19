@@ -2,6 +2,16 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.4.0 (2026-12-19)
+- **New: `/kit:design-system`, so a web app stops building the same thing twice.** One first run per project:
+  - It writes DESIGN.md with Impeccable, or merges into the one you have, and gives each reusable component a short entry with its file.
+  - It finds near-copies from the code (shared props, their own arrow-key handling), not from names. The agent judges them first, then shows you at most 10 groups in one message. You answer each one: same thing, variant or different.
+  - Merges go to loose ends, one per group, to build later as their own change. "Different" goes to a last DESIGN.md section, "Kept apart on purpose", so they're never asked again.
+  - It asks before each tidy-up move, and it never changes app code.
+- **Reuse first in `/kit:ready`.** For a change that touches a web app's screens, ready looks up what already fits (Impeccable's `design-lookup`) and asks use, extend or build new with the other decisions. The answers go in the change's design, under Reuse. With no usable DESIGN.md, it offers the first run once.
+- **Design check in `/kit:verify`.** When the UI review runs, it also lists near-copies the change made and DESIGN.md entries whose file is gone. It never blocks. When you drop the UI review, the report says the design check didn't run either.
+- Tried and left out: jscpd (it finds pasted code, and missed every rebuilt near-copy on a real app), `@shadcn/lint` (too noisy as it comes) and most of Google's DESIGN.md linter (only its broken file references are used, when it's installed).
+
 ## 2.3.1 (2026-12-18)
 - **An explore that became a PRD is no longer a track.** Setting it now says which PRD it moved into, so you can pick that PRD's milestone instead. A session that remembered it moves on to its branch's milestone.
 - The routing rule now points to `/kit:roadmap` to show or set a session's track, instead of a script name agents couldn't find in your project.

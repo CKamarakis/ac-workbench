@@ -8,6 +8,11 @@
 - **WHEN** the user runs `/kit:health` and declines the AI review
 - **THEN** `<knowledge>/health/<date>.md` exists with a one-line verdict, the lights, trends and hotspots, says "first check", and `git status` shows no other changed file
 
+#### Scenario: Not a git repository
+- **GIVEN** a folder set up with the kit that isn't a git repository
+- **WHEN** the user runs `/kit:health`
+- **THEN** the page has the warning lights, and trends and hotspots say they need git
+
 #### Scenario: Same day again
 - **GIVEN** a health page from earlier today
 - **WHEN** the check runs again
@@ -20,6 +25,16 @@ The page SHALL show each warning light as pass, fail or not set: tests, the smok
 - **GIVEN** a project with no `package.json` and no limits set
 - **WHEN** the check runs
 - **THEN** tests, smoke test, dependency audit, size limit and test time budget show "not set" with a reason, and none shows fail
+
+#### Scenario: Tests reused from verify
+- **GIVEN** a passing verify report whose code fingerprint matches the code now
+- **WHEN** the check runs
+- **THEN** the tests light reuses that result without running the tests, and names the change it came from
+
+#### Scenario: Audit turned off
+- **GIVEN** `health.audit` set to false
+- **WHEN** the check runs
+- **THEN** the audit light shows "not set (turned off)" and nothing goes online
 
 #### Scenario: Failing tests
 - **GIVEN** a project whose `npm test` fails

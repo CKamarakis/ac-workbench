@@ -21,9 +21,9 @@ Existing pieces to reuse: `report.mjs` keeps reports local with a `.gitignore` b
 The page ends with `<!-- kit-health {json} -->` (same pattern as verify.md): lights, trend numbers, hotspot list, review findings with ids. `page` reads the newest earlier page's comment to write "better / worse" and to mark review findings resolved, open or new (matched by file and a short key the reviewer gives). `-->` inside values is escaped as in verify.
 
 ### D3 Lights
-- **Tests:** `npm test` when the script exists, with its time. Not set without `package.json` or the script. The test time budget compares that time with `health.test_budget_seconds`.
+- **Tests:** `npm test` when the script exists, with its time. When the newest passing verify report's code fingerprint matches the code now, its test result and time are reused and the page says which change it came from (decided in /kit:ready, D2: saves minutes on big apps, and the fingerprint makes reuse safe). Not set without `package.json` or the script. The test time budget compares that time with `health.test_budget_seconds`.
 - **Smoke test:** an `npm run smoke` script, when present, else not set.
-- **Dependency audit:** `npm audit --omit=dev --json` when there's a lockfile. Fail on high or critical. It sends the dependency list to the npm registry, as `npm install` does: the page says so, and `health.audit: false` turns it off. No other light uses the network.
+- **Dependency audit:** `npm audit --omit=dev --json` when there's a lockfile. Fail on high or critical. It sends the dependency list to the npm registry, as `npm install` does: the page says so, and `health.audit: false` turns it off. On by default (decided in /kit:ready, D1): it finds known holes in dependencies, and the page is clear that it went online. No other light uses the network.
 - **Secrets hook:** pass when the commit hook (`core.hooksPath` or `.git/hooks/pre-commit`) runs gitleaks, else not set. Never fail: the kit doesn't install it.
 - **Verify reports:** archived changes with a passing or overridden `verify.md`, out of all archived ones. Fail when one archived in the last 90 days has none. Overrides are listed.
 - **Size limit:** `health.max_lines` per code file. Not set without it.
@@ -50,6 +50,9 @@ Commits in the last 90 days per code file, times its current lines. Top 5. "Time
 ### D8 Local by default
 `.claude/kit.json` `health: "local" | "commit"`. On the first page with no setting, save `local` and add `# kit: health pages kept local` plus `<knowledge>/health/` to `.gitignore`, like reports. `health.mjs visibility --set commit|local` switches, and says when pages are already tracked. This repo sets `commit`, since its health page is already committed.
 
+### D11 Not a git repository
+Without git, the page has the warning lights only, and trends and hotspots say they need git (decided in /kit:ready, D3). Better a partial page than none.
+
 ### D9 Next and release
 `next.mjs` adds one summary line when the newest page under `<knowledge>/health/` is more than 30 days old, never when there's none. The routing block (`lanes.mjs`) gets one line: offer `/kit:health` once before tagging a release.
 
@@ -67,3 +70,18 @@ After the page, the skill collects "refactor now", confirmed bugs and failing li
 ## Open Questions
 
 None that change what gets built. The thresholds in D5 and D7 are checked by the trial task.
+
+## Safeguards
+
+Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-12-18. Re-run the readiness check to change it.
+
+| Dimension | Rating | Why |
+|---|---|---|
+| Reach | medium | Two specs (project-health new, skill-routing) and shared modules: next.mjs (every /kit:next answer) and lanes.mjs (the routing block written into each project's CLAUDE.md, additive) |
+| Undo | low | Reverting the commits removes it; at run time it writes only the page, .gitignore and .claude/kit.json, like reports |
+| Safety | low | No secrets, permissions or blocking hooks; runs the project's tests and npm audit (dependency list to npm, approved as on by default) |
+
+- **Recommended:** scenario-to-test check, worktree for the build, review against the spec
+- **Chosen:** scenario-to-test check, worktree for the build, review against the spec
+
+<!-- kit-safeguards-data {"date":"2026-12-18","ratings":{"reach":{"level":"medium","why":"Two specs (project-health new, skill-routing) and shared modules: next.mjs (every /kit:next answer) and lanes.mjs (the routing block written into each project's CLAUDE.md, additive)"},"undo":{"level":"low","why":"Reverting the commits removes it; at run time it writes only the page, .gitignore and .claude/kit.json, like reports"},"safety":{"level":"low","why":"No secrets, permissions or blocking hooks; runs the project's tests and npm audit (dependency list to npm, approved as on by default)"}},"recommended":["scenario-check","worktree","spec-review"],"chosen":["scenario-check","worktree","spec-review"]} -->

@@ -203,7 +203,7 @@ test('build-safeguards 2.3: routing block tells apply to follow design.md Safegu
   assert.match(block, /At `\/openspec-apply-change`, follow the `## Safeguards` section/);
   assert.match(block, /git worktree add \.claude\/worktrees\/<change> -b wt\/<change>/);
   assert.match(block, /EnterWorktree/);
-  assert.match(block, /No Safeguards section: build in the current branch, with no worktree and no subagents\./);
+  assert.match(block, /No Safeguards section: build in the current branch, with no worktree and no group reviews\./);
 });
 
 // github-issue-fixes 4.1 (spec: skill-routing "Command shapes for worktree builds"; issue #3)
@@ -212,7 +212,7 @@ test('skill-routing: Worktree chosen: the rule names one command per call, scrat
   assert.match(block, /isolation refuses commands it cannot check \(seen: heredocs, chained commands with `&&` or `;`, `cd`, commands built from variables\)/);
   assert.match(block, /run one simple command per call, write any multi-step script as a file in the scratchpad and run that file/);
   assert.ok(block.indexOf('one simple command per call') < block.indexOf('After `/kit:verify` offer'), 'said before the merge-back step');
-  assert.match(block, /No Safeguards section: build in the current branch, with no worktree and no subagents\./, 'No worktree: unchanged');
+  assert.match(block, /No Safeguards section: build in the current branch, with no worktree and no group reviews\./, 'No worktree: unchanged');
 });
 
 test('worktree-cleanup 1.1: after the merge back, the routing block offers to remove the worktree and branch, never forcing', () => {
@@ -249,4 +249,13 @@ test('faster-verify 4.3: Quality gates carry the test-first rule for bug fixes a
   assert.match(gates, /Test first for bug fixes: .*write a test that fails on the current code, run it and see it fail, then fix the code and see it pass/);
   assert.match(gates, /When a test isn't practical .*say why instead/);
   assert.match(gates, /Fix all means all: .*fix every item or name it with a reason, and check the list item by item before verify runs again \(`verify\.mjs open`/);
+});
+
+test('faster-verify 5.2: group review steps in the Safeguards rule; no Superpowers or subagent build; old subagents choice builds without them', () => {
+  const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
+  assert.match(block, /Group review chosen \(spec review after each task group\): when the last task of a `## N\.` group in `tasks\.md` is done, take that group's diff/);
+  assert.match(block, /send it to the `kit:spec-reviewer` agent with the change name and the group's title, fix the findings you accept before the next group starts/);
+  assert.match(block, /add one line to `apply\.md` under "Group reviews"/);
+  assert.match(block, /An older change whose Safeguards chose subagents: build without subagents or Superpowers/);
+  assert.doesNotMatch(block, /subagent-driven-development|Subagents chosen/);
 });

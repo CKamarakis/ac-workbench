@@ -153,7 +153,7 @@ tools:
   - name: superpowers
     source: github:obra/superpowers
     tier: project
-    reason: Subagent-driven development and test-first per change; added when /kit:ready's safeguards choose them
+    reason: Subagent-driven development and test-first per change. The kit no longer calls it (2.5.0) and has its own test-first rule and group review
     recommend: 'no'
     recommend_why: Dropped. The kit reuses its two useful ideas (test-first for fixes, review during the build) with its own reviewer
     cost: uses-claude-quota
@@ -174,8 +174,8 @@ tools:
       license: MIT
     reviewed_version: 7.0.2
     reviewed_on: 2026-12-16
-    # No phases of its own: the kit calls subagent-driven-development (subagent build, with tasks.md as the plan) and
-    # test-driven-development (test-first) during /openspec-apply-change when design.md's Safeguards choose them.
+    # No phases of its own. Until kit 2.5.0 the kit called subagent-driven-development when design.md's Safeguards chose
+    # subagents. faster-verify replaced that with the group review (kit:spec-reviewer per task group) and a test-first rule.
     overlaps: [openspec]
     skip_skills: [superpowers:brainstorming, superpowers:writing-plans, superpowers:executing-plans]
     verdicts:

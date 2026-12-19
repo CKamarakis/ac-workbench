@@ -3,7 +3,7 @@
 // finds the files, the linked PRD, vague wording, scenario counts and the project's dependencies; `safeguards` writes
 // the Safeguards section of design.md; `importers` lists who imports a module. Zero dependencies.
 // Usage: node ready.mjs scan --dir <project> --change <name> [--json]
-//        node ready.mjs safeguards --dir <project> --change <name> --reach <l> --reach-why "..." --undo <l> --undo-why "..." --safety <l> --safety-why "..." [--choice a,b] [--subagents-why "..."] [--ui-why "<UI files>"]
+//        node ready.mjs safeguards --dir <project> --change <name> --reach <l> --reach-why "..." --undo <l> --undo-why "..." --safety <l> --safety-why "..." [--choice a,b] [--ui-why "<UI files>"]
 //        node ready.mjs importers --dir <project> --file <path>
 //        node ready.mjs web-ui --dir <project>        is this a web-ui project? (shape offer, ui-review, UI gaps)
 import fs from 'node:fs';
@@ -116,24 +116,41 @@ export const SAFEGUARDS = {
   probes: 'edge-case probes',
   'security-weighted': 'medium security findings block',
   'user-ok': 'your OK before merge',
-  subagents: 'build with subagents',
+  'group-review': 'spec review after each task group',
   'ui-review': 'UI review (Impeccable critique + audit)',
 };
+// Names of safeguards an older design.md may still list. They render, but are never chosen again (faster-verify D7).
+const RETIRED = { subagents: 'build with subagents (no longer used)' };
+export const RETIRED_MESSAGE = 'subagent builds were removed in kit 2.5.0: choose group-review (a spec review after each task group) instead';
+// A first cut-off for "big" (faster-verify D7): calibrate on real changes.
+export const GROUP_REVIEW_GROUPS = 5;
 
-/** The recommended safeguards for the ratings ({ reach: 'low', ... }). Subagents and the UI review only with a
- *  stated reason (the UI review: the UI files the plan names, in a web-ui project; ui-flow-with-impeccable D2). */
-export function recommend(ratings, { subagentsWhy = '', uiWhy = '' } = {}) {
+/** Task groups in a tasks.md: its numbered "## N." headings (the "Workflow follow-up" section isn't one). */
+export function taskGroups(text) {
+  return String(text ?? '').split(/\r?\n/).filter(l => /^##\s+\d+\.?\s/.test(l)).length;
+}
+
+/** Why the spec review after each task group is worth it, or '' (faster-verify D7). */
+export function groupWhy(ratings, groups = 0) {
+  const high = DIMENSIONS.filter(d => ratings[d] === 'high');
+  return [...high.map(d => `${d} rated high`), ...(groups >= GROUP_REVIEW_GROUPS ? [`${groups} task groups`] : [])].join('; ');
+}
+
+/** The recommended safeguards for the ratings ({ reach: 'low', ... }). The group review at any high rating or with
+ *  GROUP_REVIEW_GROUPS task groups or more; the UI review only with the UI files the plan names, in a web-ui project
+ *  (ui-flow-with-impeccable D2). Subagent builds are never recommended (faster-verify D7). */
+export function recommend(ratings, { groups = 0, uiWhy = '' } = {}) {
   const levels = DIMENSIONS.map(d => ratings[d]);
   const out = ['scenario-check'];
   if (levels.some(l => l === 'medium' || l === 'high')) out.push('worktree', 'spec-review');
   if (levels.includes('high')) out.push('probes', 'security-weighted', 'user-ok');
-  if (String(subagentsWhy).trim()) out.push('subagents');
+  if (groupWhy(ratings, groups)) out.push('group-review');
   if (String(uiWhy).trim()) out.push('ui-review');
   return out;
 }
 
 const cell = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
-const names = ids => ids.map(id => SAFEGUARDS[id]).join(', ');
+const names = ids => ids.map(id => SAFEGUARDS[id] ?? RETIRED[id] ?? id).join(', ');
 
 export function renderSafeguards(data) {
   return [
@@ -147,7 +164,8 @@ export function renderSafeguards(data) {
     '',
     `- **Recommended:** ${names(data.recommended)}`,
     `- **Chosen:** ${names(data.chosen)}`,
-    ...(data.subagentsWhy ? [`- **Subagents because:** ${cell(data.subagentsWhy)}`] : []),
+    ...(data.groupWhy ? [`- **Group review because:** ${cell(data.groupWhy)}`] : []),
+    ...(data.subagentsWhy ? [`- **Subagents because:** ${cell(data.subagentsWhy)} (no longer used)`] : []),
     ...(data.uiWhy ? [`- **UI review because:** ${cell(data.uiWhy)}`] : []),
     '',
     dataComment(data),
@@ -162,6 +180,7 @@ export function readSafeguards(file) {
 
 /** Writes or replaces the `## Safeguards` section of the change's design.md, which must exist (no stub: OpenSpec would count it as done). */
 export function writeSafeguards({ dir, change, ratings, chosen = null, subagentsWhy = '', uiWhy = '', date = localDate() }) {
+  if (String(subagentsWhy).trim() || chosen?.includes('subagents')) throw new Error(RETIRED_MESSAGE);
   if (!change || !/^[a-z0-9][a-z0-9-]*$/.test(change)) throw new Error('--change <name> is required (kebab-case)');
   const cdir = path.join(dir, 'openspec', 'changes', change);
   if (!fs.existsSync(cdir)) throw new Error(`change not found: openspec/changes/${change}`);
@@ -170,16 +189,18 @@ export function writeSafeguards({ dir, change, ratings, chosen = null, subagents
     if (!r || !LEVELS.includes(r.level)) throw new Error(`--${d} must be one of ${LEVELS.join(', ')}`);
     if (!String(r.why ?? '').trim()) throw new Error(`--${d}-why is required: every rating needs its reason`);
   }
-  const recommended = recommend(Object.fromEntries(DIMENSIONS.map(d => [d, ratings[d].level])), { subagentsWhy, uiWhy });
+  const levels = Object.fromEntries(DIMENSIONS.map(d => [d, ratings[d].level]));
+  const groups = taskGroups(read(path.join(cdir, 'tasks.md')));
+  const recommended = recommend(levels, { groups, uiWhy });
+  const why = groupWhy(levels, groups);
   const picked = chosen ?? recommended;
   const unknown = picked.filter(id => !SAFEGUARDS[id]);
   if (unknown.length) throw new Error(`unknown safeguard: ${unknown.join(', ')} (one of ${Object.keys(SAFEGUARDS).join(', ')})`);
-  if (picked.includes('subagents') && !String(subagentsWhy).trim()) throw new Error('--subagents-why is required to choose subagents');
   // The web-ui check and the reason only matter for a UI review that's actually chosen (code review at verify).
   const ui = picked.includes('ui-review');
   if (ui && !String(uiWhy).trim()) throw new Error('--ui-why is required to choose ui-review: name the UI files the plan touches');
   if (ui) { const w = webUi(dir); if (!w.webUi) throw new Error(`ui-review is for web-ui projects only (${w.why})`); }
-  const data = { date, ratings, recommended, chosen: picked, ...(subagentsWhy ? { subagentsWhy } : {}), ...(ui ? { uiWhy } : {}) };
+  const data = { date, ratings, recommended, chosen: picked, ...(why && (picked.includes('group-review') || recommended.includes('group-review')) ? { groupWhy: why } : {}), ...(ui ? { uiWhy } : {}) };
   const file = path.join(cdir, 'design.md');
   const text = read(file);
   if (text == null) throw new Error(`openspec/changes/${change}/design.md doesn't exist: write the design first (openspec instructions design --change ${change}), then record the safeguards`);
@@ -271,6 +292,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         ...DIMENSIONS.map(d => `  ${d.padEnd(7)} ${r.ratings[d].level.padEnd(7)} ${r.ratings[d].why}`),
         `  recommended: ${names(r.recommended)}`,
         `  chosen:      ${names(r.chosen)}`,
+        ...(r.groupWhy ? [`  group review because: ${r.groupWhy}`] : []),
       ].join('\n'));
     } else if (o.cmd === 'importers') {
       const list = importers({ dir: o.dir, file: o.file });

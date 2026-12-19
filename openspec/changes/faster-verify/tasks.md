@@ -28,10 +28,10 @@
 
 ## 5. Spec review per task group, replacing subagents (M35 T7)
 
-- [ ] 5.1 `ready.mjs`: replace `subagents` with `group-review`, count `tasks.md` groups, `groupWhy`, refuse `--subagents-why` and `subagents` with the 2.5.0 message, and render old `subagents` data as no longer used (D7). Verify with tests in `tests/kit/ready.test.mjs` for each
-- [ ] 5.2 Routing block in `lanes.mjs`: the group-review build steps, no Superpowers or subagents, and an old `subagents` choice builds without them (D7). Verify with tests in `tests/kit/lanes.test.mjs`
-- [ ] 5.3 Ready skill: the group-review recommendation and reason, the Superpowers install offer removed. `kit:spec-reviewer` description: used during apply too. Verify with the ready evals, plus one case for 6 task groups
-- [ ] 5.4 `toolkit.yaml` Superpowers entry: `reason` and the comment no longer say the kit calls it, and the start skill's opt-in example no longer names it. Run `npm run registry` and verify it passes
+- [x] 5.1 `ready.mjs`: replace `subagents` with `group-review`, count `tasks.md` groups, `groupWhy`, refuse `--subagents-why` and `subagents` with the 2.5.0 message, and render old `subagents` data as no longer used (D7). Verify with tests in `tests/kit/ready.test.mjs` for each
+- [x] 5.2 Routing block in `lanes.mjs`: the group-review build steps, no Superpowers or subagents, and an old `subagents` choice builds without them (D7). Verify with tests in `tests/kit/lanes.test.mjs`
+- [x] 5.3 Ready skill: the group-review recommendation and reason, the Superpowers install offer removed. `kit:spec-reviewer` description: used during apply too. Verify with the ready evals, plus one case for 6 task groups
+- [x] 5.4 `toolkit.yaml` Superpowers entry: `reason` and the comment no longer say the kit calls it, and the start skill's opt-in example no longer names it. Run `npm run registry` and verify it passes
 
 ## 6. CI after the push (M35 T3)
 

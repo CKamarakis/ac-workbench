@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scan, vagueHits, requirements, recommend, writeSafeguards, readSafeguards, importers } from '../../plugins/kit/scripts/ready.mjs';
+import { scan, vagueHits, requirements, recommend, writeSafeguards, readSafeguards, importers, taskGroups, renderSafeguards } from '../../plugins/kit/scripts/ready.mjs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpDir } from '../../tools/test-root.mjs';
@@ -114,10 +114,34 @@ test('Shared module: reach medium adds a worktree and the review against the spe
   assert.deepEqual(recommend({ reach: 'medium', undo: 'low', safety: 'low' }), ['scenario-check', 'worktree', 'spec-review']);
 });
 
-test('any high adds probes, weighted security and the user\'s OK; subagents only with a reason', () => {
-  assert.deepEqual(recommend({ reach: 'low', undo: 'high', safety: 'low' }), ['scenario-check', 'worktree', 'spec-review', 'probes', 'security-weighted', 'user-ok']);
+test('any high adds probes, weighted security, the user\'s OK and the group review; subagents are never recommended', () => {
+  assert.deepEqual(recommend({ reach: 'low', undo: 'high', safety: 'low' }), ['scenario-check', 'worktree', 'spec-review', 'probes', 'security-weighted', 'user-ok', 'group-review']);
   assert.ok(!recommend({ reach: 'high', undo: 'high', safety: 'high' }).includes('subagents'));
-  assert.ok(recommend({ reach: 'low', undo: 'low', safety: 'low' }, { subagentsWhy: '12 independent tasks' }).includes('subagents'));
+});
+
+// faster-verify 5.1 (spec: build-readiness "Safeguards recommended from the ratings")
+test('faster-verify 5.1: 5 or more task groups recommend the group review with the count as the reason; fewer do not', () => {
+  assert.deepEqual(recommend({ reach: 'low', undo: 'low', safety: 'low' }, { groups: 6 }), ['scenario-check', 'group-review']);
+  assert.deepEqual(recommend({ reach: 'medium', undo: 'low', safety: 'low' }, { groups: 4 }), ['scenario-check', 'worktree', 'spec-review']);
+  assert.equal(taskGroups('# Tasks\n\n## 1. A\n- [ ] 1.1 x\n## 2. B\n\n## Workflow follow-up\n- y\n'), 2);
+  const d = project();
+  fs.writeFileSync(path.join(d, 'openspec/changes/add-x/tasks.md'), [1, 2, 3, 4, 5, 6].map(n => `## ${n}. Group ${n}\n\n- [ ] ${n}.1 t\n`).join('\n'));
+  const r = writeSafeguards({ dir: d, change: 'add-x', ratings: rate('medium', 'low', 'low') });
+  assert.ok(r.recommended.includes('group-review') && r.chosen.includes('group-review'));
+  assert.equal(r.groupWhy, '6 task groups');
+  const text = fs.readFileSync(path.join(d, 'openspec/changes/add-x/design.md'), 'utf8');
+  assert.match(text, /\*\*Group review because:\*\* 6 task groups/);
+  assert.match(text, /spec review after each task group/);
+});
+
+test('faster-verify 5.1: subagents are refused with the 2.5.0 message; an old design that chose them still reads', () => {
+  const d = project();
+  assert.throws(() => writeSafeguards({ dir: d, change: 'add-x', ratings: rate('low', 'low', 'low'), chosen: ['subagents'] }), /removed in kit 2\.5\.0: choose group-review/);
+  assert.throws(() => writeSafeguards({ dir: d, change: 'add-x', ratings: rate('low', 'low', 'low'), subagentsWhy: 'long' }), /removed in kit 2\.5\.0/);
+  const old = { date: '2026-11-01', ratings: rate('low', 'low', 'low'), recommended: ['scenario-check', 'subagents'], chosen: ['scenario-check', 'subagents'], subagentsWhy: '12 independent tasks' };
+  const md = renderSafeguards(old);
+  assert.match(md, /\*\*Chosen:\*\* scenario-to-test check, build with subagents \(no longer used\)/);
+  assert.match(md, /Subagents because:\*\* 12 independent tasks \(no longer used\)/);
 });
 
 test('User changes the recommendation: design.md records ratings, recommendation and choice', () => {
@@ -165,12 +189,11 @@ test('only the Safeguards section is rewritten: blank-line runs elsewhere in des
   assert.equal(text.match(/^## Safeguards$/gm).length, 1);
 });
 
-test('invalid rating, missing reason, unknown safeguard, subagents without a reason -> errors', () => {
+test('invalid rating, missing reason, unknown safeguard -> errors', () => {
   const d = project();
   assert.throws(() => writeSafeguards({ dir: d, change: 'add-x', ratings: rate('huge', 'low', 'low') }), /--reach must be one of low, medium, high/);
   assert.throws(() => writeSafeguards({ dir: d, change: 'add-x', ratings: { ...rate('low', 'low', 'low'), undo: { level: 'low', why: ' ' } } }), /--undo-why is required/);
   assert.throws(() => writeSafeguards({ dir: d, change: 'add-x', ratings: rate('low', 'low', 'low'), chosen: ['magic'] }), /unknown safeguard: magic/);
-  assert.throws(() => writeSafeguards({ dir: d, change: 'add-x', ratings: rate('low', 'low', 'low'), chosen: ['subagents'] }), /--subagents-why is required/);
 });
 
 test('Plan doesn\'t say: importers lists the files that import that module (not others with the same name)', () => {

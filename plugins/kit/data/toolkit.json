@@ -255,7 +255,7 @@
       "name": "superpowers",
       "source": "github:obra/superpowers",
       "tier": "project",
-      "reason": "Subagent-driven development and test-first per change; added when /kit:ready's safeguards choose them",
+      "reason": "Subagent-driven development and test-first per change. The kit no longer calls it (2.5.0) and has its own test-first rule and group review",
       "recommend": "no",
       "recommend_why": "Dropped. The kit reuses its two useful ideas (test-first for fixes, review during the build) with its own reviewer",
       "cost": "uses-claude-quota",

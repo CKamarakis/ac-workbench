@@ -25,7 +25,7 @@ Scripts live at `${CLAUDE_PLUGIN_ROOT}/scripts/`. Run them from the project fold
    - **Order:** types with `recommended: true` go first (in the plan's order), each with " (Recommended)" in its label and its `why` in the description. Otherwise `web-ui` goes first when it's offered, **without** "Recommended" (most kit projects are web apps, but nothing here shows it). "none" always goes last ("no type-specific tools; add a type later").
    - If the user passed a type as an argument, use it and don't ask.
    - **Re-sync: the type is already saved** (spec: project-starter "Saved type reused"). When the plan has `savedType` (from `.claude/kit.json`), use it and **don't ask**. Say it in one line: "Type: <savedType> (saved in `.claude/kit.json`; say if it changed)". Ask only when the user says it changed.
-   - **Ask nothing else about tools.** Global and type tools install without questions. Opt-in tools (`offeredTools`, e.g. Superpowers) are **not** asked about and not installed: they're added on demand when a change needs them. Pass `--opt-in` only when the user explicitly asks for a tool.
+   - **Ask nothing else about tools.** Global and type tools install without questions. Opt-in tools (`offeredTools`) are **not** asked about and not installed: they're added on demand when a change needs them. Pass `--opt-in` only when the user explicitly asks for a tool.
 
 3. **Plan** (nothing is written):
    ```bash

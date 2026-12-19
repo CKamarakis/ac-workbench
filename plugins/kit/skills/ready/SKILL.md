@@ -1,6 +1,6 @@
 ---
 name: ready
-description: Check that a planned OpenSpec change is ready to build, before /openspec-apply-change - find gaps (missing error, empty, loading, permission or limit cases; vague wording), differences between the PRD, specs and design, points the user should confirm, and new tools the change would add - then ask the decisions in one batch and write the answers into the change; then rate reach, undo and safety and record the build safeguards (worktree, review against the spec, subagents only when justified) in design.md. Warns, never blocks. Use when planning is complete and the user asks whether a change is ready to build, wants to check the plan before apply, or when /kit:next suggests it.
+description: Check that a planned OpenSpec change is ready to build, before /openspec-apply-change - find gaps (missing error, empty, loading, permission or limit cases; vague wording), differences between the PRD, specs and design, points the user should confirm, and new tools the change would add - then ask the decisions in one batch and write the answers into the change; then rate reach, undo and safety and record the build safeguards (worktree, review against the spec, a spec review after each task group on big or risky changes) in design.md. Warns, never blocks. Use when planning is complete and the user asks whether a change is ready to build, wants to check the plan before apply, or when /kit:next suggests it.
 ---
 
 # Kit ready
@@ -53,14 +53,14 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/decisions.mjs" <command> --dir . --change <n
    - **undo**, does reverting the commits undo it fully? Low: yes. High: it writes outside the repo (data, state, installed config, deleted user files, migrations).
    - **safety**: high only if it touches secrets, permissions, blocking hooks, user data or network writes; otherwise low.
    - **Never rate from a word alone.** "Session start" is not a session, "tokens" may be AI usage, "payments" in a sentence is not a payment flow. Rate what the plan changes.
-   - **Subagents:** propose building with subagents only when the tasks are independent of each other and too long for one context; give that reason. Otherwise don't mention them.
+   - **Group review** (spec: build-readiness "Safeguards recommended from the ratings"): the script adds `group-review` (a spec review after each task group during apply) when any rating is high, or when `tasks.md` has 5 or more task groups, and prints why. Say that it costs tokens per group, so the user can drop it. Never propose building with subagents or Superpowers: they were removed in 2.5.0.
    - **UI review** (spec: build-readiness "UI review safeguard"): only in a web-ui project (`ready.mjs web-ui`), and only when `design.md` or `tasks.md` names UI files: pages, components, styles, or code that generates pages users see. Never from a word alone ("button", "screen" in a sentence). Then pass the files as `--ui-why "<files>"`; `ui-review` is added to the recommendation (Impeccable `critique` + `audit` at verify). Say that it costs tokens, so the user can drop it for a small change.
 
-   Show the three ratings with their reasons and the recommendation (all low: today's flow plus the scenario-to-test check; any medium: + worktree + review against the spec; any high: + edge-case probes, medium security findings blocking, your OK before merge). Ask once with **AskUserQuestion**: accept the recommendation (first, " (Recommended)") or change it (the user names what to add or drop). Then write it:
+   Show the three ratings with their reasons and the recommendation (all low: today's flow plus the scenario-to-test check; any medium: + worktree + review against the spec; any high: + edge-case probes, medium security findings blocking, your OK before merge, and the group review; 5 or more task groups: + the group review). Ask once with **AskUserQuestion**: accept the recommendation (first, " (Recommended)") or change it (the user names what to add or drop). Then write it:
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/ready.mjs" safeguards --dir . --change <name> --reach <l> --reach-why "..." --undo <l> --undo-why "..." --safety <l> --safety-why "..." [--choice scenario-check,worktree,...] [--subagents-why "..."] [--ui-why "<UI files>"]
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/ready.mjs" safeguards --dir . --change <name> --reach <l> --reach-why "..." --undo <l> --undo-why "..." --safety <l> --safety-why "..." [--choice scenario-check,worktree,...] [--ui-why "<UI files>"]
    ```
-   The change needs a `design.md` first (the script refuses to create a stub). Leave `--choice` out to keep the recommendation. When subagents are chosen and Superpowers isn't installed in the project, say so and offer `claude plugin install superpowers@claude-plugins-official --scope project` on a yes; install nothing without it.
+   The change needs a `design.md` first (the script refuses to create a stub). Leave `--choice` out to keep the recommendation.
 8. **Validate** after any edit: `openspec validate <name> --strict`. Fix what it reports. Never leave the change invalid.
 9. **Close:**
    ```bash

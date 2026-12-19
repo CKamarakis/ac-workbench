@@ -213,6 +213,22 @@ cases:
         stdout_match: 'recommended: scenario-to-test check, worktree for the build, review against the spec'
       - { kind: content-match, path: 'openspec/changes/add-x/design.md', pattern: '^## Safeguards' }
 
+  - id: safeguards-group-review-for-many-groups
+    description: Six task groups recommend the spec review after each task group with the count as the reason; subagents are refused (faster-verify)
+    setup:
+      files:
+        openspec/changes/add-x/proposal.md: "# P\n"
+        openspec/changes/add-x/tasks.md: "## 1. A\n- [ ] 1.1 x\n## 2. B\n- [ ] 2.1 x\n## 3. C\n- [ ] 3.1 x\n## 4. D\n- [ ] 4.1 x\n## 5. E\n- [ ] 5.1 x\n## 6. F\n- [ ] 6.1 x\n"
+        openspec/changes/add-x/design.md: "# Design\n"
+    checks:
+      - kind: command-exit
+        command: node "{{r}}" safeguards --dir . --change add-x --reach low --reach-why "one spec" --undo low --undo-why "git revert" --safety low --safety-why "nothing sensitive"
+        stdout_match: 'recommended: scenario-to-test check, spec review after each task group[\s\S]*group review because: 6 task groups'
+      - kind: command-exit
+        command: node "{{r}}" safeguards --dir . --change add-x --reach low --reach-why "one spec" --undo low --undo-why "git revert" --safety low --safety-why "nothing sensitive" --choice subagents
+        expect: 2
+      - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: 'Never propose building with subagents or Superpowers' }
+
   - id: safeguards-keyword-alone-stays-low
     description: '"Session start" in the proposal does not raise safety'
     setup:

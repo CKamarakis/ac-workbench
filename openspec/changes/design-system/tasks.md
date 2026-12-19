@@ -1,4 +1,4 @@
-﻿# Tasks
+# Tasks
 
 ## 1. Script
 
@@ -10,10 +10,10 @@
 
 ## 2. Skills
 
-- [ ] 2.1 New skill `/kit:design-system`: web-ui check, document or merge (merge recommended), component list with `@` references and one-line summaries, shortlist judged by the agent, one batch of sort questions, answers to loose ends (D4) and "Kept apart on purpose", tidy step asking before each move, word count before and after, and no app code changed
-- [ ] 2.2 `/kit:ready`: reuse first for changes that name UI files (D8), the first-run offer once, and the Reuse section through `reuse`
-- [ ] 2.3 `/kit:verify`: the design check inside the UI review step (D5), sorting near-copies with fix now or loose end for ones outside the change, advisory only
-- [ ] 2.4 Eval cases for `/kit:design-system`, and for reuse first in ready and the design check in verify
+- [x] 2.1 New skill `/kit:design-system`: web-ui check, document or merge (merge recommended), component list with `@` references and one-line summaries, shortlist judged by the agent, one batch of sort questions, answers to loose ends (D4) and "Kept apart on purpose", tidy step asking before each move, word count before and after, and no app code changed
+- [x] 2.2 `/kit:ready`: reuse first for changes that name UI files (D8), the first-run offer once, and the Reuse section through `reuse`
+- [x] 2.3 `/kit:verify`: the design check inside the UI review step (D5), sorting near-copies with fix now or loose end for ones outside the change, advisory only
+- [x] 2.4 Eval cases for `/kit:design-system`, and for reuse first in ready and the design check in verify
 
 ## 3. Trial
 

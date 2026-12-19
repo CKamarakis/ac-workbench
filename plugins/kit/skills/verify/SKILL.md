@@ -58,6 +58,12 @@ If it prints `error:`, show it and stop.
      node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" reviewed --dir . --change <name> --source ui --how ran
      ```
    UI findings are advisory, like code-review findings.
+   - **Design check** (spec: quality-gates "Design check at verify"), only when DESIGN.md exists. Hard-coded colours and spacing come from the `/impeccable audit` above.
+     - `node "${CLAUDE_PLUGIN_ROOT}/scripts/design-system.mjs" shortlist --dir . --files <the UI files the change added or changed>`: judge each group as `/kit:design-system` does, and keep only real near-copies.
+     - `design-system.mjs check --dir .`: each stale file reference is a finding (`--source ui --severity low`, "DESIGN.md <entry>: `@<path>` no longer exists").
+     - Record each near-copy with `verify.mjs finding --source ui --severity low --text "near-copy: <A> and <B> (<files>) | <why>"`, then ask the user to sort them in one message: same thing, variant, or different. Write the answers like `/kit:design-system` does (loose ends with `--origin verify`, or "Kept apart on purpose").
+     - A near-copy of something the change didn't touch: the choices are fix now or loose end, with **loose end recommended**.
+     - The design check never blocks the archive. Unsorted near-copies stay advisory.
 7. **Docs sync** (advisory; spec: docs-sync). It brings the change's specs and `design.md` up to date with what was built, before archive copies them into the living specs.
    1. **Scan:** `verify.mjs docs-scan --dir . --change <name>`. Say when the docs were last updated and how many code commits followed. Then read:
       - the receipt items (if there's no `apply.md`, say so and work from `git log` and the diff since the docs commit);

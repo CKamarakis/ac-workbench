@@ -1,4 +1,4 @@
-﻿// design-system D1-D8 (spec: design-system, build-readiness "Reuse ...", quality-gates "Design check at verify").
+// design-system D1-D8 (spec: design-system, build-readiness "Reuse ...", quality-gates "Design check at verify").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

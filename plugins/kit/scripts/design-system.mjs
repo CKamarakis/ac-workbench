@@ -1,4 +1,4 @@
-﻿// /kit:design-system, reuse first in /kit:ready and the design check in /kit:verify: the facts side (design-system
+// /kit:design-system, reuse first in /kit:ready and the design check in /kit:verify: the facts side (design-system
 // design D1-D8; spec: design-system). The skills judge and ask. This script lists components, builds the near-copy
 // shortlist from code signals, checks DESIGN.md, writes a change's Reuse section and runs Impeccable's design-lookup.
 // Zero dependencies.

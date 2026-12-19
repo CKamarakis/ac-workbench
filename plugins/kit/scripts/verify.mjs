@@ -232,7 +232,7 @@ export function docsScan({ dir, change }) {
 }
 
 export function setDocsSync({ dir, change, proposed = 0, written = 0, declined = 0, leftOut = 0, unplanned = [] }) {
-  const n = v => { const x = Number(v ?? 0); if (!Number.isInteger(x) || x < 0) throw new Error('counts must be whole numbers ≥ 0'); return x; };
+  const n = v => { const x = Number(v ?? 0); if (!Number.isInteger(x) || x < 0) throw new Error('counts must be whole numbers â‰¥ 0'); return x; };
   const file = reportPath(dir, change);
   const state = readState(file);
   if (!state) throw new Error('no report yet: run "verify.mjs run" first');
@@ -387,15 +387,19 @@ export function reviewItems(state) {
   return out;
 }
 
+// The design check rides on the UI review (design-system design D5), so the line says it didn't run either
+// (quality-gates "UI review dropped").
+export const UI_NOT_CHOSEN = "ui review: not chosen, so the design check didn't run either";
+
 function safeguardsSection(state) {
   const sg = state.safeguards;
   // "ui review: not chosen" only where a UI review could apply (a web-ui project).
-  if (!sg) return ['## Safeguards', '', 'None chosen (no Safeguards section in design.md): verify as usual.', '', 'review against the spec: not chosen', '', ...(state.webUi ? ['ui review: not chosen', ''] : [])];
+  if (!sg) return ['## Safeguards', '', 'None chosen (no Safeguards section in design.md): verify as usual.', '', 'review against the spec: not chosen', '', ...(state.webUi ? [UI_NOT_CHOSEN, ''] : [])];
   const r = sg.ratings ?? {};
   return ['## Safeguards', '',
     `reach ${r.reach?.level ?? '?'}, undo ${r.undo?.level ?? '?'}, safety ${r.safety?.level ?? '?'}; chosen: ${(sg.chosen ?? []).join(', ') || 'none'}`,
     ...(chose(sg, 'spec-review') ? [] : ['', 'review against the spec: not chosen']),
-    ...(chose(sg, 'ui-review') || !state.webUi ? [] : ['', 'ui review: not chosen']),
+    ...(chose(sg, 'ui-review') || !state.webUi ? [] : ['', UI_NOT_CHOSEN]),
     ...(wantsOk(sg) ? ['', `your OK before merge: ${state.ok ? `given ${state.ok.date}${state.ok.note ? ` (${esc(state.ok.note)})` : ''}` : 'not yet'}`] : []), ''];
 }
 
@@ -531,7 +535,7 @@ export function setReview({ dir, change, source, how, note }) {
   return save(file, state);
 }
 
-/** Records an on-request browser check (design-trial D5). Issues are ADVISORY (B1…); a re-run replaces the last one. */
+/** Records an on-request browser check (design-trial D5). Issues are ADVISORY (B1â€¦); a re-run replaces the last one. */
 export function setBrowser({ dir, change, result: res, issues = [], shots = [] }) {
   if (!['pass', 'issues'].includes(res)) throw new Error('--result must be pass or issues');
   const list = (Array.isArray(issues) ? issues : [issues]).map(s => String(s).trim()).filter(Boolean);

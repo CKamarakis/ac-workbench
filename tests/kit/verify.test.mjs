@@ -637,6 +637,14 @@ test('UI review not chosen: the report says so in a web-ui project, and no ui ro
   assert.doesNotMatch(md(cli), /ui review/);
 });
 
+test('quality-gates: UI review dropped - the report says the design check did not run either', () => {
+  const d = designed(project());
+  w(d, '.claude/kit.json', JSON.stringify({ project_type: 'web-ui' }));
+  writeSafeguards({ dir: d, change: 'add-x', ratings: rate('low', 'low', 'low'), uiWhy: 'src/components/label-colour.tsx', chosen: ['scenario-check'] });
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.match(md(d), /ui review: not chosen, so the design check didn't run either/);
+});
+
 test('a field verify does not know about survives a re-run (health check 2026-12-18)', () => {
   const d = project();
   runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });

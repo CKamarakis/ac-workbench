@@ -1,0 +1,217 @@
+{
+  "skill": "design-system",
+  "date": "2026-12-19T12:18:13.089Z",
+  "setup": "default",
+  "interventions": 0,
+  "duration_ms": 1289,
+  "summary": {
+    "pass": 5,
+    "fail": 0,
+    "pending": 5
+  },
+  "cases": [
+    {
+      "id": "status-not-web-ui",
+      "outcome": "pass",
+      "duration_ms": 168,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "status-no-impeccable",
+      "outcome": "pass",
+      "duration_ms": 183,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "shortlist-shared-props",
+      "outcome": "pass",
+      "duration_ms": 195,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "check-stale-and-no-file",
+      "outcome": "pass",
+      "duration_ms": 359,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "reuse-declined",
+      "outcome": "pass",
+      "duration_ms": 376,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "openspec/changes/label-colour/design.md matches /## Reuse\\n\\nNo reuse list: first run declined/"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": [],
+      "input": {
+        "status": 0
+      }
+    },
+    {
+      "id": "first-run-sorts-in-one-batch",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "merge-recommended",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "judged",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "one-message",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "no-app-code",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "answers-go-to-their-place",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "loose-end",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "kept-apart",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "ready-reuse-first",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "lookup",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "asked-with-decisions",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "reuse-written",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "ready-no-ui-silent",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "silent",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "verify-design-check",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "shortlist-scoped",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "recorded",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "outside-change",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "no-block",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    }
+  ]
+}

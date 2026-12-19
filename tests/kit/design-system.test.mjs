@@ -380,3 +380,28 @@ test('build-readiness: reuse-state on a change with no design.md yet says so and
   assert.deepEqual(reuseState({ dir: d, change: 'early' }), { change: 'early', section: false, declined: false, noDesign: true });
   assert.match(cli('reuse-state', '--dir', d, '--change', 'early').stdout, /no design\.md yet/);
 });
+
+// ---------- Vue and Svelte (loose end from verify 2026-12-19)
+
+test('design-system: Vue and Svelte files are one component each, with their props', () => {
+  const props = rel => componentsIn(rel.split(' ')[0], rel.slice(rel.indexOf(' ') + 1));
+  assert.deepEqual(props('src/components/tone-picker.vue <script setup lang="ts">\nconst p = defineProps<{ value: string; onPick?: () => void; label: string }>();\n</script>\n<template><div /></template>')
+    .map(c => [c.name, c.props]), [['TonePicker', ['value', 'onPick', 'label']]]);
+  assert.deepEqual(props('src/components/color-grid.vue <script setup lang="ts">\ninterface Props { value: string; columns: number }\ndefineProps<Props>()\n</script>')[0].props, ['value', 'columns']);
+  assert.deepEqual(props("src/components/a.vue <script>\nexport default { props: ['value', 'label'] }\n</script>")[0].props, ['value', 'label']);
+  assert.deepEqual(props('src/components/b.vue <script setup>\ndefineProps({ value: String, label: { type: String, required: true } })\n</script>')[0].props, ['value', 'label']);
+  assert.deepEqual(props('src/lib/Picker.svelte <script lang="ts">\n  let { value, onpick, label = "Colour", ...rest } = $props();\n</script>\n<div onkeydown={e => e.key === "ArrowLeft" || e.key === "ArrowRight"}></div>')
+    .map(c => [c.name, c.props, c.arrowKeys]), [['Picker', ['value', 'onpick', 'label'], true]]);
+  assert.deepEqual(props('src/lib/title_input.svelte <script>\n  export let value;\n  export let maxLength = 80;\n</script>')
+    .map(c => [c.name, c.props]), [['TitleInput', ['value', 'maxLength']]]);
+});
+
+test('design-system: Shared props - a Vue and a Svelte near-copy are grouped, and SvelteKit route files are not', () => {
+  const d = project({ files: {
+    'src/components/plans/tone-picker.vue': '<script setup lang="ts">\ndefineProps<{ value: string; onPick: () => void; label: string; withDefault: boolean }>()\n</script>\n',
+    'src/lib/canvas/ColorGrid.svelte': '<script>\n  let { value, onPick, label, columns } = $props();\n</script>\n',
+    'src/routes/+page.svelte': '<script>\n  let { value, onPick, label, data } = $props();\n</script>\n',
+  } });
+  const g = shortlist({ dir: d }).groups.filter(x => x.signal === 'shared props');
+  assert.deepEqual(g.map(x => x.members.map(m => m.name).sort()), [['ColorGrid', 'TonePicker']]);
+});

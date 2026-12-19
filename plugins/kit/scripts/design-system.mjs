@@ -28,9 +28,10 @@ export const IMPECCABLE_INSTALL = 'npx -y impeccable install --providers=claude 
 /** Props nearly every component takes: sharing them says nothing (D2). */
 const COMMON_PROPS = new Set(['children', 'className', 'style', 'id', 'onClick', 'ref', 'key', 'title', 'props', 'rest']);
 const SKIP_DIRS = new Set(['node_modules', '.git', '.next', '.nuxt', '.svelte-kit', '.claude', '.impeccable', 'openspec', 'dist', 'build', 'out', 'coverage', 'public', 'knowledge', 'private']);
-const COMPONENT_FILE = /\.(tsx|jsx)$/;
+const COMPONENT_FILE = /\.(tsx|jsx|vue|svelte)$/;
+const SINGLE_FILE = /\.(vue|svelte)$/;
 /** Framework route files (Next.js app router and the like) take the props the framework gives them: alike by design. */
-const ROUTE_FILE = /(^|\/)(page|layout|template|loading|error|global-error|not-found|default|route)\.(tsx|jsx)$/;
+const ROUTE_FILE = /(^|\/)((page|layout|template|loading|error|global-error|not-found|default|route)\.(tsx|jsx)|\+[\w@.-]+\.svelte)$/;
 const TEST = /\.(test|spec|stories)\.\w+$|(^|\/)(tests?|__tests__)\//;
 
 const read = f => { try { return fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''); } catch { return null; } };
@@ -89,8 +90,47 @@ function propsOf(src, paramText) {
   return def ? topLevelKeys(bracketed(src, def.index + def[0].length - 1)) : [];
 }
 
+/** A Vue or Svelte file is one component, named after the file (`tone-picker.vue` is `TonePicker`). */
+function singleFile(rel, text) {
+  const scripts = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
+  const src = stripComments(scripts);
+  const base = path.posix.basename(posix(rel)).replace(/\.\w+$/, '');
+  const name = base.replace(/(^|[-_.\s]+)(\w)/g, (_, __, c) => c.toUpperCase());
+  const strings = s => [...s.matchAll(/['"]([\w$]+)['"]/g)].map(m => m[1]);
+  let props = [];
+  const defineProps = /defineProps\s*(<)?/.exec(src);
+  if (defineProps) {
+    const at = defineProps.index + defineProps[0].length - 1;
+    if (defineProps[1]) {
+      // defineProps<{ a: string }>() or defineProps<Props>()
+      const close = src.indexOf('>(', at);
+      const arg = src.slice(at + 1, close >= 0 ? close : undefined).trim();
+      props = arg.startsWith('{') ? topLevelKeys(bracketed(arg, 0)) : propsOf(src, `p: ${arg}`);
+    } else {
+      const paren = src.indexOf('(', at);
+      const arg = bracketed(src, paren).trim();
+      props = arg.startsWith('{') ? topLevelKeys(bracketed(arg, 0)) : arg.startsWith('[') ? strings(arg) : [];
+    }
+  } else if (/\$props\s*\(/.test(src)) {
+    // Svelte 5: let { a, b = 1 } = $props()
+    const m = /let\s*(\{)[\s\S]*?\}\s*(?::[^=]+)?=\s*\$props\s*\(/.exec(src);
+    if (m) props = topLevelKeys(bracketed(src, m.index + m[0].indexOf('{')));
+  } else if (/export\s+let\s+/.test(src)) {
+    // Svelte 4: export let a; export let b = 1;
+    props = [...src.matchAll(/export\s+let\s+([\w$]+)/g)].map(m => m[1]);
+  } else {
+    // Vue options API: props: { ... } or props: ['a', 'b']
+    const m = /\bprops\s*:\s*([[{])/.exec(src);
+    if (m) { const body = bracketed(src, m.index + m[0].length - 1); props = m[1] === '{' ? topLevelKeys(body) : strings(body); }
+  }
+  const imports = [...src.matchAll(/import\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g)].map(m => m[1]);
+  const arrowKeys = /ArrowLeft/.test(text) && /ArrowRight/.test(text);
+  return [{ name, file: rel, props, imports, arrowKeys, lines: text.split('\n').length }];
+}
+
 /** One file's exported components. */
 export function componentsIn(rel, text) {
+  if (SINGLE_FILE.test(rel)) return singleFile(rel, text);
   const src = stripComments(text);
   const imports = [...src.matchAll(/import\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g)].map(m => m[1]);
   const arrowKeys = /['"`]ArrowLeft['"`]/.test(src) && /['"`]ArrowRight['"`]/.test(src);

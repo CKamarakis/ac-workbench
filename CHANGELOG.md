@@ -10,6 +10,9 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
   - It asks before each tidy-up move, and it never changes app code.
 - **Reuse first in `/kit:ready`.** For a change that touches a web app's screens, ready looks up what already fits (Impeccable's `design-lookup`) and asks use, extend or build new with the other decisions. The answers go in the change's design, under Reuse. With no usable DESIGN.md, it offers the first run once. A component that's due to be merged into another is never suggested as it is: ready names the merge and suggests the one it merges into.
 - **Design check in `/kit:verify`.** When the UI review runs, it also lists near-copies the change made and DESIGN.md entries whose file is gone. It never blocks. When you drop the UI review, the report says the design check didn't run either.
+- **Vue and Svelte apps** get a component list too: each `.vue` or `.svelte` file is one component, with props from `defineProps`, `$props()` or `export let`. SvelteKit's `+page` files are left out like Next.js route files.
+- **`/kit:verify` no longer counts an unrelated test as covering a scenario.** A bare scenario name like "Keyboard" now counts only in a test the change touched. Anywhere else the full "capability: scenario" form is needed, or the scenario is listed as unclear.
+- **`/kit:verify` knows when `/security-review` can run.** It needs `origin/HEAD`, so in a project with no remote, verify says so and reviews the change's diff itself.
 - Tried and left out: jscpd (it finds pasted code, and missed every rebuilt near-copy on a real app), `@shadcn/lint` (too noisy as it comes) and most of Google's DESIGN.md linter (only its broken file references are used, when it's installed).
 
 ## 2.3.1 (2026-12-18)

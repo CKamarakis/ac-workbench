@@ -37,3 +37,11 @@ Verify SHALL ask the user to sort each near-copy it finds as same thing, variant
 - **GIVEN** the design check found three near-copies the user left unsorted
 - **WHEN** verify writes its result
 - **THEN** the result isn't `fail` because of them
+
+### Requirement: Common scenario names need the full name or a touched test
+The scenario-to-test check SHALL count a test title that has "<capability>: <scenario>" as naming the scenario in any test file. A title with only the bare scenario name SHALL count only in a test file the change touched. Elsewhere it SHALL be listed as unclear, for the agent to check.
+
+#### Scenario: Common name in an untouched test
+- **GIVEN** a scenario named "Keyboard" and an older test titled "keyboard opens on a phone" that the change didn't touch
+- **WHEN** verify runs the scenario check
+- **THEN** the scenario is listed as unclear, not as tested

@@ -1,4 +1,10 @@
-## ADDED Requirements
+# project-health Specification
+
+## Purpose
+
+`/kit:health` writes one page on the condition of the whole project: warning lights, trends from git, the files that change most, and on a yes an AI review of those files. The page is compared with the last one, so the user sees what got better or worse, and the fixes can go to loose ends.
+
+## Requirements
 
 ### Requirement: Health check writes one page
 `/kit:health` SHALL write `<knowledge>/health/<date>.md` and change no other file in the project. The page SHALL open with a one-line verdict, then the warning lights, trends, hotspots, the AI review when one ran, and what's next. A second run on the same day SHALL replace that day's page.
@@ -6,7 +12,7 @@
 #### Scenario: First run
 - **GIVEN** a project set up with the kit and no earlier health page
 - **WHEN** the user runs `/kit:health` and declines the AI review
-- **THEN** `<knowledge>/health/<date>.md` exists with a one-line verdict, the lights, trends and hotspots, says "first check", and `git status` shows no other changed file
+- **THEN** `<knowledge>/health/<date>.md` exists with a one-line verdict, the lights, trends and hotspots, says "first check", and `git status` shows only `.gitignore` and `.claude/kit.json` changed (the page itself is git-ignored)
 
 #### Scenario: Not a git repository
 - **GIVEN** a folder set up with the kit that isn't a git repository
@@ -16,7 +22,7 @@
 #### Scenario: Same day again
 - **GIVEN** a health page from earlier today
 - **WHEN** the check runs again
-- **THEN** that page is replaced, and no second page for today exists
+- **THEN** that page is replaced, also one named `<date>-<anything>.md`, and no second page for today exists
 
 ### Requirement: Warning lights
 The page SHALL show each warning light as pass, fail or not set: tests, the smoke test, a dependency audit, the secrets hook, verify reports on archived changes, a size limit and a test time budget. A light that doesn't fit the project, or a limit the project hasn't set, SHALL show "not set" with the reason, never fail.
@@ -101,7 +107,7 @@ The AI review SHALL run only after the user says yes, once the kit has given a r
 #### Scenario: Large app
 - **GIVEN** a project with about 60,000 lines of code in four top-level areas
 - **WHEN** the estimate is shown
-- **THEN** it says the review runs as four agents, and gives the larger estimate
+- **THEN** it says the review runs as five agents, one for each area and one for the rest of the project, and gives the larger estimate
 
 #### Scenario: Claimed bug that doesn't hold
 - **GIVEN** the review claims a bug that the code doesn't have

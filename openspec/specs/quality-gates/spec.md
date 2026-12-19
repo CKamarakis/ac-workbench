@@ -61,11 +61,16 @@ A failing required test command, a required test command that is missing (where 
 - **THEN** the finding is HARD and the result is `fail` until it is fixed or overridden
 
 ### Requirement: Changed files without tests (advisory)
-The verify step SHALL list source files changed by the change (against the commit the change started from, or the main branch) that have no matching test file by name, and no test file changed in the same change. This SHALL be advisory, and SHALL NOT require a coverage tool.
+The verify step SHALL list source files changed by the change (against the commit the change started from, or the main branch) that have no matching test file by name, and that no test file changed in the same change names (an import or a path). This SHALL be advisory, and SHALL NOT require a coverage tool.
 
 #### Scenario: New module without a test
 - **WHEN** the change adds `src/lib/price.ts` and no `price.test.ts` or `price.spec.ts` exists or changed
 - **THEN** the report lists `src/lib/price.ts` under advisory
+
+#### Scenario: One changed test covers only what it names
+- **GIVEN** a change that edits `src/x.test.ts`, which imports `./lib/other`
+- **WHEN** the change also edits `src/lib/other.ts` and `src/lib/third.ts`, and neither has a test by name
+- **THEN** the report lists `src/lib/third.ts` under advisory, and not `src/lib/other.ts`
 
 ### Requirement: Archive gate
 In a kit project (one with `.claude/kit.json`), archiving a change with `openspec archive` SHALL be blocked when the change has no `verify.md`, or its result is `fail`, and the block SHALL tell the agent why and what to run. A result of `pass` or `overridden` SHALL let the archive go ahead. When the archive goes ahead and the change has open decisions, the gate SHALL tell the agent how many are open and since when, so it can tell the user, and SHALL NOT block for them. Outside kit projects, the gate SHALL do nothing.
@@ -269,7 +274,7 @@ Verify SHALL stop a test command that runs longer than 15 minutes. A stopped com
 - **THEN** it is reported as `fail (exit N)` with the end of its output, as today
 
 ### Requirement: Archive gate covers moving the folder
-The archive gate SHALL treat as archiving a change, with the same rules as `openspec archive`: the archive skill's first step (`openspec instructions archive` for that change, run before any main spec is synced), and moving its folder from `openspec/changes/<name>` into `openspec/changes/archive/` (Bash `mv` or PowerShell `Move-Item`, also after a `cd` or split over lines). A move of anything else SHALL be let through.
+The archive gate SHALL treat as archiving a change, with the same rules as `openspec archive`: the archive skill's first step (`openspec instructions archive` for that change, run before any main spec is synced), and moving its folder from `openspec/changes/<name>` into `openspec/changes/archive/` (Bash `mv`, `git mv` or PowerShell `Move-Item`, also after a `cd` or split over lines). A move of anything else SHALL be let through.
 
 #### Scenario: Archive skill moves the folder
 - **GIVEN** a kit project where `openspec/changes/add-x` has no `verify.md`
@@ -292,6 +297,11 @@ The archive gate SHALL treat as archiving a change, with the same rules as `open
 #### Scenario: Other moves
 - **WHEN** the agent moves a file out of a change, renames one change folder to another, moves folders inside `archive/`, or runs `git mv` on other files
 - **THEN** the gate lets the command through
+
+#### Scenario: Archive by git mv
+- **GIVEN** a kit project where `openspec/changes/add-x` has no `verify.md`
+- **WHEN** the agent runs `git mv openspec/changes/add-x openspec/changes/archive/2026-11-28-add-x`
+- **THEN** it is gated like any other archive of `add-x`
 
 ### Requirement: Archive gate reads the session's project folder
 The kit's hooks SHALL read the project the session is working in: the nearest folder at or above the session's current folder that holds `.claude/kit.json` or `openspec/`. When no such folder exists, they SHALL use the folder Claude Code was started in. A folder counts as a kit project when it holds `.claude/kit.json`, or when it lies inside the folder Claude Code was started in and that folder holds one.

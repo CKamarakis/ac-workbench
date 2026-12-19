@@ -538,3 +538,11 @@ The routing block SHALL tell the agent to stay on the session's track, to follow
 #### Scenario: Off-track fix
 - **WHEN** an agent on M28 is asked to fix an unrelated bug
 - **THEN** it fixes it without asking for a drift entry and adds one note line to M28
+
+### Requirement: Health check offered before a release
+The routing block SHALL tell the agent to offer `/kit:health` once when the user asks to tag or release a version, and to go on without it on a no.
+
+#### Scenario: Release asked
+- **GIVEN** a project with the kit's routing block
+- **WHEN** the user asks to tag a release
+- **THEN** the agent offers `/kit:health` once before tagging, and tags without it on a no

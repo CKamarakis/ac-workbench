@@ -199,6 +199,11 @@ The starter SHALL ask whether to install tools only on a re-sync whose plan woul
 - **WHEN** the user re-syncs with files only and confirms the routing-block diff
 - **THEN** the routing block and the stamp are updated, no install command runs, and the summary lists the tools left alone
 
+#### Scenario: Saved settings kept
+- **GIVEN** `.claude/kit.json` holds settings other skills saved (reports, close, health)
+- **WHEN** the user re-syncs
+- **THEN** those settings are kept, and a `kit.json` that isn't valid JSON is shown as a change to confirm, never replaced without asking
+
 ### Requirement: Kit installed per project
 The starter SHALL make sure the kit plugin is enabled for the project in the project's shared settings (`.claude/settings.json`), the same way as every other project tool. When the kit is running only from a user-level install, the starter SHALL install it at project scope for this project, and its summary SHALL say that the user-level install can be removed once every kit project has its own. The starter SHALL NOT remove the user-level install itself.
 

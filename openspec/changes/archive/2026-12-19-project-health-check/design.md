@@ -30,12 +30,13 @@ The page ends with `<!-- kit-health {json} -->` (same pattern as verify.md): lig
 Tests, smoke and audit are outside "same commit, same result" (they run real tools); the page says when they ran.
 
 ### D4 What counts as code
-Tracked files, without lockfiles, images and other binaries, `openspec/`, the knowledge folder, `.claude/`, and generated folders already in `.gitignore`. Shared with growth and hotspots. Test files count as code (they change and rot too) but are marked.
+Tracked files, without lockfiles, images and other binaries, `openspec/`, the knowledge folder, `.claude/`, and generated folders already in `.gitignore`. Shared with growth and hotspots. Test files count as code in growth (they change and rot too), but are left out of the hotspot ranking: they change along with the code they test, and in the first trial they took 2 of the 5 places (decided at verify).
 
 ### D5 Trends
 - **Growth:** lines of code at the baseline commit (last tag, else 90 days ago, else the first commit) and now, plus skill and instruction text (`CLAUDE.md`, `AGENTS.md`, `.claude/skills`) separately, since that text costs tokens every session.
 - **Came back:** for each change archived in the last 120 days, its commits are those from the first commit of its change folder to its archive commit. Its added lines come from `git diff -U0` over that range, code files only. At the last commit within 30 days after the archive, `git blame` on those files counts how many of its lines are still attributed to its own commits. It came back when 25% or more of its added lines (and at least 10) were rewritten or removed. Thresholds are assumptions, checked in the Acme trial task and tunable in `health.came_back`. Commit messages are never read.
 - **Rewritten requirements:** the number of archived changes whose delta has the requirement under `MODIFIED`, per capability. 3 or more is listed.
+- **Baseline and repeatability (verify):** growth starts at the newest release tag whose code differs from now, since a tag on the last commit would always read zero. When every tag has the same code, the page still names the newest tag and says no code changed since. "Came back" stops at 60 seconds and then shows "not measured", never a partial count, so two runs on one commit agree. It only checks commits that hold the change.
 
 ### D6 Hotspots
 Commits in the last 90 days per code file, times its current lines. Top 5. "Time to refactor" when the file is in a came-back change's added lines and an active change's `tasks.md` or `design.md` names its path or file name.
@@ -49,6 +50,12 @@ Commits in the last 90 days per code file, times its current lines. Top 5. "Time
 
 ### D8 Local by default
 `.claude/kit.json` `health.pages: "local" | "commit"`. All health settings sit in one `health` object: `pages`, `audit`, `max_lines`, `test_budget_seconds`, `came_back: { share, min_lines }`. On the first page with no setting, save `local` and add `# kit: health pages kept local` plus `<knowledge>/health/` to `.gitignore`, like reports. `health.mjs visibility --set commit|local` switches, and says when pages are already tracked. This repo sets `commit`, since its health page is already committed.
+
+### D12 Knowledge folder inside the project
+`knowledge_dir` is used only when it points inside the project and isn't its root. Otherwise `knowledge/` is used, so pages, notes and `.gitignore` lines always agree (code review at verify).
+
+### D13 Bugs fixed from the first health review
+Five kit bugs found by the first health review were fixed in this change, on the user's word: re-sync settings, `git mv` past the archive gate, verify's starting point on main and on merged branches, the docs and reports pages following `knowledge_dir`, and the PRD parts folder. The new behaviors are scenarios in quality-gates and project-starter. The review's nine smaller items were fixed at verify too, on the user's word, instead of going to loose ends. The one that changes what users see: in `/kit:verify`, a changed test file now covers only the source files it names, so one edited test no longer hides every "no test" hint (quality-gates scenario).
 
 ### D11 Not a git repository
 Without git, the page has the warning lights only, and trends and hotspots say they need git (decided in /kit:ready, D3). Better a partial page than none.

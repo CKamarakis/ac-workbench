@@ -1,7 +1,13 @@
 ---
 id: M35
 title: Faster verify that catches more
-status: planned
+status: active
+prd:
+  - prds/faster-verify-that-catches-more.md
+changes:
+  - faster-verify
+branches:
+  - m35-faster-verify
 ---
 
 Verify runs the tests once per round, records reviews while they run, adds the type check, browser tests and build, and close reports a red CI, so a change is checked in about 10 minutes and fewer breaks reach main

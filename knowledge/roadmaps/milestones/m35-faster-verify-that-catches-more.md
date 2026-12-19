@@ -12,5 +12,6 @@ Verify runs the tests once per round, records reviews while they run, adds the t
 - [ ] T2 Add the type check, lint, browser tests and an optional build to the web-ui test policy when the project has the script
 - [ ] T3 /kit:close reads the CI result for the pushed commit and says when it is red
 - [ ] T4 Run /security-review only when a change touches login, data, uploads or the API (no finding acted on in 14 runs)
+- [ ] T5 When the user says fix all, every finding and loose end is fixed or named with a reason before verify runs again, checked against the list (partial fixes like 3 of 4 cause extra verify rounds)
 
 ## Notes

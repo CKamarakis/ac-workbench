@@ -246,7 +246,10 @@ export function planProject({ dir, type = null, optIn = [], registry = loadRegis
   const abs = path.resolve(dir);
   const project = path.basename(abs);
   const actions = [];
-  const stampCur = (() => { try { return JSON.parse(read(path.join(abs, '.claude', 'kit.json'))); } catch { return null; } })();
+  // A stamp that exists but doesn't parse is never treated as missing: overwriting it would lose every saved setting.
+  const stampRaw = read(path.join(abs, '.claude', 'kit.json'));
+  const stampCur = (() => { try { return stampRaw == null ? null : JSON.parse(stampRaw.replace(/^\uFEFF/, '')); } catch { return null; } })();
+  const stampBroken = stampRaw != null && stampCur == null;
   const knowledgeDir = stampKnowledgeDir(stampCur);
   const file = (rel, proposed, { owned = true } = {}) => {
     const cur = norm(read(path.join(abs, rel)));
@@ -313,6 +316,7 @@ export function planProject({ dir, type = null, optIn = [], registry = loadRegis
   const warnings = os_.warnings;
 
   // stamp
+  const KNOWN = ['kit_version', 'setup_date', 'knowledge_dir', 'project_type', 'opted_in', 'tools'];
   const stamp = {
     kit_version: version,
     setup_date: stampCur?.setup_date ?? today,
@@ -320,10 +324,13 @@ export function planProject({ dir, type = null, optIn = [], registry = loadRegis
     project_type: type,
     opted_in: [...optIn].sort(),
     tools: tools.filter(t => t.name !== OPENSPEC_SKILLS).map(t => t.name).sort(),
+    // Settings other skills saved here (reports, close, health...) are kept as they are.
+    ...Object.fromEntries(Object.entries(stampCur ?? {}).filter(([k]) => !KNOWN.includes(k))),
   };
   const stampJson = JSON.stringify(stamp, null, 2) + '\n';
-  const stampAction = !stampCur ? 'create' : JSON.stringify({ ...stampCur }) === JSON.stringify(stamp) ? 'same' : 'differs';
-  actions.push({ id: '.claude/kit.json', kind: 'file', action: stampAction, content: stampJson, ...(stampAction === 'differs' ? { diff: lineDiff(JSON.stringify(stampCur, null, 2), stampJson.trimEnd()) } : {}) });
+  const sameStamp = (a, b) => JSON.stringify(Object.keys(a).sort().map(k => [k, a[k]])) === JSON.stringify(Object.keys(b).sort().map(k => [k, b[k]]));
+  const stampAction = stampBroken ? 'differs' : !stampCur ? 'create' : sameStamp(stampCur, stamp) ? 'same' : 'differs';
+  actions.push({ id: '.claude/kit.json', kind: 'file', action: stampAction, content: stampJson, ...(stampAction === 'differs' ? { diff: lineDiff(stampBroken ? stampRaw.trimEnd() : JSON.stringify(stampCur, null, 2), stampJson.trimEnd()) } : {}), ...(stampBroken ? { reason: "the file isn't valid JSON, so its saved settings can't be kept: fix it by hand, or say yes to replace it" } : {}) });
 
   for (const a of actions) if (a.kind === 'file') Object.assign(a, aboutAction(a.id, knowledgeDir));
   const changes = actions.filter(a => !['same', 'keep', 'skip'].includes(a.action)).length + tools.filter(t => ['install', 'update'].includes(t.action)).length;

@@ -656,3 +656,10 @@ test('safeguards removed from the design leave the report on a re-run (verify 2.
   runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
   assert.equal(readState(f).safeguards, undefined);
 });
+
+test('changes committed straight to main still count as changed (base on main is the change\'s first commit)', () => {
+  const d = project();
+  w(d, 'src/lib/price.ts', 'export const p = 1;\n'); g(d, 'add', '.'); g(d, 'commit', '-qm', 'build on main');
+  assert.ok(changedFiles(d, 'add-x').includes('src/lib/price.ts'));
+  assert.deepEqual(untestedFiles(d, changedFiles(d, 'add-x')), ['src/lib/price.ts']);
+});

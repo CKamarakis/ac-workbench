@@ -16,7 +16,7 @@ import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { locate } from './locate.mjs';
 import { localDate } from './local-date.mjs';
-import { knowledgeDir } from './knowledge.mjs';
+import { knowledgeDir, knowledgeRel } from './knowledge.mjs';
 import { readState, result as verifyResult, codeTree, defaultRun } from './verify.mjs';
 
 const DAY = 86400;
@@ -74,8 +74,7 @@ const TEST_FILE = /(^|\/)(tests?|__tests__|e2e|spec)\/|\.(test|spec)\.[^/]+$/i;
 const GENERATED = /(^|\/)(node_modules|dist|build|out|coverage|\.next|\.nuxt|\.svelte-kit|vendor|generated|__generated__)\//i;
 
 export function notCodeDirs(dir) {
-  const k = posix(path.relative(dir, knowledgeDir(dir)));
-  return ['openspec/', '.claude/', ...(k && !k.startsWith('..') ? [`${k}/`] : [])];
+  return ['openspec/', '.claude/', `${knowledgeRel(dir)}/`];
 }
 
 export function isCode(p, skip) {
@@ -522,8 +521,7 @@ export function render(m, review, before) {
 // ---------- visibility (design D8) ----------
 
 export function localIgnore(dir) {
-  const k = posix(path.relative(dir, knowledgeDir(dir)));
-  return ['# kit: health pages kept local (.claude/kit.json "health": {"pages": "local"})', `${k && !k.startsWith('..') ? k : 'knowledge'}/health/`];
+  return ['# kit: health pages kept local (.claude/kit.json "health": {"pages": "local"})', `${knowledgeRel(dir)}/health/`];
 }
 
 export function setVisibility(dir, value) {

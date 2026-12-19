@@ -59,8 +59,14 @@ export function stampKnowledgeDir(stamp) {
 /** The project's knowledge folder: `.claude/kit.json` `knowledge_dir`, else `knowledge/`. */
 export function knowledgeDir(projectDir) {
   let stamp = null;
-  try { stamp = JSON.parse(fs.readFileSync(path.join(projectDir, '.claude', 'kit.json'), 'utf8')); } catch { /* no stamp: default */ }
+  try { stamp = JSON.parse(fs.readFileSync(path.join(projectDir, '.claude', 'kit.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { /* no stamp: default */ }
   return path.resolve(projectDir, stampKnowledgeDir(stamp));
+}
+
+/** The knowledge folder relative to the project, POSIX (`knowledge` by default). Pages and ignore lines are built from it. */
+export function knowledgeRel(projectDir) {
+  const r = path.relative(path.resolve(projectDir), knowledgeDir(projectDir)).split(path.sep).join('/');
+  return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : 'knowledge';
 }
 
 // ---------- frontmatter subset (D3) ----------
@@ -412,7 +418,9 @@ export function move(root, fromRel, to, { projectDir = null } = {}) {
   // A parent with parts (prd-parts D8): unfinished parts are the user's call, one by one; finished ones move along.
   const parts = partsOf(root, from);
   const unfinished = parts.filter(p => !FINISHED.includes(p.status));
-  const partsDir = parts.length ? path.join(path.dirname(src), path.basename(src, '.md')) : null;
+  // The folder next to the file counts even when nothing in it is a valid part, so it's never left behind (health review).
+  const folder = src.endsWith('.md') ? path.join(path.dirname(src), path.basename(src, '.md')) : null;
+  const partsDir = parts.length || (folder && fs.existsSync(folder) && fs.statSync(folder).isDirectory()) ? folder : null;
   // The folder moves whole, so anything in it that isn't a part of this parent (a detached part, broken
   // frontmatter, a nested PRD of its own, any other file) would go along unseen: name it and move nothing.
   const partFiles = new Set(parts.map(p => path.basename(p.path)));

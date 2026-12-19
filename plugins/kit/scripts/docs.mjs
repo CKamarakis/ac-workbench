@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readDecisions } from './decisions.mjs';
-import { prdLink } from './knowledge.mjs';
+import { prdLink, knowledgeRel } from './knowledge.mjs';
 import { renderPage, PAGE_MARK } from './docs-page.mjs';
 import { parseReport } from './report-format.mjs';
 import { deltaRequirements } from './verify.mjs';
@@ -145,9 +145,9 @@ function archiveFolders(dir) {
 const PICTURE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/i;
 
 /** A change's kept pictures as links relative to the docs page (docs-page-pictures D2: linked, never embedded). */
-function pictureLinks(a) {
+function pictureLinks(a, dir) {
   if (!a.pictures?.length) return null;
-  const from = PAGE.slice(0, -1).join('/');
+  const from = docsPage(dir).slice(0, -1).join('/');
   return { folder: a.folder, change: a.change, date: a.date, files: a.pictures.map(f => ({ name: f, src: path.posix.relative(from, `openspec/changes/archive/${a.folder}/pictures/${f}`).split('/').map(encodeURIComponent).join('/') })) };
 }
 
@@ -274,6 +274,9 @@ function frontmatter(text) {
 }
 
 export const PAGE = ['knowledge', 'docs', 'index.html'];
+/** The docs page and the reports-only page, under the project's knowledge folder (spec: knowledge-capture "configurable"). */
+export const docsPage = dir => [...knowledgeRel(dir).split('/'), 'docs', 'index.html'];
+export const reportsPage = dir => [...knowledgeRel(dir).split('/'), 'reports', 'index.html'];
 
 /** Last commit date of a file (git), else its modified date; null when missing. A file with uncommitted changes
  *  (/kit:docs never commits) uses its modified date, so a just-refreshed note isn't reported stale again. */
@@ -288,7 +291,7 @@ function fileDate(dir, file) {
 
 /** Every foundation card path (relative to knowledge/foundations, POSIX), sorted. */
 export function findCards(dir) {
-  const root = path.join(dir, 'knowledge', 'foundations');
+  const root = path.join(dir, knowledgeRel(dir), 'foundations');
   const out = [];
   const walk = d => { for (const e of list(d)) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.md')) out.push(posix(path.relative(root, p))); } };
   walk(root);
@@ -307,7 +310,7 @@ export function scan({ dir }) {
   const archives = archivedChanges(dir);
   const notes = { missing: [], stale: [], noIntro: [] };
   for (const s of specs) {
-    const file = path.join(dir, 'knowledge', 'docs', ...s.path.split('/')) + '.md';
+    const file = path.join(dir, knowledgeRel(dir), 'docs', ...s.path.split('/')) + '.md';
     const date = fileDate(dir, file);
     if (!date) { notes.missing.push(s.path); continue; }
     const intro = parseNote(read(file) ?? '').intro;
@@ -318,7 +321,7 @@ export function scan({ dir }) {
   const pkgs = readPackages(dir);
   let tools = null;
   if (pkgs) {
-    const inv = parseTools(read(path.join(dir, 'knowledge', 'docs', 'tools.md')) ?? '').flatMap(g => g.tools);
+    const inv = parseTools(read(path.join(dir, knowledgeRel(dir), 'docs', 'tools.md')) ?? '').flatMap(g => g.tools);
     const all = [...pkgs.runtime, ...pkgs.dev];
     const listed = new Set(inv.flatMap(t => t.packages.map(x => x.toLowerCase())));
     tools = { unlisted: all.filter(x => !listed.has(x.toLowerCase())).sort(), gone: inv.filter(t => !t.inferred && !t.packages.some(x => all.includes(x))).map(t => t.name) };
@@ -333,7 +336,7 @@ export function scan({ dir }) {
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /** Cheap page check for /kit:next: the archive the page was built from vs the newest archive folder. No spec parsing. */
-export function pageStatus(dir, page = PAGE) {
+export function pageStatus(dir, page = docsPage(dir)) {
   const html = read(path.join(dir, ...page));
   const m = html ? new RegExp(`<meta name="${PAGE_MARK}" content="([^"]*)"`).exec(html) : null;
   const builtFrom = m && m[1] ? unesc(m[1]) : null;
@@ -399,7 +402,7 @@ export function buildModel({ dir }) {
     // Missing sources degrade to a warning row, never a silent "No requirements yet." (spec: living-docs).
     if (text == null) spec.warnings.push('spec could not be read');
     else if (!spec.requirements.length && /^##\s+Requirements\s*$/m.test(lines(text).join('\n'))) spec.warnings.push('no requirements could be read from this spec');
-    const note = parseNote(read(path.join(dir, 'knowledge', 'docs', ...s.path.split('/')) + '.md') ?? '');
+    const note = parseNote(read(path.join(dir, knowledgeRel(dir), 'docs', ...s.path.split('/')) + '.md') ?? '');
     const names = new Set(spec.requirements.map(r => r.name));
     const touched = archives.filter(a => a.specPaths.includes(s.path));
     pages[s.path] = {
@@ -412,7 +415,7 @@ export function buildModel({ dir }) {
       }),
       orphanWhy: note.why.filter(w => !names.has(w.requirement)).map(({ requirement, text }) => ({ requirement, text })),
       // How it looks (docs-page-pictures D1, D3): the newest touching change that kept pictures, the older ones as links.
-      pictures: (() => { const all = touched.map(pictureLinks).filter(Boolean); return all.length ? { newest: all[0], older: all.slice(1) } : null; })(),
+      pictures: (() => { const all = touched.map(a => pictureLinks(a, dir)).filter(Boolean); return all.length ? { newest: all[0], older: all.slice(1) } : null; })(),
       history: touched.map(({ folder, date, change, why }) => ({ folder, date, change, why, ...(reported.has(folder) ? { report: folder } : {}) })),
       undecided: und.filter(u => u.specPath === s.path).map(({ specPath, ...u }) => u),
       warnings: spec.warnings,
@@ -438,14 +441,14 @@ export function buildModel({ dir }) {
   return {
     title: pkgName || path.basename(path.resolve(dir)), builtFrom: archives[0]?.folder ?? null, empty: specs.length === 0, warnings,
     tree, pages,
-    cards: findCards(dir).map(c => parseCard(read(path.join(dir, 'knowledge', 'foundations', ...c.split('/'))), c)),
-    tools: pkgs ? parseTools(read(path.join(dir, 'knowledge', 'docs', 'tools.md')) ?? '') : null,
+    cards: findCards(dir).map(c => parseCard(read(path.join(dir, knowledgeRel(dir), 'foundations', ...c.split('/'))), c)),
+    tools: pkgs ? parseTools(read(path.join(dir, knowledgeRel(dir), 'docs', 'tools.md')) ?? '') : null,
     toolsNote: pkgs ? null : 'No package.json in this project.',
     undecidedByChange,
     reports,
     reportsLocal,
     // Archived changes that touched no spec still belong in the history (spec: living-docs "Missing sources degrade").
-    noSpecChanges: archives.filter(a => !a.specPaths.length).map(a => ({ folder: a.folder, date: a.date, change: a.change, why: a.why, ...(pictureLinks(a) ? { pictures: pictureLinks(a).files } : {}) })),
+    noSpecChanges: archives.filter(a => !a.specPaths.length).map(a => ({ folder: a.folder, date: a.date, change: a.change, why: a.why, ...(pictureLinks(a, dir) ? { pictures: pictureLinks(a, dir).files } : {}) })),
   };
 }
 
@@ -455,10 +458,10 @@ export const REPORTS_PAGE = ['knowledge', 'reports', 'index.html'];
  *  reports now live in the Reports tab (change-reports D12). */
 export function build({ dir }) {
   const m = buildModel({ dir });
-  const file = path.join(dir, ...PAGE);
+  const file = path.join(dir, ...docsPage(dir));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, renderPage(m));
-  const old = path.join(dir, ...REPORTS_PAGE);
+  const old = path.join(dir, ...reportsPage(dir));
   let removed = null, local = null;
   // reports: local -> the reports go to the gitignored reports-only page instead (kit-close D7).
   if (m.reportsLocal) local = writeReportsOnly(dir).rel;
@@ -467,7 +470,7 @@ export function build({ dir }) {
   if (oldText != null && oldText.includes(`<meta name="${PAGE_MARK}"`)) {
     fs.rmSync(old);
     try { fs.rmdirSync(path.dirname(old)); } catch { /* not empty: leave the folder */ }
-    removed = REPORTS_PAGE.join('/');
+    removed = reportsPage(dir).join('/');
   }
   const pages = Object.values(m.pages);
   return {
@@ -481,7 +484,7 @@ export function build({ dir }) {
  *  uses the living docs (knowledge/docs/), else knowledge/reports/index.html with the Reports tab only. Never creates
  *  knowledge/docs/. Returns { file, lines } for the CLI. */
 export function buildReports({ dir }) {
-  if (fs.existsSync(path.join(dir, 'knowledge', 'docs'))) {
+  if (fs.existsSync(path.join(dir, knowledgeRel(dir), 'docs'))) {
     const r = build({ dir });
     return { file: r.file, lines: buildLines(dir, r) };
   }
@@ -493,10 +496,10 @@ export function buildReports({ dir }) {
 function writeReportsOnly(dir) {
   const reports = findReports(dir);
   const pkgName = readPackages(dir)?.name ?? null;
-  const file = path.join(dir, ...REPORTS_PAGE);
+  const file = path.join(dir, ...reportsPage(dir));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, renderPage({ title: pkgName || path.basename(path.resolve(dir)), reportsOnly: true, reports, builtFrom: archiveFolders(dir)[0] ?? null }));
-  return { file, rel: REPORTS_PAGE.join('/'), reports: reports.length };
+  return { file, rel: reportsPage(dir).join('/'), reports: reports.length };
 }
 
 function buildLines(dir, r) {

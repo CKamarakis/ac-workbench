@@ -422,3 +422,25 @@ test('living-docs: Newest pictures shown - links survive # and % in a folder nam
   pic(d, '2026-10-07-a#b%c', 'x.jpg');
   assert.equal(buildModel({ dir: d }).pages.one.pictures.newest.files[0].src, '../../openspec/changes/archive/2026-10-07-a%23b%25c/pictures/x.jpg');
 });
+
+import { buildReports } from '../../plugins/kit/scripts/docs.mjs';
+import { saveReportsSetting } from '../../plugins/kit/scripts/report.mjs';
+
+test('knowledge-capture: a custom knowledge folder holds the docs page, its notes, cards and the reports page', () => {
+  const d = tmp();
+  w(d, '.claude/kit.json', '{"knowledge_dir":"kb"}');
+  w(d, 'openspec/specs/board/spec.md', SPEC('board'));
+  w(d, 'kb/docs/board.md', '# Board\n\n## How it works, roughly\nDrag the notes.\n');
+  w(d, 'kb/foundations/storage.md', '---\ntitle: Local storage\nstatus: active\n---\n## Decision\nKeep it local.\n');
+  const r = build({ dir: d });
+  assert.equal(path.relative(d, r.file).split(path.sep).join('/'), 'kb/docs/index.html');
+  assert.equal(fs.existsSync(path.join(d, 'knowledge')), false);
+  assert.equal(r.counts.cards, 1);
+  assert.match(fs.readFileSync(r.file, 'utf8'), /Drag the notes/);
+  assert.equal(pageStatus(d).exists, true);
+  const e = tmp();
+  w(e, '.claude/kit.json', '{"knowledge_dir":"kb"}');
+  assert.match(buildReports({ dir: e }).lines[0], /^wrote kb\/reports\/index\.html/);
+  saveReportsSetting(e, 'local');
+  assert.match(fs.readFileSync(path.join(e, '.gitignore'), 'utf8'), /^kb\/reports\/$/m);
+});

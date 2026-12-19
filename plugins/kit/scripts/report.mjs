@@ -16,6 +16,7 @@ import { readDecisions } from './decisions.mjs';
 import { COUNTED, JUDGED, CATEGORIES, MODES, SECTIONS, frontBlock, listValue, parseReport } from './report-format.mjs';
 import { reportsSetting } from './docs.mjs';
 import { locate } from './locate.mjs';
+import { knowledgeRel } from './knowledge.mjs';
 
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 const NAME = /^(\d{4}-\d{2}-\d{2}-)?[a-z0-9][a-z0-9-]*$/;
@@ -130,6 +131,8 @@ export function facts({ dir, change }) {
 // ---------- visibility (kit-close D7; spec: change-reports "Report visibility asked once", "Local reports stay out of git")
 
 export const LOCAL_IGNORE = ['# kit: reports kept local (.claude/kit.json "reports": "local")', 'openspec/changes/**/report.md', 'knowledge/reports/'];
+/** The same lines for a project, with its own knowledge folder. */
+export const localIgnore = dir => [LOCAL_IGNORE[0], LOCAL_IGNORE[1], `${knowledgeRel(dir)}/reports/`];
 
 /** Is the GitHub repo behind `origin` public? 'public', 'private' or 'unknown' (no gh, no GitHub remote, an error). */
 export function repoVisibility(dir, run = (cmd, args) => spawnSync(cmd, args, { cwd: dir, encoding: 'utf8', timeout: 20000 })) {
@@ -154,6 +157,7 @@ export function trackedReports(dir) {
 /** Saves `reports` in .claude/kit.json and keeps .gitignore in step: local adds LOCAL_IGNORE, commit removes it. */
 export function saveReportsSetting(dir, value) {
   if (value !== 'commit' && value !== 'local') throw new Error('--reports must be commit or local');
+  const L = localIgnore(dir);
   const stampFile = path.join(dir, '.claude', 'kit.json');
   let stamp = {};
   try { stamp = JSON.parse(fs.readFileSync(stampFile, 'utf8')); } catch { /* none yet */ }
@@ -167,13 +171,13 @@ export function saveReportsSetting(dir, value) {
   let changed = false, next = ign;
   // The kit's block: its comment line and the kit lines right under it. Only that block is ever removed, so a
   // matching line the user wrote elsewhere stays.
-  const head = lines.indexOf(LOCAL_IGNORE[0]);
-  if (value === 'local' && !LOCAL_IGNORE.slice(1).every(l => lines.includes(l))) {
-    next = ign.replace(/\s*$/, ign.trim() ? eol + eol : '') + LOCAL_IGNORE.filter(l => !lines.includes(l)).join(eol) + eol;
+  const head = lines.indexOf(L[0]);
+  if (value === 'local' && !L.slice(1).every(l => lines.includes(l))) {
+    next = ign.replace(/\s*$/, ign.trim() ? eol + eol : '') + L.filter(l => !lines.includes(l)).join(eol) + eol;
     changed = true;
   } else if (value === 'commit' && head >= 0) {
     let end = head + 1;
-    while (end < lines.length && LOCAL_IGNORE.slice(1).includes(lines[end])) end++;
+    while (end < lines.length && L.slice(1).includes(lines[end])) end++;
     next = lines.filter((_, i) => i < head || i >= end).join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '\n').replace(/\n/g, eol);
     changed = true;
   }

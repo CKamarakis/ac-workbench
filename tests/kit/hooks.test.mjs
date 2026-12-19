@@ -488,3 +488,13 @@ test('a lock file left by a killed run doesn\'t switch the check off', () => {
   assert.match(archiveX(d), /code changed after/);
   assert.deepEqual(fs.readdirSync(path.join(d, '.git')).filter(f => f.startsWith('kit-code-index-')), []);
 });
+
+test('quality-gates: Archive by git mv is checked like mv', () => {
+  const d = kitProject();
+  assert.match(gate(bash('git mv openspec/changes/add-x openspec/changes/archive/2026-11-28-add-x'), d), /has no verify report/);
+  assert.match(gate(bash('git -c core.quotepath=false mv -k openspec/changes/add-x openspec/changes/archive/2026-11-28-add-x'), d), /has no verify report/);
+  assert.match(gate({ tool_name: 'PowerShell', tool_input: { command: 'git mv openspec\\changes\\add-x openspec\\changes\\archive\\2026-11-28-add-x' } }, d), /has no verify report/);
+  assert.equal(gate(bash('git commit -m "mv openspec/changes/add-x openspec/changes/archive/x"'), d), null);
+  runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
+  assert.equal(gate(bash('git mv openspec/changes/add-x openspec/changes/archive/2026-11-28-add-x'), d), null);
+});

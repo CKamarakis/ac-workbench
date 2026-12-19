@@ -327,3 +327,21 @@ test('change-close: from the main checkout, a change archived in its worktree is
   assert.equal(f.change, 'add-y');
   assert.match(f.archivedIn ?? '', /worktrees\/add-y$/);
 });
+
+import { setVisibility as healthVisibility } from '../../plugins/kit/scripts/health.mjs';
+
+test('change-close: the health pages lines and a custom knowledge folder count as the kit\'s own', () => {
+  const d = repo();
+  w(d, '.claude/kit.json', '{"knowledge_dir":"kb"}');
+  w(d, '.gitignore', 'node_modules/\n');
+  git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'app');
+  archive(d, 'add-x');
+  healthVisibility(d, 'local'); // what the first health page writes
+  saveReportsSetting(d, 'local');
+  w(d, 'kb/docs/index.html', '<html></html>');
+  const f = facts({ dir: d, change: 'add-x' });
+  assert.ok(f.uncommitted.own.includes('.gitignore'), JSON.stringify(f.uncommitted));
+  assert.ok(f.uncommitted.own.includes('kb/docs/index.html'));
+  assert.match(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /^kb\/health\/$/m);
+  assert.match(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), /^kb\/reports\/$/m);
+});

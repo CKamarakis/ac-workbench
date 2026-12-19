@@ -9,10 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { findChange, LOCAL_IGNORE } from './report.mjs';
+import { findChange, localIgnore } from './report.mjs';
+import { localIgnore as healthIgnore } from './health.mjs';
 import { readState, result } from './verify.mjs';
 import { readDecisions } from './decisions.mjs';
-import { knowledgeDir } from './knowledge.mjs';
+import { knowledgeDir, knowledgeRel } from './knowledge.mjs';
 import { parseRoadmap } from './roadmap.mjs';
 import { closeFacts as pictureFacts } from './visual.mjs';
 
@@ -79,12 +80,13 @@ export function pushTarget(dir, { branch, named, kit }) {
   return { branch, target, source, remote, ahead, reason: null };
 }
 
-/** True when the uncommitted .gitignore change only adds or removes the kit's own reports lines (decision D7). */
-function kitOnlyIgnore(top, file) {
+/** True when the uncommitted .gitignore change only adds or removes the kit's own lines for reports and health pages (decision D7). */
+function kitOnlyIgnore(top, file, project = top) {
   const d = git(top, ['diff', 'HEAD', '--', file]);
   if (d == null) return false;
   const changed = d.split(/\r?\n/).filter(l => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l)).map(l => l.slice(1).trim()).filter(Boolean);
-  return changed.length > 0 && changed.every(l => LOCAL_IGNORE.includes(l));
+  const kit = [...localIgnore(project), ...healthIgnore(project)];
+  return changed.length > 0 && changed.every(l => kit.includes(l));
 }
 
 /** Uncommitted paths (repo-relative), split into the close's own (the change, specs, roadmap, docs, reports, kit settings) and others. */
@@ -93,15 +95,15 @@ function uncommitted(top, project, c) {
   const pre = posix(path.relative(top, project));
   const at = p => (pre ? `${pre}/${p}` : p);
   const k = posix(path.relative(top, knowledgeDir(project)));
-  // The docs and reports pages are always under knowledge/ (docs.mjs PAGE), the roadmap under the stamp's folder.
-  const mine = [`${k}/roadmaps/`, ...['knowledge/docs/', 'knowledge/reports/', '.claude/kit.json'].map(at)];
+  // The roadmap, docs page and reports page are all under the stamp's knowledge folder (docs.mjs docsPage).
+  const mine = [`${k}/roadmaps/`, `${k}/docs/`, `${k}/reports/`, at('.claude/kit.json')];
   if (c) mine.push(...[`openspec/changes/${c.change}/`, `openspec/changes/archive/${c.folder}/`, 'openspec/specs/'].map(at));
   const own = [], other = [];
   for (const line of out.split(/\r?\n/).filter(Boolean)) {
     let p = line.slice(3).replace(/^"|"$/g, '');
     if (p.includes(' -> ')) p = p.split(' -> ')[1];
     // Working pictures of a visual check are never the close's own, even when .gitignore misses them (verify V1).
-    const kits = !WORKING_PICTURES.test(p) && (mine.some(m => p === m || p.startsWith(m)) || (p === at('.gitignore') && kitOnlyIgnore(top, p)));
+    const kits = !WORKING_PICTURES.test(p) && (mine.some(m => p === m || p.startsWith(m)) || (p === at('.gitignore') && kitOnlyIgnore(top, p, project)));
     (kits ? own : other).push(p);
   }
   return { own, other };
@@ -215,7 +217,7 @@ export function facts({ dir, change, pushTo }) {
     merge,
     push,
     roadmap,
-    docs: fs.existsSync(path.join(dir, 'knowledge', 'docs')) ? 'knowledge/docs/index.html' : null,
+    docs: fs.existsSync(path.join(dir, knowledgeRel(dir), 'docs')) ? `${knowledgeRel(dir)}/docs/index.html` : null,
     report: reportKept ? `${c.rel}/report.md` : null,
     reports: kit.reports ?? null,
     pictures,

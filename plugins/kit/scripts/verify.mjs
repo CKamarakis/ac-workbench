@@ -85,10 +85,15 @@ const SRC = /^(src|app)\/.*\.(ts|tsx|js|jsx)$/;
 const isTest = f => /\.(test|spec)\.(ts|tsx|js|jsx|mjs|cjs)$/.test(f) || /(^|\/)(__tests__|tests?)\//.test(f);
 const isSource = f => SRC.test(f) && !isTest(f) && !/\.d\.ts$/.test(f) && !/(^|\/)[^/]*\.config\.[^/]+$/.test(f);
 
-/** The commit the change started from: merge-base with main/master, else the change folder's first commit. */
+/** The commit the change started from: merge-base with main/master, else the change folder's first commit. Working on
+ *  main makes the merge-base HEAD itself, which would hide every committed file: then the change folder's first commit
+ *  is used too, so files committed straight to main still count (health review finding). */
 export function baseCommit(dir, change) {
-  return git(dir, ['merge-base', 'HEAD', 'main']) ?? git(dir, ['merge-base', 'HEAD', 'master'])
-    ?? ((git(dir, ['log', '--reverse', '--format=%H', '--', `openspec/changes/${change}`]) ?? '').split('\n')[0] || null);
+  const first = () => (git(dir, ['log', '--reverse', '--format=%H', '--', `openspec/changes/${change}`]) ?? '').split('\n')[0] || null;
+  const mb = git(dir, ['merge-base', 'HEAD', 'main']) ?? git(dir, ['merge-base', 'HEAD', 'master']);
+  const onMain = ['main', 'master'].includes(git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']));
+  if (mb && onMain && mb === git(dir, ['rev-parse', 'HEAD'])) return first() ?? mb;
+  return mb ?? first();
 }
 
 export function changedFiles(dir, change) {
@@ -205,9 +210,7 @@ export function docsScan({ dir, change }) {
   let receipt = null;
   try { receipt = receiptItems(fs.readFileSync(path.join(cdir, 'apply.md'), 'utf8')); } catch { /* no receipt */ }
 
-  // Working on main makes the merge-base HEAD itself; then compare with the commit that first added the change.
-  let base = baseCommit(dir, change);
-  if (base && base === git(dir, ['rev-parse', 'HEAD'])) base = (git(dir, ['log', '--reverse', '--format=%H', '--', `openspec/changes/${change}`]) ?? '').split('\n')[0] || null;
+  const base = baseCommit(dir, change); // on main: the commit that first added the change
   const before = base ? (depsAt(git(dir, ['show', `${base}:package.json`]) ?? '') ?? {}) : null;
   let now = null;
   try { now = depsAt(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { /* no package.json */ }

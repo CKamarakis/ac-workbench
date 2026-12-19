@@ -420,3 +420,30 @@ test('visual-check 1.4: re-sync adds the working pictures line to an older kit b
   assert.match(a.content, /^node_modules\/$/m);
   assert.equal(a.content.match(/^# kit:start/gm).length, 1, "block replaced, not appended");
 });
+
+test('re-sync keeps settings other skills saved in .claude/kit.json, and an unchanged stamp in another key order is "same"', () => {
+  const d = tmp();
+  const first = JSON.parse(act(plan(d), '.claude/kit.json').content);
+  fs.mkdirSync(path.join(d, '.claude'), { recursive: true });
+  const saved = { reports: 'local', close: { push_to: 'dev' }, health: { pages: 'commit', max_lines: 800 }, ...first };
+  fs.writeFileSync(path.join(d, '.claude', 'kit.json'), JSON.stringify(saved, null, 2));
+  const a = act(plan(d), '.claude/kit.json');
+  assert.equal(a.action, 'same');
+  const next = JSON.parse(act(plan(d, { version: '9.9.10' }), '.claude/kit.json').content);
+  assert.deepEqual([next.reports, next.close, next.health], ['local', { push_to: 'dev' }, { pages: 'commit', max_lines: 800 }]);
+  assert.equal(next.kit_version, '9.9.10');
+});
+
+test('a kit.json with a BOM is read; one that is not valid JSON is never overwritten without a yes', () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(d, '.claude', 'kit.json'), '﻿{"knowledge_dir":"kb","reports":"local"}');
+  const p = plan(d);
+  assert.equal(p.knowledgeDir, 'kb');
+  assert.equal(JSON.parse(act(p, '.claude/kit.json').content).reports, 'local');
+  fs.writeFileSync(path.join(d, '.claude', 'kit.json'), '{"knowledge_dir":"kb",}');
+  const b = act(plan(d), '.claude/kit.json');
+  assert.equal(b.action, 'differs'); // asks, where "create" would write it without asking
+  assert.match(b.reason, /isn't valid JSON/);
+  assert.match(b.diff, /"knowledge_dir":"kb",\}/);
+});

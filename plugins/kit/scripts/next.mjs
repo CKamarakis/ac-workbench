@@ -10,7 +10,7 @@ import { laneMap } from './lanes.mjs';
 import { loadRegistry } from './setup.mjs';
 import { locate, pathWith } from './locate.mjs';
 import { knowledgeDir, listKnowledge, prdLink, withoutSection } from './knowledge.mjs';
-import { pageStatus, REPORTS_PAGE } from './docs.mjs';
+import { pageStatus, reportsPage } from './docs.mjs';
 import { verifyStatus } from './verify.mjs';
 import { decisionStatus, openLine, archivedOpen, archivedLine } from './decisions.mjs';
 import { readLooseEnds, isOpen as looseOpen } from './loose-ends.mjs';
@@ -498,7 +498,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // An openspec/ folder with no answer from the CLI means the program is missing or failed, not "not set up" (health check 2026-12-18).
   const openspec = fs.existsSync(path.join(dir, 'openspec')) ? (openspecJson('list --json', dir) ?? { root: null, changes: [], unavailable: locate('openspec') ? 'failed' : 'missing' }) : { root: null, changes: [] };
   let docs = null;
-  try { docs = docsLine(pageStatus(dir), pageStatus(dir, REPORTS_PAGE)); } catch { /* no docs reminder */ }
+  try { docs = docsLine(pageStatus(dir), pageStatus(dir, reportsPage(dir))); } catch { /* no docs reminder */ }
   let track = null, activeMilestones = [];
   try {
     const p = parseRoadmap(knowledgeDir(dir));

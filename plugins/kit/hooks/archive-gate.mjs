@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyStatus } from '../scripts/verify.mjs';
+import { knowledgeRel } from '../scripts/knowledge.mjs';
 import { decisionStatus, openLine } from '../scripts/decisions.mjs';
 import { isKitProject, projectDir as hookDir } from './kit-project.mjs';
 
@@ -130,6 +131,15 @@ export function archiveRefs(command, shell = 'Bash') {
     out.push(...openspecRuns(PRINTERS.includes(verb) ? printerRuns(seg, ps) : seg).map(name => ({ name, root: base })));
     if (CDS.includes(verb)) { const to = ws.slice(1).find(w => !w.startsWith('-')); if (to) base = slash(join(base, to)); continue; }
     if (MOVERS.includes(verb)) out.push(...moved(ws, base));
+    // `git mv` moves a change into the archive like mv does; git's own options (-C <dir>, -c <x>) come before it.
+    if (/^git(\.exe)?$/.test(verb)) {
+      let i = 1, root = base;
+      for (; i < ws.length && ws[i].startsWith('-'); i++) {
+        if (ws[i] === '-C') root = slash(join(root, ws[++i] ?? ''));
+        else if (ws[i] === '-c' || ws[i] === '--git-dir' || ws[i] === '--work-tree') i++;
+      }
+      if ((ws[i] ?? '').toLowerCase() === 'mv') out.push(...moved(ws.slice(i), root));
+    }
   }
   const seen = new Set();
   return out.filter(r => r.name && !seen.has(`${r.root}\n${r.name}`) && seen.add(`${r.root}\n${r.name}`));
@@ -184,7 +194,7 @@ export function reminder(event, projectDir) {
   // kit-close D3 (spec: quality-gates "Docs page rebuild at archive"): suggest /kit:close, which rebuilds the docs page.
   // With the kit's lifecycle action in the OpenSpec config, the archive workflow offers it itself; a plain
   // `openspec archive` doesn't, and the hook can't tell the two apart, so the line says when to skip it.
-  const docs = fs.existsSync(path.join(projectDir, 'knowledge', 'docs')) ? ' It rebuilds the docs page (this project uses the living docs),' : ' It';
+  const docs = fs.existsSync(path.join(projectDir, knowledgeRel(projectDir), 'docs')) ? ' It rebuilds the docs page (this project uses the living docs),' : ' It';
   const what = `${docs} updates the roadmap, offers a report, commits, then asks once before merging back, pushing and removing the worktree.`;
   parts.push(hasCloseAction(projectDir)
     ? `Kit reminder: after the archive (spec sync), if OpenSpec's archive workflow didn't already offer the kit's close action, suggest /kit:close ${change} to the user.${what}`

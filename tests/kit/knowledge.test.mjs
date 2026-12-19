@@ -780,3 +780,16 @@ test('a BOM before the frontmatter is ignored (health trial F02)', () => {
   assert.equal(fm.data.title, 'T');
   assert.equal(fm.data.status, 'Draft');
 });
+
+test('prd-parts: moving a PRD whose folder holds no valid part refuses too, so the folder is never left behind', () => {
+  const d = tmp();
+  put(d, 'knowledge/prds/acme-v1.md', parent({ status: 'Shipped' }));
+  put(d, 'knowledge/prds/acme-v1/part-b.md', fmText({ title: 'Detached', status: 'Building', change: 'x' }));
+  const res = kcli(d, 'move', '--from', 'prds/acme-v1.md', '--to', 'archive');
+  assert.equal(res.status, 3);
+  assert.match(res.stdout, /aren't its parts[\s\S]*prds\/acme-v1\/part-b\.md/);
+  assert.ok(fs.existsSync(path.join(d, 'knowledge/prds/acme-v1.md')));
+  // A PRD with no folder of that name still moves.
+  put(d, 'knowledge/prds/other.md', parent({ status: 'Shipped' }));
+  assert.equal(kcli(d, 'move', '--from', 'prds/other.md', '--to', 'archive').status, 0);
+});

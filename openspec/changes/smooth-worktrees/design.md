@@ -51,10 +51,17 @@ Order, stopping at the first refusal with a plain message:
 1. Refuse when the session's folder is inside the worktree (Windows can't delete it): "Run ExitWorktree first."
 2. Refuse when `git status --porcelain` in the worktree lists anything, and name the files.
 3. If `node_modules` is a link, remove the link only (`fs.unlinkSync`, never a recursive delete).
-4. Delete `.next` with `fs.rmSync` (recursive, retries). Node's file calls handle long Windows paths, where git's don't without `core.longpaths` (**unverified**, task 1.4 tests a path over 260 characters).
+4. Delete `.next` with `fs.rmSync` (recursive, retries). Node's file calls handle long Windows paths, where git's don't without `core.longpaths`. Checked 2026-12-19 on Windows 11: with a 416-character path in `.next`, plain `git worktree remove` failed with "Filename too long", dropped the worktree from its list and left the folder. The script deleted the same tree (task 1.4 test).
 5. `git worktree remove <path>` without `--force`. If git dropped the worktree from its list but left the folder, delete the folder with `fs.rmSync`.
 6. `git branch -d wt/<name>` (never `-D`). A branch that isn't merged stays, and the message says so.
 - A locked file: report the error and the file, and say a running dev server or terminal may hold it.
+- **Leftover:** a folder `.claude/worktrees/<change>` that git no longer lists (it failed half-way, as above) is removed the same way, link first, when `--change` names it. Git deletes the worktree's `.git` file before it fails, so the folder's place is the only mark.
+- Lockfiles are compared with line endings ignored: in the trial, git checked the worktree's copy out with CRLF while the main checkout had LF.
+
+### D8. A small skill is the entry point
+
+- The routing block lives in each project's CLAUDE.md, where `${CLAUDE_PLUGIN_ROOT}` isn't filled in. Projects reach kit scripts only through skills (as `/kit:visual-check` does).
+- So `/kit:worktree` is a thin skill: the two commands, what to tell the user, and never a forced fallback. Found while building, not in the first plan.
 
 ### D6. Archive gate: quoted text counts only when it goes to a shell
 

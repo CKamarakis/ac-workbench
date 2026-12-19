@@ -16,4 +16,4 @@ One kit step sets up a worktree (dependencies, env file, generated types) and re
 
 ## Notes
 
-Now: Plan written (smooth-worktrees), waiting for the user's OK to build
+Now: Built (smooth-worktrees): script, skill, gate, ready. Left: isolation check of .kit-tmp, verify

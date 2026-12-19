@@ -1,0 +1,38 @@
+# Eval cases for /kit:worktree (spec: worktrees). Scripts run for real in the sandbox.
+skill: worktree
+vars:
+  wt: '{{kit}}/scripts/worktree.mjs'
+
+cases:
+  - id: add-sets-up
+    description: A new worktree gets the main checkout's ignored env file and the review folder, and git sees nothing new
+    setup:
+      git_init: true
+      files:
+        .gitignore: ".env.local\n"
+        README.md: "x\n"
+    input:
+      run: git add -A && git -c user.name=t -c user.email=t@t commit -qm init && printf 'KEY=1\n' > .env.local && node "{{wt}}" add --dir . --change add-x
+    checks:
+      - { kind: file-exists, path: .claude/worktrees/add-x/.env.local }
+      - { kind: file-exists, path: .claude/worktrees/add-x/.kit-tmp/.gitignore }
+      - { kind: command-exit, command: 'git -C .claude/worktrees/add-x status --porcelain', stdout_match: '^$' }
+
+  - id: remove-refuses-untracked
+    description: Removal names an untracked file and removes nothing
+    setup:
+      git_init: true
+      files:
+        README.md: "x\n"
+    input:
+      run: git add -A && git -c user.name=t -c user.email=t@t commit -qm init && node "{{wt}}" add --dir . --change add-x && printf 'x' > .claude/worktrees/add-x/notes.md
+    checks:
+      - { kind: command-exit, command: 'node "{{wt}}" remove --dir . --change add-x', expect: 1, stdout_match: 'notes\.md' }
+      - { kind: file-exists, path: .claude/worktrees/add-x/notes.md }
+
+  - id: skill-never-forces
+    description: The skill runs the script through CLAUDE_PLUGIN_ROOT and forbids forced removal as a fallback
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/worktree/SKILL.md', pattern: '\$\{CLAUDE_PLUGIN_ROOT\}/scripts/worktree\.mjs' }
+      - { kind: content-match, path: '{{kit}}/skills/worktree/SKILL.md', pattern: 'Never fall back to `git worktree remove --force`' }
+      - { kind: content-match, path: '{{kit}}/skills/worktree/SKILL.md', pattern: ';', negate: true }

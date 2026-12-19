@@ -1,0 +1,84 @@
+{
+  "skill": "worktree",
+  "date": "2026-12-19T14:50:05.089Z",
+  "setup": "default",
+  "interventions": 0,
+  "duration_ms": 1701,
+  "summary": {
+    "pass": 3,
+    "fail": 0,
+    "pending": 0
+  },
+  "cases": [
+    {
+      "id": "add-sets-up",
+      "outcome": "pass",
+      "duration_ms": 787,
+      "checks": [
+        {
+          "kind": "file-exists",
+          "pass": true,
+          "detail": ".claude/worktrees/add-x/.env.local exists"
+        },
+        {
+          "kind": "file-exists",
+          "pass": true,
+          "detail": ".claude/worktrees/add-x/.kit-tmp/.gitignore exists"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": [],
+      "input": {
+        "status": 0
+      }
+    },
+    {
+      "id": "remove-refuses-untracked",
+      "outcome": "pass",
+      "duration_ms": 912,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 1 (expected 1)"
+        },
+        {
+          "kind": "file-exists",
+          "pass": true,
+          "detail": ".claude/worktrees/add-x/notes.md exists"
+        }
+      ],
+      "rubric": [],
+      "input": {
+        "status": 0
+      }
+    },
+    {
+      "id": "skill-never-forces",
+      "outcome": "pass",
+      "duration_ms": 2,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/worktree/SKILL.md matches /\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/worktree\\.mjs/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/worktree/SKILL.md matches /Never fall back to `git worktree remove --force`/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/worktree/SKILL.md does not match /;/"
+        }
+      ],
+      "rubric": []
+    }
+  ]
+}

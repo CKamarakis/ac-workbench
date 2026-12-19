@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Worktree setup in one command
-The kit SHALL offer one command that creates a build worktree at `.claude/worktrees/<change>` on branch `wt/<change>` and sets it up, and one that sets up an existing worktree. Setup SHALL make the dependencies usable, copy the main checkout's gitignored `.env*` files the worktree lacks, run `next typegen` in a Next.js project, and print the worktree's full path.
+The kit SHALL offer, through the `/kit:worktree` skill, one command that creates a build worktree at `.claude/worktrees/<change>` on branch `wt/<change>` and sets it up, and one that sets up an existing worktree. Setup SHALL make the dependencies usable, copy the main checkout's gitignored `.env*` files the worktree lacks, run `next typegen` in a Next.js project, and print the worktree's full path.
 
 #### Scenario: New worktree for a change
 - **GIVEN** a project whose main checkout has `node_modules`, a lockfile and a gitignored `.env.local`
@@ -70,6 +70,11 @@ The kit SHALL offer one command that removes a worktree and its branch without f
 #### Scenario: Session inside the worktree
 - **WHEN** remove runs from inside the worktree
 - **THEN** it says to run `ExitWorktree` first and removes nothing
+
+#### Scenario: Leftover after git failed
+- **GIVEN** git dropped `.claude/worktrees/add-x` from its list after "Filename too long" and left the folder, with a linked `node_modules`
+- **WHEN** the agent runs `worktree.mjs remove --change add-x`
+- **THEN** the folder and the merged branch are gone, and the main checkout's `node_modules` is untouched
 
 #### Scenario: Branch not merged
 - **GIVEN** `wt/add-x` has commits the current branch doesn't

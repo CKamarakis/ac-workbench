@@ -184,6 +184,7 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | `/kit:ready` | Before apply: ask the open decisions in one batch, pick the build safeguards. For a web app's screens, it first shows the components you already have that fit. Never blocks |
 | `/kit:design-system` | Web apps: one first run that writes or tidies DESIGN.md (with Impeccable), lists your reusable components with their files, and finds things built twice. You sort them in one reply: same thing, variant or different. Merges go to loose ends, to build later. It never changes app code |
 | `/kit:visual-check` | Web apps: after the build (asked once at the start of apply) or when you say "check how it looks". Claude takes desktop and phone pictures of the changed screens, fixes clear layout mistakes, asks you about taste, reports what doesn't match the spec, and shows it all on a local page. You keep up to 3 pictures at `/kit:close` |
+| `/kit:worktree` | Builds in a worktree: one command sets it up (packages, `.env` files, Next.js types) and one removes it safely on Windows, never forced |
 | `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
 | `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
 | `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided, and how it looks in the pictures kept at close) and Reports. Each tab has its own search |

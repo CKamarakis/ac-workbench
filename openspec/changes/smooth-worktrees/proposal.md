@@ -18,10 +18,11 @@ A month of building Acme in worktrees showed where they still hurt (private tria
   - `add --change <name>`: creates `.claude/worktrees/<name>` on branch `wt/<name>`, then sets it up.
   - `setup`: links the main checkout's `node_modules` when the lockfile is the same (otherwise installs), copies the gitignored `.env*` files the worktree lacks, and runs `next typegen` in a Next.js project.
   - `remove`: removes a worktree safely on Windows. It unlinks `node_modules` without following it, deletes `.next` with Node (long paths, retries), then runs `git worktree remove` and `git branch -d`. Never forced.
+- **New skill `/kit:worktree`:** the entry point to the script, because the routing block in a project's CLAUDE.md can't name a kit script's path (design D8).
 - **Review diff location:** `.kit-tmp/` in the worktree root, a folder that ignores itself. `setup` creates it.
 - **Archive gate:** quoted text and heredoc bodies count only when they are handed to a shell (`bash -c`, `pwsh -Command`, `cmd /c`, `eval`, `bash <<EOF`).
 - **`/kit:ready`:** runs `openspec validate <name> --strict` every time, and splits a requirement that is too long.
-- **Routing block:** the worktree rule uses `worktree.mjs add` and `worktree.mjs remove`.
+- **Routing block:** the worktree rule uses `/kit:worktree` to set up and to remove.
 
 ```
 /openspec-apply-change (worktree chosen)
@@ -49,7 +50,7 @@ merge back
 
 ## Impact
 
-- Code: new `plugins/kit/scripts/worktree.mjs`, `plugins/kit/hooks/archive-gate.mjs`, `plugins/kit/scripts/lanes.mjs`, `plugins/kit/skills/ready/SKILL.md` (step 8 only).
+- Code: new `plugins/kit/scripts/worktree.mjs` and `plugins/kit/skills/worktree/SKILL.md` (with `evals/worktree/cases.yaml` and a README row), `plugins/kit/hooks/archive-gate.mjs`, `plugins/kit/scripts/lanes.mjs`, `plugins/kit/skills/ready/SKILL.md` (step 8 only).
 - Tests: new `tests/kit/worktree.test.mjs`, plus `hooks.test.mjs`, `lanes.test.mjs` and the routing golden file.
 - Not in this change (owned by M35, kept as loose ends):
   - `close.mjs` should call `worktree.mjs remove`.

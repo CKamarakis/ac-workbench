@@ -18,6 +18,7 @@
     "roadmap",
     "status",
     "loose-ends",
+    "health",
     "assess",
     "kit-issues"
   ],
@@ -96,6 +97,11 @@
       "when": "I left small things behind, or want to see or clean up what is left",
       "phase": "loose-ends",
       "use": "/kit:loose-ends"
+    },
+    {
+      "when": "I want to know how healthy the project is, what's getting worse, or whether it's time to refactor",
+      "phase": "health",
+      "use": "/kit:health"
     },
     {
       "when": "I want a check-up of this project's Claude Code setup",
@@ -444,6 +450,7 @@
         "roadmap",
         "status",
         "loose-ends",
+        "health",
         "assess",
         "kit-issues"
       ],
@@ -458,6 +465,7 @@
         "roadmap": "/kit:roadmap",
         "status": "/kit:status",
         "loose-ends": "/kit:loose-ends",
+        "health": "/kit:health",
         "assess": "/kit:harness-review",
         "kit-issues": "github.com/CKamarakis/ac-workbench/issues"
       },

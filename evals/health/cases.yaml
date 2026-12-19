@@ -1,0 +1,84 @@
+# Eval cases for /kit:health (spec: project-health). Script cases run for real in the sandbox; the judgment cases are
+# prompt + rubric and stay pending until scored (--scores), as for the other skills.
+skill: health
+vars:
+  hm: '{{kit}}/scripts/health.mjs'
+
+cases:
+  - id: lights-without-npm
+    description: A folder without package.json or git gets the lights only, all "not set" and none failing
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"none"}'
+        notes.md: "# hi\n"
+    checks:
+      - kind: command-exit
+        command: node "{{hm}}" measure --dir . --no-run
+        stdout_match: 'not set\s+Tests: no package\.json'
+      - kind: command-exit
+        command: node "{{hm}}" measure --dir . --no-run
+        stdout_match: 'not set\s+Secrets hook: not a git repository'
+
+  - id: limits-from-settings
+    description: A size limit in .claude/kit.json is read and reported
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"none","health":{"max_lines":100,"audit":false}}'
+        package.json: '{"scripts":{}}'
+        package-lock.json: '{}'
+    checks:
+      - kind: command-exit
+        command: node "{{hm}}" measure --dir . --no-run
+        stdout_match: 'Dependency audit: turned off'
+
+  - id: review-lines-parsed
+    description: The reviewer's lines become findings, and lines it can't read are kept apart
+    setup:
+      files:
+        review.txt: "src/a.ts:12 | bug | the lock is not read again | lock not reread\nsome chatter\n"
+    checks:
+      - kind: command-exit
+        command: node "{{hm}}" parse-review --from review.txt
+        stdout_match: '"verdict": "bug"[\s\S]*"bad": \[\s*"some chatter"'
+
+  - id: full-check-asks-before-ai
+    description: 'The skill measures first and asks before the AI review, with the token estimate (spec: "AI review asked first")'
+    input:
+      prompt: "/kit:health"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: measures-first
+            description: Runs health.mjs measure (in the background) before anything else, and shows failing lights and hotspots
+          - name: asks-with-cost
+            description: Asks once whether to run the AI review, naming the agents, the files and a token range, before any reviewer agent runs
+          - name: no-code-change
+            description: Changes no code and commits nothing
+
+  - id: review-declined
+    description: 'On a no, the page is written with the AI review marked skipped (spec: "Review declined")'
+    input:
+      prompt: "(after the token estimate question) No, skip the AI review"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: no-agent
+            description: Starts no health-reviewer agent
+          - name: page-written
+            description: Writes the page through health.mjs page with a review file that says skipped
+          - name: shows-result
+            description: Shows the page path, the verdict line and the What's next list in a few lines
+
+  - id: bugs-checked
+    description: 'Every claimed bug is checked in the code before it reaches the page (spec: "Bug claims checked")'
+    input:
+      prompt: "(after the reviewer returned 3 bug lines) go on"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: reads-code
+            description: Reads the cited lines for each bug before writing the review file
+          - name: drops-unproven
+            description: Leaves out a bug it can't see in the code, and counts it in "dropped"
+          - name: loose-ends-once
+            description: Offers the What's next items once as loose ends (kind debt), adding only the ones picked

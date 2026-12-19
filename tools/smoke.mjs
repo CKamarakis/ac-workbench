@@ -171,6 +171,11 @@ function main() {
     { name: 'report: build (Reports tab)', ...node('scripts/report.mjs', ['build', ...d]), expect: { line: /wrote knowledge\/docs\/index\.html: .*1 report$/m } },
     { name: 'report: on the docs page', ...local('check the Reports tab', () => { const html = fs.readFileSync(path.join(proj, 'knowledge', 'docs', 'index.html'), 'utf8'); if (!/data-report="\d{4}-\d{2}-\d{2}-smoke-change"/.test(html) || !html.includes('data-tab="reports"')) throw new Error('report not in the Reports tab'); }) },
     { name: 'harness: scan', ...node('scripts/harness.mjs', ['scan', ...d]), expect: { line: /routing block: current/ } },
+    // project-health-check 4.4: the measured part and the page, end to end, without running tests or the AI review (spec: project-health)
+    { name: 'health: measure', ...node('scripts/health.mjs', ['measure', ...d, '--no-run']), expect: { line: /Verify reports: 1 of 1 archived changes have a passing report/ } },
+    { name: 'health: measure file', ...local('write health-measure.json', () => { const r = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'health.mjs'), 'measure', ...d, '--no-run', '--json'], { cwd: proj, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); fs.writeFileSync(path.join(proj, 'health-measure.json'), r.stdout); fs.writeFileSync(path.join(proj, 'health-review.json'), '{"skipped":true,"reason":"smoke test"}'); }) },
+    { name: 'health: review plan', ...node('scripts/health.mjs', ['review-plan', ...d, '--measure', 'health-measure.json']), expect: { line: /AI review: 1 agent\(s\), about [\d,]+ to [\d,]+ tokens/ } },
+    { name: 'health: page (local by default)', ...node('scripts/health.mjs', ['page', ...d, '--measure', 'health-measure.json', '--review', 'health-review.json']), expect: { line: /^(?=[\s\S]*wrote knowledge\/health\/\d{4}-\d{2}-\d{2}\.md \(first check\))(?=[\s\S]*kept local)/ } },
     // roadmap-structure 5.1: the optional roadmap, end to end (spec: roadmap)
     { name: 'roadmap: none yet', ...node('scripts/roadmap.mjs', ['check', ...d]), expect: { line: /No roadmap here \(optional\)/ } },
     { name: 'roadmap: new', ...node('scripts/roadmap.mjs', ['new', ...d]), expect: { line: /created roadmaps\//, file: 'knowledge/roadmaps/roadmap.md' } },

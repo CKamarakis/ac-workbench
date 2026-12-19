@@ -477,7 +477,9 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
       if (t.required) items.push({ id, level: policy.missing_required === 'hard' ? 'HARD' : 'ADVISORY', what: `required test script "${t.script}" is missing from package.json`, source: 'tests' });
       continue;
     }
+    const started = Date.now();
     const r = run(`npm run ${t.script}`, dir);
+    const seconds = Math.round((Date.now() - started) / 1000); // read by /kit:health for the test time budget
     const level = t.required ? 'HARD' : 'ADVISORY';
     if (r.timedOut) {
       const ran = `ran out after ${TEST_TIMEOUT_MINUTES} min`, tail = failureDetail(r.out);
@@ -486,7 +488,7 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
       continue;
     }
     const ok = r.status === 0;
-    tests.push({ script: t.script, required: !!t.required, result: ok ? 'pass' : `fail (exit ${r.status})` });
+    tests.push({ script: t.script, required: !!t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds });
     if (!ok) items.push({ id, level, what: `npm run ${t.script} failed (exit ${r.status})`, detail: failureDetail(r.out), source: 'tests' });
   }
   for (const f of untestedFiles(dir, changedFiles(dir, change))) items.push({ id: `U:${f}`, level: 'ADVISORY', what: 'changed source file without a matching test', detail: f, source: 'untested' });

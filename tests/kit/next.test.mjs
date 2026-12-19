@@ -727,3 +727,26 @@ test('openspec/ folder but the program could not be run -> /kit:setup, not "set 
   assert.equal(f.use, 'openspec list');
   assert.match(f.reason, /is installed, but its answer couldn't be read/);
 });
+
+import { healthDue } from '../../plugins/kit/scripts/next.mjs';
+import fsH from 'node:fs';
+import pathH from 'node:path';
+import { tmpDir as tmpH } from '../../tools/test-root.mjs';
+
+test('project-health: Old page', () => {
+  const d = tmpH('kit-next-health-');
+  fsH.mkdirSync(pathH.join(d, 'knowledge/health'), { recursive: true });
+  fsH.writeFileSync(pathH.join(d, 'knowledge/health/2026-11-01.md'), '# H\n');
+  const line = healthDue(d, new Date(2026, 11, 2));
+  assert.match(line, /31 days ago \(2026-11-01\): \/kit:health/);
+  assert.equal(healthDue(d, new Date(2026, 10, 30)), null); // 29 days: nothing yet
+  const s = suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map, health: line });
+  assert.match(format(s), /health: the last health check was 31 days ago/);
+});
+
+test('project-health: Never run', () => {
+  const d = tmpH('kit-next-health-');
+  assert.equal(healthDue(d), null);
+  const s = suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map });
+  assert.doesNotMatch(format(s), /health/);
+});

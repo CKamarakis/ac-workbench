@@ -238,3 +238,8 @@ test('skill-routing: Layout hard to picture - the routing block offers a mockup 
   assert.ok(rule, 'rule present');
   for (const w of ['/openspec-explore', '/kit:prd', '/openspec-propose', '<git-dir>/kit-mockup.html', 'git rev-parse --git-dir', 'scratch folder', 'xdg-open', 'never committed', 'offer once', 'when the user asks', 'Never for planning with no screen']) assert.ok(rule.includes(w), w);
 });
+
+test('skill-routing: Release asked', () => {
+  const block = routingBlock(laneMap(fixture('resolved-overlap')), { kitVersion: '0.0.0-test', knowledgeDir: 'knowledge', qualityGates: true });
+  assert.match(block, /When the user asks to tag or release a version, offer `\/kit:health` once before it.*On a no, go on without it/);
+});

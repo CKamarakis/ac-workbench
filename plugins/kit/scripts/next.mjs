@@ -173,7 +173,7 @@ export function oldSkillsLine(layout) {
  *   statusOf: name -> { artifacts: [{ id, status }], isPlanningComplete }               (openspec status --json)
  *   map: laneMap(registry)
  */
-export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null, track = null, activeMilestones = [] }) {
+export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null, track = null, activeMilestones = [], health = null }) {
   if (openspec?.unavailable) {
     return { phase: 'setup', owner: 'kit', use: openspec.unavailable === 'failed' ? 'openspec list' : '/kit:setup', alternatives: [], reason: openspec.unavailable === 'failed'
       ? "This project uses OpenSpec, and the openspec program is installed, but its answer couldn't be read (it may be slow, or printed an error). Run `openspec list` to see what it says."
@@ -198,7 +198,7 @@ export function suggest({ openspec, statusOf, map, knowledge = null, changedSinc
   if (looseWarning) warnings.push(looseWarning);
   for (const r of explores.filter(x => x.state === 'unreadable')) warnings.push(r.error);
   const questions = questionsLine(knowledge);
-  const withWarnings = s => ({ ...s, ...blockedBy(loose, s.change), ...(questions ? { questions } : {}), ...(docs ? { docs } : {}), ...(worktree ? { worktree } : {}), ...(oldSkills ? { oldSkills } : {}), ...(waiting ? { waiting } : {}), ...(archivedLine(archived) ? { archived: archivedLine(archived) } : {}), ...(warnings.length ? { warnings } : {}) });
+  const withWarnings = s => ({ ...s, ...blockedBy(loose, s.change), ...(questions ? { questions } : {}), ...(docs ? { docs } : {}), ...(worktree ? { worktree } : {}), ...(health ? { health } : {}), ...(oldSkills ? { oldSkills } : {}), ...(waiting ? { waiting } : {}), ...(archivedLine(archived) ? { archived: archivedLine(archived) } : {}), ...(warnings.length ? { warnings } : {}) });
   // With a change named, a PRD step wins only when it is about that change (verify C1).
   // On a milestone track, a PRD step counts only when it is about this track (its change or its PRD link).
   const ours = sg => !onMilestone || (sg.change && active.some(c => c.name === sg.change)) || (sg.prd && (track.prd ?? []).some(p => String(sg.prd).endsWith(p)));
@@ -300,6 +300,16 @@ export function leftoverCount(knowledge, archived, loose = []) {
   return { builds, prd, loose: ends, total: builds + prd + ends };
 }
 
+/** One line when the newest health page is more than 30 days old; nothing without a page (spec: project-health "Next mentions an old check"). */
+export function healthDue(dir, today = new Date()) {
+  let names = [];
+  try { names = fs.readdirSync(path.join(knowledgeDir(dir), 'health')).filter(f => /^\d{4}-\d\d-\d\d.*\.md$/.test(f)).sort(); } catch { return null; }
+  if (!names.length) return null;
+  const last = names.at(-1).slice(0, 10);
+  const days = Math.floor((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.parse(`${last}T00:00:00Z`)) / 86400000);
+  return days > 30 ? `the last health check was ${days} days ago (${last}): /kit:health shows what changed since` : null;
+}
+
 /** Open loose ends blocking the change the step is for: a reminder, never the step (loose-ends D6). */
 function blockedBy(loose, change) {
   const b = change ? loose.filter(i => looseOpen(i) && i.blocks === change).map(i => `${i.id} ${i.text}`) : [];
@@ -358,6 +368,7 @@ export function format(s) {
   if (s.archived) lines.push(`  archived: ${s.archived}`);
   if (s.docs) lines.push(`  docs:  ${s.docs}`);
   if (s.worktree) lines.push(`  worktree: ${s.worktree}`);
+  if (s.health) lines.push(`  health: ${s.health}`);
   if (s.oldSkills) lines.push(`  openspec: ${s.oldSkills}`);
   if (s.nextArtifact) lines.push(`  next artifact: ${s.nextArtifact}`);
   if (s.alternatives?.length) lines.push(`  big or risky change? alternative: ${s.alternatives.map(a => `${a.use} (${a.tool})`).join('; ')}`);
@@ -500,7 +511,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } catch { /* no roadmap */ }
   const wts = worktreeState(dir);
   const wt = worktreeLine(wts);
-  const s = suggest({ track, activeMilestones, worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
+  const s = suggest({ track, activeMilestones, health: healthDue(dir), worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return null; // folder names reach a shell string: kebab-case only
     const st = openspecJson(`status --change "${name}" --json`, dir);
     const files = planningFromFiles(path.join(dir, 'openspec', 'changes', name));

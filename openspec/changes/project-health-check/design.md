@@ -48,7 +48,7 @@ Commits in the last 90 days per code file, times its current lines. Top 5. "Time
 - **Credit:** the review section names tech-debt-skill (MIT, github.com/ksimback/tech-debt-skill) for quick wins, "looks bad but is fine" and resolved/new marks. No text is copied from it.
 
 ### D8 Local by default
-`.claude/kit.json` `health: "local" | "commit"`. On the first page with no setting, save `local` and add `# kit: health pages kept local` plus `<knowledge>/health/` to `.gitignore`, like reports. `health.mjs visibility --set commit|local` switches, and says when pages are already tracked. This repo sets `commit`, since its health page is already committed.
+`.claude/kit.json` `health.pages: "local" | "commit"`. All health settings sit in one `health` object: `pages`, `audit`, `max_lines`, `test_budget_seconds`, `came_back: { share, min_lines }`. On the first page with no setting, save `local` and add `# kit: health pages kept local` plus `<knowledge>/health/` to `.gitignore`, like reports. `health.mjs visibility --set commit|local` switches, and says when pages are already tracked. This repo sets `commit`, since its health page is already committed.
 
 ### D11 Not a git repository
 Without git, the page has the warning lights only, and trends and hotspots say they need git (decided in /kit:ready, D3). Better a partial page than none.
@@ -57,7 +57,7 @@ Without git, the page has the warning lights only, and trends and hotspots say t
 `next.mjs` adds one summary line when the newest page under `<knowledge>/health/` is more than 30 days old, never when there's none. The routing block (`lanes.mjs`) gets one line: offer `/kit:health` once before tagging a release.
 
 ### D10 Loose ends
-After the page, the skill collects "refactor now", confirmed bugs and failing lights into one list and offers it once to `/kit:loose-ends` (kind `debt`, origin `health`).
+After the page, the skill collects "refactor now", confirmed bugs and failing lights into one list and offers it once to `/kit:loose-ends` (kind `debt`, origin `review`).
 
 ## Risks / Trade-offs
 

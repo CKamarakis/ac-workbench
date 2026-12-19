@@ -1,0 +1,136 @@
+{
+  "skill": "health",
+  "date": "2026-12-19T11:32:55.702Z",
+  "setup": "default",
+  "interventions": 0,
+  "duration_ms": 918,
+  "summary": {
+    "pass": 3,
+    "fail": 0,
+    "pending": 3
+  },
+  "cases": [
+    {
+      "id": "lights-without-npm",
+      "outcome": "pass",
+      "duration_ms": 478,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "limits-from-settings",
+      "outcome": "pass",
+      "duration_ms": 266,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "review-lines-parsed",
+      "outcome": "pass",
+      "duration_ms": 170,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "full-check-asks-before-ai",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "measures-first",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "asks-with-cost",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "no-code-change",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "review-declined",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "no-agent",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "page-written",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "shows-result",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "bugs-checked",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "reads-code",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "drops-unproven",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "loose-ends-once",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    }
+  ]
+}

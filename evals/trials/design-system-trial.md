@@ -60,6 +60,29 @@ Both run on the same copy, on the tidied DESIGN.md and the app's source.
 - **None of the 4 known near-copy pairs** (the colour choosers, the title editors). They were rebuilt, not pasted, so a token match can't see them.
 - Verdict: dropped (`toolkit.yaml`). Pasted code is worth a code review, but it isn't the design system's question.
 
+## Token trial (2026-12-19, task 3.2)
+
+Headless runs (`claude -p`, Opus 5.5, auto mode) on the Acme copy, with this build loaded by `--plugin-dir` and the copy's own plugins turned off. Answers were "merge", "go with your recommendations" and "all yes", as in the earlier trial. Numbers are for the whole session, answers included.
+
+| Step | Turns | Time | New context | Read from cache | Written |
+|---|---|---|---|---|---|
+| First run (`/kit:design-system`, 4 parts) | 29 | 4 min | 98k | 2.29M | 20k |
+| `/kit:ready` on a small UI change (2 parts) | 12 | 1.3 min | 52k | 642k | 7k |
+| `/kit:verify` on it, up to its questions | 19 | 5.5 min | 238k | 2.76M | 27k |
+
+Not counted: planning the change (80k, 1.17M, 11k) and the build (113k, 4.2M, 26k, 11 minutes).
+
+**What the first run did**
+- Merged into the existing DESIGN.md: 8 entries got file lines and 14 were added. All 22 name a file, none is over 5 lines, no stale reference. 2,430 words before and 2,868 after.
+- The agent kept 3 of the script's 14 groups: the two title editors and two colour grids (both variant, as the user had sorted them), and the same arrow-key code written in three toolbars (same thing). That third one is new: neither the user nor the first trial had seen it.
+- The three answers went to loose ends. It asked before each of 6 tidy moves (2 behaviour moves to existing specs, 3 tokens, 2 history trims).
+
+**What ready and verify did**
+- Ready's reuse first named the colour picker, the menu and popover, and the label bar, all with their files, and wrote them under Reuse.
+- **Miss:** the colour picker it named is the one the first run had just queued to merge into the shared grid (a design-system loose end). Reuse first reads DESIGN.md and the shortlist, never the loose ends, so it didn't say so.
+- Verify ran the design check inside the UI review: no stale references and no near-copies. Correct for this change.
+- Verify also hit two older kit issues: the scenario check matched common words ("Keyboard") to unrelated test files, and `/security-review` sees only uncommitted changes, so the agent reviewed the committed diff itself.
+
 ## Open
 
 - A better near-copy signal than names (above).

@@ -18,7 +18,7 @@
 ## 3. Trial
 
 - [x] 3.1 Calibrate D2 on the Acme copy in `../temp`: the shortlist finds the colour choosers and the two title editors, with about 10 groups or fewer. Record the numbers in `evals/trials/design-system-trial.md`
-- [ ] 3.2 Run the first run on the Acme copy end to end and measure its tokens. Then one UI change there through ready and verify, measuring tokens for that pair
+- [x] 3.2 Run the first run on the Acme copy end to end and measure its tokens. Then one UI change there through ready and verify, measuring tokens for that pair
 - [x] 3.3 Trial jscpd on the Acme copy (pasted code between components, noise, time) and record the verdict and evidence in `toolkit.yaml` (`npm run registry`). Adopt it into the shortlist only on a good result and the user's yes
 
 ## 4. Release pieces

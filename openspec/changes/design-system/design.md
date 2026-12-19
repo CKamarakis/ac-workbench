@@ -40,6 +40,7 @@
 - **D4 Merges go to loose ends.** One `loose-ends.mjs add` per group: `--kind cleanup`, `--origin review` from the first run or `--origin verify` from verify, `--tags design-system`, and text naming the files and the one to keep or build on.
 - **D5 The design check lives inside the UI review at verify.** It runs when `ui-review` runs and DESIGN.md exists: `shortlist --files <changed UI files>` and `check`. Findings use `verify.mjs finding --source ui`.
   - Alternative: its own verify step for every UI change. Rejected: two switches for one concern, and `ui-review` is already recommended for every change that names UI files.
+  - When `ui-review` is dropped, the report says the design check didn't run (user, ready 2026-12-19). This narrows the PRD's "Given a UI change" to UI changes with the UI review.
 - **D6 Stale references: own check first, the linter when present.** `check` tests each `@` path against the files on disk. When `node_modules/.bin/designmd` exists, `check` runs it and adds its `broken-ref` findings and errors, ignoring `orphaned-tokens` and `missing-primary` (both noise in the trial). It never runs `npx` to download it.
   - Alternative: always run the linter through `npx`. Rejected: a download per run, and the kit stays zero-dependency.
 - **D7 Reuse section like Safeguards.** `## Reuse` in `design.md`, one line per component (`name`, `` `@path` ``, use or extend), plus accepted near-copies with the reason. Written only through `reuse`, so a second ready run replaces it. A declined first-run offer writes the line "No reuse list: first run declined (<date>)", which ready reads to not offer again.
@@ -56,3 +57,18 @@
 
 - Ships in kit 2.4.0 with the plugin. No project re-sync is needed: the change is skills and a script.
 - Existing DESIGN.md files keep working. Entries without `@` references are reported by `check` and offered for the first run, never rewritten on their own.
+
+## Safeguards
+
+Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-12-19. Re-run the readiness check to change it.
+
+| Dimension | Rating | Why |
+|---|---|---|
+| Reach | medium | Three specs change (new design-system, build-readiness, quality-gates) and the ready and verify skills every project uses |
+| Undo | low | Everything is in the repo. The trial writes only to the throwaway Acme copy in ../temp |
+| Safety | low | No secrets, permissions, blocking hooks, user data or network writes. The linter is never downloaded |
+
+- **Recommended:** scenario-to-test check, worktree for the build, review against the spec
+- **Chosen:** scenario-to-test check, worktree for the build, review against the spec
+
+<!-- kit-safeguards-data {"date":"2026-12-19","ratings":{"reach":{"level":"medium","why":"Three specs change (new design-system, build-readiness, quality-gates) and the ready and verify skills every project uses"},"undo":{"level":"low","why":"Everything is in the repo. The trial writes only to the throwaway Acme copy in ../temp"},"safety":{"level":"low","why":"No secrets, permissions, blocking hooks, user data or network writes. The linter is never downloaded"}},"recommended":["scenario-check","worktree","spec-review"],"chosen":["scenario-check","worktree","spec-review"]} -->

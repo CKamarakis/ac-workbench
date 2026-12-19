@@ -15,6 +15,11 @@ When the UI review runs and the project has a DESIGN.md, verify SHALL also check
 - **WHEN** verify runs the design check
 - **THEN** `verify.md` lists that entry as stale, advisory
 
+#### Scenario: UI review dropped
+- **GIVEN** a change that names UI files, and the user dropped `ui-review` from its Safeguards
+- **WHEN** verify runs
+- **THEN** the report says the design check didn't run because the UI review was dropped
+
 #### Scenario: No DESIGN.md
 - **GIVEN** the UI review runs and the project has no DESIGN.md
 - **WHEN** verify runs

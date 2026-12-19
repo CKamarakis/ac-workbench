@@ -24,6 +24,11 @@ Keeps one web-ui project's interface consistent: a DESIGN.md that lists every re
 - **WHEN** the user runs `/kit:design-system`
 - **THEN** it says the skill is for web-ui projects and changes nothing
 
+#### Scenario: Impeccable not installed
+- **GIVEN** a web-ui project with no `.claude/skills/impeccable`
+- **WHEN** the user runs `/kit:design-system`
+- **THEN** it offers Impeccable's project-scope install, and on a no it stops and says the first run needs Impeccable
+
 #### Scenario: No app code changed
 - **GIVEN** a first run that found near-copies the user marked "same thing"
 - **WHEN** the run ends
@@ -46,6 +51,11 @@ The first run SHALL list the project's reusable components from its component fo
 - **GIVEN** a Components entry with no `@` file reference
 - **WHEN** DESIGN.md is checked
 - **THEN** the entry is reported as naming no file
+
+#### Scenario: File lines lost after a refresh
+- **GIVEN** an Impeccable refresh rewrote DESIGN.md's Components section and 6 entries lost their `@` file lines
+- **WHEN** the user runs `/kit:design-system`
+- **THEN** it names the 6 entries and offers to put their file lines back from the component list
 
 ### Requirement: Near-copy shortlist from code signals
 The kit SHALL build a shortlist of possible near-copies from signals in the code: shared prop names, the same imports, their own arrow-key handling, and pasted code once a pasted-code tool is adopted. A name alone SHALL NOT make two components a near-copy. Pairs listed under "Kept apart on purpose" SHALL be left out. The agent SHALL judge the shortlist before showing it to the user.
@@ -72,6 +82,11 @@ The near-copy groups SHALL be shown together, each with the components, what eac
 - **GIVEN** the shortlist holds 5 groups after the agent's judgement
 - **WHEN** the first run reaches sorting
 - **THEN** the user sees all 5 groups with a recommendation each, and answers them in one turn
+
+#### Scenario: More than 10 groups
+- **GIVEN** the shortlist holds 14 groups after the agent's judgement
+- **WHEN** the first run reaches sorting
+- **THEN** one message shows the 10 biggest groups, the user answers them in one reply, and the other 4 are named as left for the next run
 
 #### Scenario: No groups
 - **GIVEN** the shortlist is empty

@@ -2,7 +2,18 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
-## 2.4.0 (unreleased)
+## 2.4.0 (2026-12-19)
+- **New: `/kit:design-system`, so a web app stops building the same thing twice.** One first run per project:
+  - It writes DESIGN.md with Impeccable, or merges into the one you have, and gives each reusable component a short entry with its file.
+  - It finds near-copies from the code (shared props, their own arrow-key handling), not from names. The agent judges them first, then shows you at most 10 groups in one message. You answer each one: same thing, variant or different.
+  - Merges go to loose ends, one per group, to build later as their own change. "Different" goes to a last DESIGN.md section, "Kept apart on purpose", so they're never asked again.
+  - It asks before each tidy-up move, and it never changes app code.
+- **Reuse first in `/kit:ready`.** For a change that touches a web app's screens, ready looks up what already fits (Impeccable's `design-lookup`) and asks use, extend or build new with the other decisions. The answers go in the change's design, under Reuse. With no usable DESIGN.md, it offers the first run once. A component that's due to be merged into another is never suggested as it is: ready names the merge and suggests the one it merges into.
+- **Design check in `/kit:verify`.** When the UI review runs, it also lists near-copies the change made and DESIGN.md entries whose file is gone. It never blocks. When you drop the UI review, the report says the design check didn't run either.
+- **Vue and Svelte apps** get a component list too: each `.vue` or `.svelte` file is one component, with props from `defineProps`, `$props()` or `export let`. SvelteKit's `+page` files are left out like Next.js route files.
+- **`/kit:verify` no longer counts an unrelated test as covering a scenario.** A bare scenario name like "Keyboard" now counts only in a test the change touched. Anywhere else the full "capability: scenario" form is needed, or the scenario is listed as unclear.
+- **`/kit:verify` knows when `/security-review` can run.** It needs `origin/HEAD`, so in a project with no remote, verify says so and reviews the change's diff itself.
+- Tried and left out: jscpd (it finds pasted code, and missed every rebuilt near-copy on a real app), `@shadcn/lint` (too noisy as it comes) and most of Google's DESIGN.md linter (only its broken file references are used, when it's installed).
 - **`/kit:health`: one page on the condition of the whole project.** It writes `knowledge/health/<date>.md` with:
   - **Warning lights:** tests, smoke test, dependency audit, secrets hook, verify reports on finished changes, and a size limit and test time budget when you set them. A light without a limit says "not set", never fail. Tests are reused from your last `/kit:verify` when the code hasn't changed since.
   - **Trends from git:** how much the code and the instructions Claude reads every session grew since your last release, changes that "came back" (a quarter or more of their lines rewritten within 30 days), and requirements rewritten by 3 or more changes. Commit messages are never read.

@@ -15,6 +15,14 @@ In a web-ui project, when the change's `design.md` or `tasks.md` names UI files,
 - **WHEN** the readiness check runs
 - **THEN** nothing about reuse or the design system is shown
 
+### Requirement: Planned merges not recommended
+A component that an open design-system loose end plans to merge into another SHALL NOT be recommended as it is by the reuse list: the readiness check SHALL name the loose end and recommend the component it merges into.
+
+#### Scenario: Component due to merge
+- **GIVEN** an open design-system loose end "Merge ColorGrid, TonePicker (`src/components/canvas/color-grid.tsx`, `src/components/plans/tone-picker.tsx`) into ColorGrid", and a change that would reuse `TonePicker`
+- **WHEN** the readiness check builds the reuse list
+- **THEN** it names the loose end and recommends `ColorGrid`, not `TonePicker` as it is
+
 ### Requirement: Reuse answers recorded in design.md
 The user's reuse answers SHALL be written to a "Reuse" section in the change's `design.md`, one line per component the change will use or extend, so the build follows them. A near-copy the user accepts on purpose SHALL be recorded there with its reason.
 

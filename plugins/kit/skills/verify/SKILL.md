@@ -33,7 +33,9 @@ If it prints `error:`, show it and stop.
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" reviewed --dir . --change <name> --source security --how ran
    ```
-   **Uncommitted code:** `/security-review` reads only the branch's commits, so code that isn't committed is invisible to it. Check with `git status --short`, looking at code files only (not `openspec/` or the knowledge folder).
+   `/security-review` reviews the branch against `origin/HEAD`, according to its published source (unverified for every Claude Code version). First run `git rev-parse --verify --quiet origin/HEAD`. **No `origin/HEAD`** (no remote, or its default branch was never fetched): it can't run, so say so and do the substitute below on `git diff <the change's base>` instead. With a remote but no `origin/HEAD`, `git remote set-head origin --auto` sets it (unverified), on the user's yes.
+
+   **Uncommitted code:** `/security-review` lists only the branch's committed files, so code that isn't committed may be invisible to it. Check with `git status --short`, looking at code files only (not `openspec/` or the knowledge folder).
    - **None of the change's code is committed:** don't run it, since it would see an empty diff. Review `git diff HEAD` and the new files yourself, as below, and mark it `--how substitute --note "code not committed yet: /security-review sees an empty diff"`.
    - **Part of it is committed:** run `/security-review` for the commits, and also review `git diff HEAD` and the new files yourself. Record both sets of findings and mark it `--how ran --note "uncommitted part reviewed by hand"`.
    **If `/security-review` can't run** (an environment limit, an error): tell the user why, review the change's diff for security issues yourself, record those findings the same way, and mark it `--how substitute --note "<why the built-in couldn't run>"`. Only if neither is possible: `--how skipped --note "<why>"`. Never leave it unrecorded; the report shows a missing review.
@@ -61,6 +63,12 @@ If it prints `error:`, show it and stop.
      node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" reviewed --dir . --change <name> --source ui --how ran
      ```
    UI findings are advisory, like code-review findings.
+   - **Design check** (spec: quality-gates "Design check at verify"), only when DESIGN.md exists. Hard-coded colours and spacing come from the `/impeccable audit` above.
+     - `node "${CLAUDE_PLUGIN_ROOT}/scripts/design-system.mjs" shortlist --dir . --files <the UI files the change added or changed>`: judge each group as `/kit:design-system` does, and keep only real near-copies.
+     - `design-system.mjs check --dir .`: each stale file reference is a finding (`--source ui --severity low`, "DESIGN.md <entry>: `@<path>` no longer exists").
+     - Record each near-copy with `verify.mjs finding --source ui --severity low --text "near-copy: <A> and <B> (<files>) | <why>"`, then ask the user to sort them in one message: same thing, variant, or different. Write the answers like `/kit:design-system` does (loose ends with `--origin verify`, or "Kept apart on purpose").
+     - A near-copy of something the change didn't touch: the choices are fix now or loose end, with **loose end recommended**.
+     - The design check never blocks the archive. Unsorted near-copies stay advisory.
 7. **Docs sync** (advisory; spec: docs-sync). It brings the change's specs and `design.md` up to date with what was built, before archive copies them into the living specs.
    1. **Scan:** `verify.mjs docs-scan --dir . --change <name>`. Say when the docs were last updated and how many code commits followed. Then read:
       - the receipt items (if there's no `apply.md`, say so and work from `git log` and the diff since the docs commit);

@@ -356,8 +356,8 @@ function withoutComments(text) {
 const wholeWords = (text, name) => new RegExp(`(?<![a-z0-9])${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`).test(text);
 
 /**
- * Each scenario with how it's checked (spec: quality-gates "Scenario-to-test check"): `named` when a test title has its
- * name as whole words (a file the change touched first), `maybe` when the name is only elsewhere in a test file,
+ * Each scenario with how it's checked (spec: quality-gates "Scenario-to-test check"): `named` when a test title has
+ * "<capability>: <scenario>", or the bare name in a test file the change touched, `maybe` when the name is only elsewhere,
  * a recorded test or hand check, or missing.
  */
 export function scenarioCheck(dir, change, recorded = {}) {
@@ -370,7 +370,11 @@ export function scenarioCheck(dir, change, recorded = {}) {
   return deltaScenarios(dir, change).map(sc => {
     const rec = recorded[sc.name];
     if (rec) return { ...sc, status: rec.byHand ? 'by-hand' : 'recorded', test: rec.test ?? null, note: rec.note ?? '' };
-    const hit = tests.find(t => t.titles.some(title => wholeWords(title, sc.scenario)));
+    // "<capability>: <scenario>" in a title names it anywhere. The bare name only in a test the change touched: common
+    // names ("Keyboard", "Back to Default") match unrelated tests elsewhere (design-system trial on Acme).
+    const full = `${sc.capability}: ${sc.scenario}`;
+    const hit = tests.find(t => t.titles.some(title => wholeWords(title, full)))
+      ?? tests.find(t => touched.has(t.f) && t.titles.some(title => wholeWords(title, sc.scenario)));
     if (hit) return { ...sc, status: 'named', test: hit.f };
     const maybe = tests.find(t => wholeWords(t.text, sc.scenario));
     return { ...sc, status: maybe ? 'maybe' : 'missing', test: maybe ? maybe.f : null };
@@ -404,15 +408,19 @@ export function reviewItems(state) {
   return out;
 }
 
+// The design check rides on the UI review (design-system design D5), so the line says it didn't run either
+// (quality-gates "UI review dropped").
+export const UI_NOT_CHOSEN = "ui review: not chosen, so the design check didn't run either";
+
 function safeguardsSection(state) {
   const sg = state.safeguards;
   // "ui review: not chosen" only where a UI review could apply (a web-ui project).
-  if (!sg) return ['## Safeguards', '', 'None chosen (no Safeguards section in design.md): verify as usual.', '', 'review against the spec: not chosen', '', ...(state.webUi ? ['ui review: not chosen', ''] : [])];
+  if (!sg) return ['## Safeguards', '', 'None chosen (no Safeguards section in design.md): verify as usual.', '', 'review against the spec: not chosen', '', ...(state.webUi ? [UI_NOT_CHOSEN, ''] : [])];
   const r = sg.ratings ?? {};
   return ['## Safeguards', '',
     `reach ${r.reach?.level ?? '?'}, undo ${r.undo?.level ?? '?'}, safety ${r.safety?.level ?? '?'}; chosen: ${(sg.chosen ?? []).join(', ') || 'none'}`,
     ...(chose(sg, 'spec-review') ? [] : ['', 'review against the spec: not chosen']),
-    ...(chose(sg, 'ui-review') || !state.webUi ? [] : ['', 'ui review: not chosen']),
+    ...(chose(sg, 'ui-review') || !state.webUi ? [] : ['', UI_NOT_CHOSEN]),
     ...(wantsOk(sg) ? ['', `your OK before merge: ${state.ok ? `given ${state.ok.date}${state.ok.note ? ` (${esc(state.ok.note)})` : ''}` : 'not yet'}`] : []), ''];
 }
 

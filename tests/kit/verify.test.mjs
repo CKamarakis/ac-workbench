@@ -582,6 +582,19 @@ test('quality-gates: Touched file preferred', () => {
   assert.equal(s.scenarioCheck.find(x => x.scenario === 'Review due').test, 'tests/z-new.test.mjs');
 });
 
+// design-system trial on Acme (spec: quality-gates "Common name in an untouched test"): "Keyboard" named an unrelated test
+test('quality-gates: Common name in an untouched test', () => {
+  const d = project();
+  w(d, 'openspec/changes/add-x/specs/menu/spec.md', ESC_SPEC('Keyboard'));
+  w(d, 'tests/viewport.test.mjs', "test('keyboard opens on a phone', () => {});\n");
+  g(d, 'add', '-A'); g(d, 'commit', '-qm', 'old tests'); g(d, 'checkout', '-qb', 'feature');
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.deepEqual(s.scenarioCheck.map(x => [x.status, x.test]), [['maybe', 'tests/viewport.test.mjs']]);
+  w(d, 'tests/viewport.test.mjs', "test('keyboard opens on a phone', () => {});\ntest('menu: Keyboard - arrows move', () => {});\n");
+  g(d, 'add', '-A'); g(d, 'commit', '-qm', 'full name, still in main'); g(d, 'checkout', '-q', 'main'); g(d, 'merge', '-q', 'feature'); g(d, 'checkout', '-qb', 'feature2');
+  assert.equal(runVerify({ dir: d, change: 'add-x', registry, run: runner({}) }).scenarioCheck[0].status, 'named', 'the full capability: scenario form counts anywhere');
+});
+
 // ui-flow-with-impeccable 3.1 (spec: quality-gates "UI review at verify")
 const webProject = () => {
   const d = designed(project());
@@ -638,6 +651,14 @@ test('UI review not chosen: the report says so in a web-ui project, and no ui ro
   const cli = designed(project({ type: 'none' }));
   runVerify({ dir: cli, change: 'add-x', registry, run: runner({}) });
   assert.doesNotMatch(md(cli), /ui review/);
+});
+
+test('quality-gates: UI review dropped - the report says the design check did not run either', () => {
+  const d = designed(project());
+  w(d, '.claude/kit.json', JSON.stringify({ project_type: 'web-ui' }));
+  writeSafeguards({ dir: d, change: 'add-x', ratings: rate('low', 'low', 'low'), uiWhy: 'src/components/label-colour.tsx', chosen: ['scenario-check'] });
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.match(md(d), /ui review: not chosen, so the design check didn't run either/);
 });
 
 test('a field verify does not know about survives a re-run (health check 2026-12-18)', () => {

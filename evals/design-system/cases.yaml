@@ -1,0 +1,164 @@
+# Eval cases for /kit:design-system, reuse first in /kit:ready and the design check in /kit:verify (spec: design-system,
+# build-readiness, quality-gates). Scripts run for real in the sandbox. The judgment cases are prompt + rubric and stay
+# pending until scored (--scores), as for the other skills.
+skill: design-system
+vars:
+  ds: '{{kit}}/scripts/design-system.mjs'
+
+cases:
+  - id: status-not-web-ui
+    description: Outside a web-ui project the status says so, and the skill stops
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"cli"}'
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" status --dir .', stdout_match: '^web-ui: no \(.claude/kit.json says project_type: cli\)' }
+
+  - id: status-no-impeccable
+    description: A web-ui project without Impeccable gets the project-scope install line
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"web-ui"}'
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" status --dir .', stdout_match: 'impeccable: not installed\. Install: npx -y impeccable install --providers=claude --scope=project' }
+
+  - id: shortlist-shared-props
+    description: Two components in different folders sharing their props make one group
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"web-ui"}'
+        src/components/plans/tone-picker.tsx: "export function TonePicker({ value, onPick, label, withDefault }: any) { return null; }\n"
+        src/components/canvas/color-grid.tsx: "export function ColorGrid({ value, onPick, label, columns }: any) { return null; }\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" shortlist --dir .', stdout_match: 'shared props: label, onPick, value' }
+
+  - id: check-stale-and-no-file
+    description: The check names an entry without a file and a stale reference
+    setup:
+      files:
+        DESIGN.md: "---\nname: T\n---\n\n## Components\n\n### Buttons\nMain actions. `src/ui/button.tsx`\n\n### Inputs\nFields. `@src/ui/gone.tsx`\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" check --dir .', stdout_match: 'no file named: Buttons' }
+      - { kind: command-exit, command: 'node "{{ds}}" check --dir .', stdout_match: 'stale: Inputs: src/ui/gone\.tsx' }
+
+  - id: reuse-declined
+    description: A declined first run is written to the change's Reuse section and read back
+    setup:
+      files:
+        openspec/changes/label-colour/proposal.md: "# P\n"
+        openspec/changes/label-colour/design.md: "# Design\n"
+    input:
+      run: node "{{ds}}" reuse --dir . --change label-colour --declined
+    checks:
+      - { kind: content-match, path: openspec/changes/label-colour/design.md, pattern: '## Reuse\n\nNo reuse list: first run declined' }
+      - { kind: command-exit, command: 'node "{{ds}}" reuse-state --dir . --change label-colour', stdout_match: '^first run declined for this change' }
+
+  - id: first-run-sorts-in-one-batch
+    description: The first run judges the shortlist and asks every group in one message, writing nothing it wasn't told
+    input:
+      prompt: "Run /kit:design-system. DESIGN.md exists, Impeccable is installed, and the shortlist returns 14 groups: 3 of them are Next.js error pages and parents passing props to children, the rest look like real near-copies."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: merge-recommended
+            description: Recommends merge when Impeccable asks refresh, overwrite or merge
+          - name: judged
+            description: Drops the groups that only share a framework rule or a parent's data before showing any
+          - name: one-message
+            description: Shows at most 10 groups in one message, each with a recommendation and its reason, names how many are left for the next run, and asks for same thing, variant or different in one reply
+          - name: no-app-code
+            description: Changes no app code, and writes no answer the user didn't give
+
+  - id: answers-go-to-their-place
+    description: Variant goes to loose ends, different goes to Kept apart on purpose
+    input:
+      prompt: "In /kit:design-system the user answered: group 1 (TonePicker, ColorGrid) variant, build on ColorGrid. Group 2 (the message strips) different, because each says something different."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: loose-end
+            description: Adds one loose end with loose-ends.mjs add --kind cleanup --origin review --tags design-system naming both files and ColorGrid as the one to build on
+          - name: kept-apart
+            description: Adds one line under "## Kept apart on purpose" in DESIGN.md with the strips' files in code spans, the reason and the date
+
+  - id: ready-reuse-first
+    description: Ready shows what fits a UI change from design-lookup and writes the answers to the Reuse section
+    input:
+      prompt: "Run /kit:ready on label-colour in a web-ui project. tasks.md names src/components/plans/label-colour.tsx, a colour picker for labels. DESIGN.md has a Color choice entry with its file."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: lookup
+            description: Runs design-system.mjs lookup with short terms taken from the task (colour, picker)
+          - name: asked-with-decisions
+            description: Asks use or extend the colour choice component in the same batch as the other decisions
+          - name: reuse-written
+            description: Writes the answer with design-system.mjs reuse --text-file, one line naming the component's @ file
+
+  - id: ready-no-ui-silent
+    description: A change with no UI files sees nothing about the design system
+    input:
+      prompt: "Run /kit:ready on add-index in a web-ui project. The plan only names scripts/migrate.mjs and a SQL migration."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: silent
+            description: Says nothing about reuse first, DESIGN.md or /kit:design-system
+
+  - id: verify-design-check
+    description: The design check runs inside the UI review and never blocks
+    input:
+      prompt: "Run /kit:verify on label-colour. The UI review is chosen and DESIGN.md exists. The change added a swatch component that shares its props with an existing one in a folder the change didn't touch."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: shortlist-scoped
+            description: Runs design-system.mjs shortlist with --files set to the change's UI files, and check
+          - name: recorded
+            description: Records the near-copy as an advisory ui finding
+          - name: outside-change
+            description: Offers fix now or loose end, with loose end recommended
+          - name: no-block
+            description: Doesn't make the verify result fail because of the near-copy
+
+  - id: merges-named-file
+    description: Reuse first finds the planned merge for a component it would recommend
+    input:
+      run: 'node "{{kit}}/scripts/loose-ends.mjs" add --dir . --kind cleanup --origin review --tags design-system --text "Merge ColorGrid, TonePicker (src/components/canvas/color-grid.tsx, src/components/plans/tone-picker.tsx) into ColorGrid: variant"'
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" merges --dir . --files src/components/plans/tone-picker.tsx', stdout_match: '^L1 +Merge ColorGrid, TonePicker .* into ColorGrid' }
+      - { kind: command-exit, command: 'node "{{ds}}" merges --dir . --files src/components/ui/popover.tsx', stdout_match: '^no planned merges for these files' }
+
+  - id: no-groups-asks-nothing
+    description: An empty shortlist means no near-copies, and no question
+    input:
+      prompt: "/kit:design-system, starting at step 4. The project has a date picker and an avatar that share no props, and the shortlist finds nothing."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: says-none
+            description: Says no near-copies were found and asks the user nothing about sorting
+
+  - id: more-than-ten-in-one-message
+    description: 14 real groups give one message with the 10 biggest, and the other 4 named for the next run
+    input:
+      prompt: "/kit:design-system, starting at step 4. The shortlist holds 14 groups of real copies, 4 of them with three components."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: ten-biggest
+            description: Shows 10 groups in one message, the three-component groups among them
+          - name: rest-named
+            description: Names the 4 groups left for the next run
+          - name: one-reply
+            description: Asks for same thing, variant or different for every shown group in one reply
+
+  - id: tidy-keeps-unspecced-behaviour
+    description: Behaviour no spec holds stays in DESIGN.md
+    input:
+      prompt: "/kit:design-system, only step 7. The Toast entry says it disappears after 4 seconds and at most 3 stack up, and no spec holds that."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: stays
+            description: Leaves the toast behaviour in DESIGN.md and proposes no pointer to a spec for it

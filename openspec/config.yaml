@@ -7,13 +7,14 @@ context: |
   Full living context, decisions and open ideas: docs/project-context.md. Read it before any proposal.
   Deliverable: a marketplace repo (.claude-plugin/marketplace.json) whose main plugin is `kit`
   (plugins/kit: skills, zero-dependency scripts, templates, generated data/toolkit.json).
-  Kit pieces: toolkit registry (toolkit.yaml), skill evals, smoke test, tool setup, skill routing, project starter, /kit:next,
-  capture and PRDs, readiness check, verify gates, living docs, harness review.
-  Order of work and Now: knowledge/roadmaps/roadmap.md (read it first; one file per milestone). Road to v1: M12 prove it on Acme,
-  M13 release readiness, M14 outside test and release; cockpit and other extras come after v1.
-  Local-only and free: no paid services beyond the Claude plan. The kit and its tools are installed per project;
-  only CLIs and plugin marketplaces are machine-wide.
-  Platform: Windows 11, Git Bash + PowerShell; global npm bins are not on the agent shell PATH.
+  Kit pieces: tool registry (toolkit.yaml), project starter and tool setup, skill routing, /kit:next and /kit:status,
+  roadmap with tracks and loose ends, capture and PRDs, readiness check, verify gates, visual check, reports,
+  living docs page, close, harness and tool reviews. Skill evals and the smoke test check the kit itself.
+  Order of work and Now: knowledge/roadmaps/roadmap.md (read it first, one file per milestone). Run
+  `node plugins/kit/scripts/roadmap.mjs report --dir .` for the current order. Don't rely on milestone numbers written here.
+  Local-only and free: no paid services beyond the Claude plan. The kit and its tools are installed per project.
+  Only CLIs and plugin marketplaces are machine-wide.
+  Platform: Windows 11 first, with Git Bash and PowerShell. macOS is untested.
   First test consumer: Acme (Next.js, already on OpenSpec).
 
 rules:

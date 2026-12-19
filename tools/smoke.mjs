@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { locate } from '../plugins/kit/scripts/locate.mjs';
 import { testRoot } from './test-root.mjs';
+import { fingerprint } from './smoke-check.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KIT = path.join(REPO, 'plugins', 'kit');
@@ -51,6 +52,8 @@ export function runSteps(steps, { cwd = process.cwd(), log = console.log } = {})
 const out = r => (r.stdout ?? '') + (r.stderr ?? '') + (r.error ? String(r.error) : '');
 
 function main() {
+  // The kit files as they are when the run starts, so an edit made during the run still counts as changed (L40).
+  const kitFiles = fingerprint(REPO);
   const os_ = locate('openspec');
   if (!os_) {
     console.log('OpenSpec is needed for the smoke test and was not found. Install it: npm install -g @fission-ai/openspec');
@@ -202,7 +205,7 @@ function main() {
   }
   fs.rmSync(work, { recursive: true, force: true });
   const commit = (spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).stdout ?? '').trim();
-  fs.writeFileSync(RECORD, JSON.stringify({ commit, date: new Date().toISOString().slice(0, 10), platform: process.platform, openspec: version }, null, 2) + '\n');
+  fs.writeFileSync(RECORD, JSON.stringify({ commit, date: new Date().toISOString().slice(0, 10), platform: process.platform, openspec: version, files: kitFiles }, null, 2) + '\n');
   console.log(`\nsmoke test passed: ${steps.length} steps (${process.platform}, OpenSpec ${version}). Recorded in .smoke-pass.json`);
 }
 

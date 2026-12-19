@@ -539,12 +539,15 @@ export function setStatus(root, { id, to }) {
   const dest = path.join(rdir(root), folder, path.basename(m.file));
   // Check the move before writing, so a failure leaves the file as it was (C1).
   if (folder !== m.folder && fs.existsSync(dest)) throw new Error(`${folder}/${path.basename(m.file)} already exists`);
-  writeMilestone(root, m, { ...m.data, status: to }, m.body);
+  // Active again: the paused note no longer says where things stand (spec "Resume note cleared when active again"). It is
+  // returned, so the CLI and /kit:roadmap show it one last time, when it's needed (verify C1).
+  const cleared = to === 'active' && m.status !== 'active' ? withoutResume(m.body) : { body: m.body, removed: null };
+  writeMilestone(root, m, { ...m.data, status: to }, cleared.body);
   if (folder !== m.folder) {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.renameSync(fileOf(root, m), dest);
   }
-  return { id, from: m.status, to, folder, ...after(root) };
+  return { id, from: m.status, to, folder, resumeCleared: cleared.removed, ...after(root) };
 }
 
 export function addTask(root, { id, text }) {
@@ -692,19 +695,45 @@ export function setResume(root, { id, text }) {
 /** The body with one `Resume:` line right under ## Notes. Only the Notes section is touched; every other line stays as it was
  *  (spec "Roadmap writes never lose the user's text"; verify finding). */
 function withResume(body, note) {
-  const lines = body.split('\n');
-  const h = lines.findIndex(l => /^##\s+Notes\s*$/.test(l));
-  if (h < 0) return `${body.replace(/\s*$/, '')}\n\n## Notes\n\nResume: ${note}\n`;
-  let end = lines.findIndex((l, i) => i > h && /^##\s/.test(l));
-  if (end < 0) end = lines.length;
-  // The Notes section without its old Resume line (and the blank line after it), and without its leading blank lines.
-  const rest = lines.slice(h + 1, end);
-  const old = rest.findIndex(l => RESUME.test(l));
-  // The blank line after it goes too, unless it is the file's last line (the final newline stays).
-  if (old >= 0) rest.splice(old, rest[old + 1] === '' && old + 2 < rest.length ? 2 : 1);
-  while (rest[0] === '') rest.shift();
+  const s = notesWithoutResume(body);
+  if (!s) return `${body.replace(/\s*$/, '')}\n\n## Notes\n\nResume: ${note}\n`;
+  while (s.rest[0] === '') s.rest.shift();
   // ## Notes, a blank line, the note, a blank line, then the user's notes as they were.
-  return [...lines.slice(0, h + 1), '', `Resume: ${note}`, '', ...rest, ...lines.slice(end)].join('\n');
+  return [...s.before, '', `Resume: ${note}`, '', ...s.rest, ...s.after].join('\n');
+}
+
+/** The body split around its ## Notes section, with the section's `Resume:` lines (and the blank line after each) taken out;
+ *  null when there is no Notes section. Lines inside <!-- --> comments are skipped, as readMilestone skips them, so what is
+ *  removed is what the report shows (verify C2). `removed` holds the notes taken out; the last one is the one the report showed. */
+function notesWithoutResume(body) {
+  const lines = body.split('\n');
+  let inComment = false;
+  const comment = lines.map(l => {
+    if (inComment) { if (/-->/.test(l)) inComment = false; return true; }
+    if (/^\s*<!--/.test(l) && !/-->/.test(l)) { inComment = true; return true; }
+    return false;
+  });
+  const h = lines.findIndex((l, i) => !comment[i] && /^##\s+Notes\s*$/.test(l));
+  if (h < 0) return null;
+  let end = lines.findIndex((l, i) => i > h && !comment[i] && /^##\s/.test(l));
+  if (end < 0) end = lines.length;
+  const rest = [], removed = [];
+  for (let i = h + 1; i < end; i++) {
+    if (comment[i] || !RESUME.test(lines[i])) { rest.push(lines[i]); continue; }
+    removed.push(RESUME.exec(lines[i])[1].trim());
+    // The blank line after it goes too, unless it is the file's last line (the final newline stays).
+    if (lines[i + 1] === '' && i + 2 < end) i++;
+  }
+  return { before: lines.slice(0, h + 1), rest, after: lines.slice(end), removed };
+}
+
+/** The body without the `Resume:` line under ## Notes, for a milestone that is active again (spec "Resume note cleared when
+ *  active again"; L37), and the note it removed, so the caller can show it once more (verify C1). Every other line stays;
+ *  the body is returned as it was, with removed null, when there is no note. */
+function withoutResume(body) {
+  const s = notesWithoutResume(body);
+  if (!s?.removed.length) return { body, removed: null };
+  return { body: [...s.before, ...s.rest, ...s.after].join('\n'), removed: s.removed.at(-1) };
 }
 
 /** The answer at a reached checkpoint: continue, or switch to another milestone (spec "Continue or switch at a checkpoint"; D3, D10). */
@@ -729,15 +758,18 @@ export function decide(root, { id, cont = false, switchTo, why, resume, date = t
   if (resume !== undefined && !String(resume).trim()) throw new Error('--resume is empty; leave it out to skip the note');
   const { checkpoint: _cp, ...rest } = m.data;
   const label = `Checkpoint ${m.id} after ${checkpointLabel(m.checkpoint)}`;
+  let resumeCleared = null;
   if (target) {
     const body = resume !== undefined ? withResume(m.body, resumeText(resume)) : m.body;
     // Only an active milestone is paused; a planned one (an archive checkpoint before work started) stays planned (verify finding).
     writeMilestone(root, m, { ...rest, status: m.status === 'active' ? 'paused' : m.status }, body);
-    writeMilestone(root, target, { ...target.data, status: 'active' }, target.body);
+    const cleared = target.status === 'active' ? { body: target.body, removed: null } : withoutResume(target.body);
+    writeMilestone(root, target, { ...target.data, status: 'active' }, cleared.body);
+    resumeCleared = cleared.removed;
   } else writeMilestone(root, m, rest, m.body);
   const left = m.status === 'active' ? `${m.id} paused` : `${m.id} stays ${m.status}`;
   addDrift(root, { date, what: `${label}: ${target ? `switched to ${target.id}` : `continued ${m.id}`}`, why, alt: target ? `continue ${m.id}` : 'switch to another track', impact: target ? `${left}, ${target.id} active` : '-', by: 'user' });
-  return { id: m.id, choice: target ? 'switch' : 'continue', to: target?.id ?? m.id, resume: resume !== undefined, ...after(root) };
+  return { id: m.id, choice: target ? 'switch' : 'continue', to: target?.id ?? m.id, resume: resume !== undefined, resumeCleared, ...after(root) };
 }
 
 export function setOrder(root, { ids }) {
@@ -945,13 +977,13 @@ function format(cmd, r) {
   const head = {
     new: () => 'created roadmaps/ (roadmap.md, drift-log.md, milestones/, done/)',
     add: () => `added ${r.id}: ${r.file}`,
-    status: () => `${r.id}: ${r.from ?? '(none)'} -> ${r.to}${r.folder === 'done' ? ' (moved to done/)' : ''}`,
+    status: () => `${r.id}: ${r.from ?? '(none)'} -> ${r.to}${r.folder === 'done' ? ' (moved to done/)' : ''}${r.resumeCleared ? `\nwhere it stopped (note removed): ${r.resumeCleared}` : ''}`,
     task: () => `${r.id}: added T${r.task}`,
     tick: () => `${r.id}: ${r.task} ${r.done ? 'ticked' : 'unticked'}${r.checkpoint ? `\n\nCheckpoint reached on ${r.id} (after ${r.checkpoint.after}). Continue or switch? (/kit:roadmap)\n${formatTracks(r.tracks, r.alternative).join('\n')}` : ''}`,
     edit: () => `${r.id}: ${r.renamed ? `renamed ${r.from} -> ${r.title} (recorded in drift-log.md)` : 'title unchanged'}${r.goal ? '; goal changed' : ''}`,
     checkpoint: () => (r.cleared ? `${r.id}: checkpoint cleared` : `${r.id}: checkpoint ${r.checkpoint}${r.reached ? ' (reached already: continue or switch? /kit:roadmap)' : ''}`),
     resume: () => `${r.id}: Resume: ${r.resume}`,
-    decide: () => `${r.id}: ${r.choice === 'switch' ? `switched to ${r.to} (${r.id} paused${r.resume ? ', resume note saved' : ''})` : `continued ${r.id}`}; checkpoint cleared (recorded in drift-log.md)`,
+    decide: () => `${r.id}: ${r.choice === 'switch' ? `switched to ${r.to} (${r.id} paused${r.resume ? ', resume note saved' : ''})` : `continued ${r.id}`}; checkpoint cleared (recorded in drift-log.md)${r.resumeCleared ? `\n${r.to}: where it stopped (note removed): ${r.resumeCleared}` : ''}`,
     'drop-task': () => `${r.id}: ${r.task} dropped`,
     'edit-task': () => `${r.id}: ${r.task} text changed`,
     order: () => `order: ${r.order.join(', ')}`,

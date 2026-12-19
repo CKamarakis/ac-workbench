@@ -1,6 +1,6 @@
 // /kit:docs: scan the project's living-docs sources and build the docs page (kit-docs design D1-D4, D9;
 // spec: living-docs). Mechanical only; the skill drafts the curated notes. Zero dependencies.
-// Usage: node docs.mjs <scan|build> --dir <project> [--json]
+// Usage: node docs.mjs <scan [--spec <prefix>]|build> --dir <project> [--json]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -302,8 +302,17 @@ export function readPackages(dir) {
 }
 
 /** What's missing or stale for the living docs (spec: living-docs "Docs scan"). Missing sources are reported, never errors. */
-export function scan({ dir }) {
-  const specs = findSpecs(dir);
+export function scan({ dir, spec }) {
+  let specs = findSpecs(dir);
+  // One feature only (L32): specs whose path starts with the prefix, e.g. "canvas" for canvas/stickies or canvas-board.
+  // The tools inventory is project-wide, so a scoped scan leaves it out.
+  const scope = spec === undefined ? null : String(spec).trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  if (scope !== null) {
+    if (!scope) throw new Error('--spec needs a spec path or prefix, e.g. --spec canvas');
+    const all = specs;
+    specs = all.filter(s => s.path.startsWith(scope));
+    if (!specs.length) throw new Error(`no spec path starts with "${scope}". Specs: ${all.map(s => s.path).join(', ') || 'none'}`);
+  }
   const archives = archivedChanges(dir);
   const notes = { missing: [], stale: [], noIntro: [] };
   for (const s of specs) {
@@ -315,7 +324,7 @@ export function scan({ dir }) {
     const newer = archives.find(a => a.date && a.specPaths.includes(s.path));
     if (newer && newer.date > date) notes.stale.push({ path: s.path, since: newer.folder });
   }
-  const pkgs = readPackages(dir);
+  const pkgs = scope === null ? readPackages(dir) : null;
   let tools = null;
   if (pkgs) {
     const inv = parseTools(read(path.join(dir, 'knowledge', 'docs', 'tools.md')) ?? '').flatMap(g => g.tools);
@@ -326,7 +335,7 @@ export function scan({ dir }) {
   return {
     specs: specs.map(s => ({ path: s.path, requirements: parseSpec(read(s.file)).requirements.length })),
     notes, tools, cards: findCards(dir).map(c => c.replace(/\.md$/, '')),
-    page: pageStatus(dir),
+    page: pageStatus(dir), scope,
   };
 }
 
@@ -473,7 +482,11 @@ export function build({ dir }) {
   return {
     file, removed, local, reports: m.reports.length,
     counts: { specs: pages.length, requirements: pages.reduce((t, p) => t + p.requirements.length, 0), cards: m.cards.length, tools: (m.tools ?? []).reduce((t, g) => t + g.tools.length, 0), undecided: pages.reduce((t, p) => t + p.undecided.length, 0) + Object.values(m.undecidedByChange).reduce((t, l) => t + l.length, 0) },
-    warnings: [...m.warnings, ...Object.entries(m.pages).flatMap(([p, pg]) => pg.warnings.map(w => `${p}: ${w}`))],
+    warnings: [...m.warnings, ...Object.entries(m.pages).flatMap(([p, pg]) => [
+      ...pg.warnings.map(w => `${p}: ${w}`),
+      // A Why entry whose requirement was renamed or removed shows on the page only; say it here too (L33).
+      ...pg.orphanWhy.map(o => `${p}: the Why entry "${o.requirement}" matches no requirement in the spec. Rename it to match one, or remove it`),
+    ])],
   };
 }
 
@@ -509,10 +522,10 @@ function buildLines(dir, r) {
 }
 
 function scanSummary(s) {
-  const L = [`specs: ${s.specs.length}`, `notes missing: ${s.notes.missing.length ? s.notes.missing.join(', ') : 'none'}`,
+  const L = [`specs: ${s.specs.length}${s.scope ? ` starting with "${s.scope}"` : ''}`, `notes missing: ${s.notes.missing.length ? s.notes.missing.join(', ') : 'none'}`,
     `notes stale: ${s.notes.stale.length ? s.notes.stale.map(n => `${n.path} (since ${n.since})`).join(', ') : 'none'}`,
     `notes without an intro (title, In short): ${s.notes.noIntro.length ? s.notes.noIntro.join(', ') : 'none'}`,
-    s.tools ? `tools not in inventory: ${s.tools.unlisted.join(', ') || 'none'}; gone: ${s.tools.gone.join(', ') || 'none'}` : 'tools: no package.json',
+    s.tools ? `tools not in inventory: ${s.tools.unlisted.join(', ') || 'none'}; gone: ${s.tools.gone.join(', ') || 'none'}` : s.scope ? 'tools: not checked in a scan for one feature' : 'tools: no package.json',
     `cards: ${s.cards.length}`, `page: ${s.page.exists ? (s.page.stale ? `stale (built from ${s.page.builtFrom ?? 'unknown'})` : 'up to date') : 'not built'}`];
   return L.join('\n');
 }
@@ -523,7 +536,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const dir = path.resolve(opt('--dir') ?? '.');
   try {
     if (args[0] === 'build') { for (const l of buildLines(dir, build({ dir }))) console.log(l); }
-    else if (args[0] === 'scan') { const s = scan({ dir }); console.log(args.includes('--json') ? JSON.stringify(s, null, 2) : scanSummary(s)); }
-    else throw new Error('usage: docs.mjs <scan|build> --dir <project> [--json]');
+    else if (args[0] === 'scan') {
+      if (args.includes('--spec') && (opt('--spec') === undefined || opt('--spec').startsWith('--'))) throw new Error('--spec needs a spec path or prefix, e.g. --spec canvas');
+      const s = scan({ dir, spec: opt('--spec') }); console.log(args.includes('--json') ? JSON.stringify(s, null, 2) : scanSummary(s)); }
+    else throw new Error('usage: docs.mjs <scan [--spec <prefix>]|build> --dir <project> [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

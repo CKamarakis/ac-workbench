@@ -15,6 +15,16 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - **`/kit:verify` knows when `/security-review` can run.** It needs `origin/HEAD`, so in a project with no remote, verify says so and reviews the change's diff itself.
 - Tried and left out: jscpd (it finds pasted code, and missed every rebuilt near-copy on a real app), `@shadcn/lint` (too noisy as it comes) and most of Google's DESIGN.md linter (only its broken file references are used, when it's installed).
 
+## 2.3.3 (2026-12-19)
+- **Verify on a change you haven't committed yet** no longer runs `/security-review` for nothing. That review only reads committed changes, so it saw an empty diff. `/kit:verify` now reviews uncommitted code itself and notes why in the report. When part of the change is committed, it runs `/security-review` for that part and reviews the rest by hand.
+
+## 2.3.2 (2026-12-19)
+- **A milestone that is active again loses its old resume note.** Setting a paused milestone back to active, or switching to it at a checkpoint, removes the "Resume:" line under its Notes, so the report and `/kit:status` no longer show where it stopped last time. The command prints the note one last time, and `/kit:roadmap` shows it when you start. Pausing keeps the note, and a "Resume:" line anywhere else in the file stays (change `roadmap-clear-resume`).
+- **Docs for one feature.** `docs.mjs scan --spec <prefix>` checks only the specs whose path starts with the prefix, so `--spec canvas` covers `canvas/stickies` and `canvas-board`. It leaves out the tools inventory, and a prefix that matches nothing says which specs there are.
+- **A stray Why entry is now a build warning.** When a Why entry in a feature note names a requirement the spec no longer has, `docs.mjs build` says so, instead of only showing it on the page.
+- `/kit:docs` now says how to fill the tools inventory: each line only from a source, a line the sources don't give is left out, and a "for:" line guessed from the package name is marked unverified.
+- A test now covers the status scenario "Change with every task done".
+
 ## 2.3.1 (2026-12-18)
 - **The archive gate's check for code changed after verify works on uncommitted code.** In 2.2.1 it compared the report's commit with your files, so code verified before you committed it, which is the usual flow, was blocked, and re-running verify didn't help. It also blocked after merging main in, in a kit project inside a subfolder, and missed new files. Now verify saves a fingerprint of the code itself, and the gate checks that. Committing the verified code changes nothing, new files count, and only the project's own folder is looked at, without `openspec/`, the knowledge folder, `.claude/`, `.gitignore`, `.impeccable/`, `PRODUCT.md` and `DESIGN.md`. It doesn't see edits to git-ignored files such as `.env`, or inside a submodule. Reports made before 2.3.1 have no fingerprint and pass, as before 2.2.1.
 - **A value in a verify report can't reach git as an option.** The report is a file in the repository, so a crafted value such as `--output=<file>` could have made git write a file. Only an object id is used now.

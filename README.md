@@ -121,50 +121,45 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 
 ## What else it can do
 
-The main flow above is all you need to build something. These skills help when you need more: knowing where you are, checking how it looks, explaining what was built, or running several builds at once.
+The main flow is all you need to build something. These skills help you keep track, check quality and keep a record.
 
 ### Know where you are
 
 | Skill | What it does |
 |---|---|
-| `/kit:next` | The next step and which skill to use |
-| `/kit:status` | Where the project stands: what's built, under way and next. Read-only |
-| `/kit:roadmap` | Optional roadmap: goals in order, Now, decisions waiting on you |
-| `/kit:loose-ends` | Things left behind while building: debt, friction, kept findings, ideas |
+| `/kit:next` | Tells you the next step and which skill to use |
+| `/kit:status` | Where the project stands: what's built, what's under way and what's next |
+| `/kit:roadmap` | Your goals in order, what you're working on now, and the decisions waiting on you |
+| `/kit:loose-ends` | One list of the small things left behind while building, so nothing gets lost |
 
 ![/kit:status: what the project is, what's built, what's under way and what's next](docs/images/kit-status.png)
 
-### See it and check it
+### Check quality and design
 
 | Skill | What it does |
 |---|---|
-| `/kit:visual-check` | Web apps: after the build (asked once at the start of apply) or when you say "check how it looks". Claude takes desktop and phone pictures of the changed screens, fixes clear layout mistakes, asks you about taste, reports what doesn't match the spec, and shows it all on a local page. You keep up to 3 pictures at `/kit:close` |
-| `/kit:design-system` | Web apps: one first run that writes or tidies DESIGN.md (with Impeccable), lists your reusable components with their files, and finds things built twice. You sort them in one reply: same thing, variant or different. Merges go to loose ends, to build later. It never changes app code |
-| `/kit:health` | One dated page on the whole project: warning lights (tests, smoke test, dependency audit, secrets hook, verify reports, size and time limits), what's getting worse, the 5 hotspots and when it's time to refactor. An AI review of the hotspots runs only after you see its token estimate and say yes. Pages stay on your computer unless you choose to commit them |
+| `/kit:visual-check` | Web apps: pictures of every changed screen at desktop and phone size. Claude fixes clear layout mistakes and asks you about matters of taste |
+| `/kit:design-system` | Web apps: writes your design system, lists the components you have and finds the ones built twice, so new screens reuse what exists. It never changes your code |
+| `/kit:health` | A check-up of the whole project: warning lights, what's getting worse, and the parts of the code most likely to need work. An optional AI review goes deeper |
 
-### Explain what was built
-
-| Skill | What it does |
-|---|---|
-| `/kit:explore-record` | Save what an `/openspec-explore` decided and left open, so the PRD and the plan can build on it |
-| `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
-| `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided, and how it looks in the pictures kept at close) and Reports. Each tab has its own search |
-
-### Bigger builds
+### Keep the record
 
 | Skill | What it does |
 |---|---|
-| `/kit:worktree` | Build in a separate folder (a worktree), so several agents can work at once: one command sets it up (packages, `.env` files, Next.js types) and one removes it safely on Windows, never forced |
+| `/kit:explore-record` | Saves what an explore decided and left open, so the PRD and the plan build on it |
+| `/kit:report` | A short or detailed report of one change: what was built, why, and what you should know |
+| `/kit:docs` | A docs page of everything built, why, and how it looks, with the change reports in a second tab |
 
-### Set up and look after the kit
+### Set up and maintain
 
 | Skill | What it does |
 |---|---|
-| `/kit:setup` | Install or check the machine tools |
-| `/kit:start` | Set up or re-sync a project |
-| `/kit:ping` | Check that the kit is installed |
-| `/kit:tool-review` | Monthly check of the kit's tools: update, hold or drop each one |
-| `/kit:harness-review` | Read-only check-up of the project's Claude Code setup, at most three fixes |
+| `/kit:setup` | Installs the tools the kit needs on this computer |
+| `/kit:start` | Sets up a project, or updates its setup after a kit update |
+| `/kit:worktree` | Gives a build its own copy of the project, so several agents can work at once |
+| `/kit:ping` | Checks that the kit is installed and shows its version |
+| `/kit:tool-review` | A monthly check of the kit's tools: update, keep or drop each one |
+| `/kit:harness-review` | A check-up of how the project is set up for Claude Code, with up to three fixes |
 
 ## Limits
 

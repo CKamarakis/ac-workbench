@@ -2,6 +2,21 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.5.0 (2026-12-20)
+- **`/kit:verify` runs the tests once per round.** The report is written as soon as the tests start, marked "tests running". Reviews, findings, the docs sync and your OK can be recorded while the tests run, and nothing is wiped when they end. A report left "running" never passes.
+- **Same code, same results.** A second run on the code of the last passing run reuses its test results. Add `--fresh` to run them again. The docs sync no longer needs a new run.
+- **More checks for web apps.** The type check and browser tests run when the project has the script, and a failure blocks the archive. Lint runs the same way, as advice. A build is offered once when a change adds a dependency or touches config files or pages, and a failed build blocks.
+- **`/kit:close` reads CI after the push.** It shows the CI result of the pushed commit through `gh`, puts a red run first and offers to wait while it runs.
+- **The security review runs only when it matters:** login, permissions, stored data, uploads, the API, env files, or a change rated safety high. Otherwise the report says "not needed" and why.
+- **"Fix all" means all.** The open findings are listed by id, and each one is fixed or kept with a reason before verify runs again.
+- **Bug fixes start with a test** that fails on the old code, or a line on why a test isn't practical (a routing rule).
+- **Spec review after each task group.** A new safeguard in `/kit:ready`, suggested at high risk or with 5 or more task groups. It replaces the `subagents` safeguard and the Superpowers wiring, which are removed. A design that already chose `subagents` still reads and verifies. Superpowers is marked dropped in the registry (see `evals/trials/superpowers-review-2026-12-19.md`).
+- **New: `/kit:worktree`, so a worktree is ready to build in.** One command sets it up: it links `node_modules` when the lockfile matches (or installs), copies the `.env` files the worktree lacks and runs `next typegen` in a Next.js project.
+- **Safe worktree removal on Windows.** It unlinks `node_modules` without following it, deletes `.next` with retries for long paths, then removes the worktree and its branch. Never forced. `/kit:close` uses it.
+- **The review diff is saved in `.kit-tmp/`** in the worktree, a folder that ignores itself, so worktree isolation no longer refuses it.
+- **The archive gate ignores quoted text** unless it is handed to a shell (`bash -c`, `pwsh -Command`, `cmd /c`, `eval`, a heredoc). A note that names `openspec archive` no longer blocks.
+- **`/kit:ready` runs `openspec validate --strict` every time** and splits a requirement that is too long, so it's caught before the archive.
+
 ## 2.4.0 (2026-12-19)
 - **New: `/kit:design-system`, so a web app stops building the same thing twice.** One first run per project:
   - It writes DESIGN.md with Impeccable, or merges into the one you have, and gives each reusable component a short entry with its file.

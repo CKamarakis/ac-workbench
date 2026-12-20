@@ -2,12 +2,13 @@
 
 A Claude Code kit for building products with AI. It runs the full product workflow, from the first idea to release, so you can focus on the product and the decisions that shape it.
 
-**Who it's for:** product managers, founders and solo builders who build with Claude Code and want a structured process: clear requirements, deliberate decisions and verified results.
+**Who it's for:** product managers, founders and builders who use Claude Code to build something lasting and professional, beyond a quick prototype.
 
 - **Discovery that holds up.** Your notes become a PRD (product requirements document), and the PRD is challenged before anything is built: an evidence check, and a review by a fresh agent that looks for gaps.
-- **Informed decisions, at a steady pace.** Building with AI means a constant stream of decisions, and that is tiring. The kit gathers the open questions before the build and brings them to you in one batch, each with the context and options you need. Every answer is recorded with its reason.
-- **Quality gates before "done".** Tests, a security and code review, a list of requirements that have no test, and pictures of every changed screen. A change that fails these checks can't be archived.
-- **Full transparency, from PRD to product.** What you planned and what you built stay connected. The kit flags a PRD that changed after planning, keeps the specs in line with the code, and maintains a design system so screens stay consistent. A health check, change reports and a docs page show what was built and why.
+- **Better decisions, less fatigue.** Before the build, the kit brings you the open questions in one batch, each with the context and options you need. Every answer is recorded with its reason.
+- **Less rework, faster to market.** Mistakes are caught early, before Claude spends hours building the wrong thing: a rough mockup when a layout is hard to picture, a readiness check of the plan, then tests, a security and code review, and pictures of every changed screen before "done". A change that fails these checks can't be archived.
+- **Full transparency, from PRD to product.** What you planned and what you built stay connected. The kit flags a PRD that changed after planning, keeps the specs in line with the code, and maintains a design system so screens stay consistent.
+- **Everything documented.** A docs page of what was built and why, a report for each change, and a health check of the whole project.
 - **Pick up where you left off.** The roadmap, status and next step stay current, so you can pause a project, return weeks later, or run several agents at once.
 
 **Built on [OpenSpec](https://github.com/Fission-AI/OpenSpec).** The kit follows OpenSpec's spec-driven method and extends it into a complete workflow for product managers: discovery before the plan, and quality checks, documentation and tracking after it.

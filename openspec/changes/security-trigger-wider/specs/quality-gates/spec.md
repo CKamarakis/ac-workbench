@@ -6,7 +6,7 @@ Verify SHALL work out whether the security review is needed, from the change's f
 #### Scenario: Copy and layout change
 - **GIVEN** a change edits only a component's text and styles, and has no Safeguards rating safety high
 - **WHEN** verify runs
-- **THEN** the security review is recorded as `not needed: no login, permission, data, upload or API files`, and no advisory item asks for it
+- **THEN** the security review is recorded as `not needed: no risky files, no new packages, no risky code`, and no advisory item asks for it
 
 #### Scenario: Upload route changed
 - **GIVEN** a change edits `app/api/upload/route.ts`

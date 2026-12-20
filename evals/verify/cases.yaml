@@ -299,7 +299,7 @@ cases:
       - kind: command-exit
         command: node "{{v}}" run --dir . --change add-x
         expect: 0
-        stdout_match: 'review\s+security: not needed \(no login, permission, data, upload or API files\)'
+        stdout_match: 'review\s+security: not needed \(no risky files, no new packages, no risky code\)'
       - kind: command-exit
         command: node -e "require('fs').mkdirSync('app/api/x',{recursive:true});require('fs').writeFileSync('app/api/x/route.ts','export const GET=1')"
         expect: 0

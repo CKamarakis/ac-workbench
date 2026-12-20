@@ -2,6 +2,14 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.5.2 (2026-12-20)
+- **The security review is asked for in more risky changes.** Since 2.5.0, `/kit:verify` runs it only when a change looks risky, and that check read file names only. Now it also counts:
+  - files about payments (`payment`, `billing`, `stripe`, `checkout`, `webhook`), browser security (`cookie`, `cors`, `csrf`, `jwt`, `crypto`, `security`) and admin pages
+  - CI and deploy files: `.github/workflows/`, `Dockerfile` and `docker-compose` files
+  - a new package in any `package.json`. A version bump or a new script doesn't count.
+  - risky code in the lines a change adds, in any code file: `child_process`, `execSync(`, `eval(`, `new Function(`, `innerHTML`, `dangerouslySetInnerHTML`, `document.write(` and similar. Removed lines, tests and Markdown don't count.
+- The report says which of these made the review needed. When none did, it says "not needed: no risky files, no new packages, no risky code".
+
 ## 2.5.1 (2026-12-20)
 - **The tool list is up to date.** The kit's own entry now says it was tested at 2.5.1 (it still said 2.1.0), and OpenSpec's entry says Superpowers was dropped in 2.5.0 instead of calling its planning skills skipped. Nothing in the workflow changes.
 

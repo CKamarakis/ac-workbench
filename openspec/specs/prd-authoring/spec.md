@@ -142,10 +142,11 @@ The project's routing rules SHALL direct the proposal step to take one PRD as it
 - **WHEN** the proposal step runs
 - **THEN** it takes the most recently updated one, names it, and lists the others so the user can switch
 
-#### Scenario: User's words point to none
+#### Scenario: No PRD fits the request
 - **GIVEN** several candidate PRDs
-- **WHEN** the user's words point to none of them
-- **THEN** the proposal step asks which one to use
+- **WHEN** the user asks for something that none of the PRDs covers
+- **THEN** the proposal step asks which PRD to use, instead of taking the newest
+- **AND** when the user names no PRD and asks for nothing specific, the newest is taken, as in "Several PRDs"
 
 #### Scenario: PRD fields set only after a yes
 - **WHEN** the proposal is created
@@ -191,7 +192,7 @@ When a PRD is drafted or updated in a web-ui project (build-readiness "Web-ui pr
 - **WHEN** I draft it
 - **THEN** no `shape` offer is made
 
-#### Scenario: Declined
+#### Scenario: Shape declined
 - **GIVEN** I said no to the `shape` offer for a PRD
 - **WHEN** I update that PRD later
 - **THEN** the offer isn't repeated
@@ -398,7 +399,7 @@ When the user wants to mark a PRD Ready, the PRD skill SHALL offer a fresh revie
 - **WHEN** the user asks to mark it Ready
 - **THEN** the skill offers the review before changing the status
 
-#### Scenario: Declined
+#### Scenario: Review declined
 - **WHEN** the user says no to the review
 - **THEN** no reviewer runs, and the status becomes Ready on the user's yes
 

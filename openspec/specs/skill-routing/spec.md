@@ -270,21 +270,21 @@ The registry SHALL define a `loose-ends` phase, owned by the kit with the skill 
 ### Requirement: Loose ends rule in the routing block
 The routing rules SHALL tell the agent to collect what it puts aside during a step (apply, verify, archive, or a long chat) and, at the end of the step, to offer them once as loose ends through `/kit:loose-ends`, pointing items that belong to a change, a PRD or the roadmap to that owner instead.
 
-#### Scenario: Rule present after a re-sync
+#### Scenario: Loose ends rule after a re-sync
 - **WHEN** a kit project's routing block is written or re-synced
 - **THEN** it contains the end-of-step loose ends rule naming `/kit:loose-ends`
 
 ### Requirement: Explore rule in the routing block
 The routing rules SHALL tell the agent that a flow starts at `/openspec-explore`, that notes are input it reads and never a step of their own, and that at the end of an explore it SHALL save or update the explore record through `/kit:explore-record` by default and show what it wrote.
 
-#### Scenario: Rule present after a re-sync
+#### Scenario: Explore rule after a re-sync
 - **WHEN** a kit project's routing block is written or re-synced
 - **THEN** it contains the explore rule naming the explore record
 
 ### Requirement: Safeguards rule in the routing block
 The routing block SHALL tell the agent to follow the change's `design.md` Safeguards section during `/openspec-apply-change`: a worktree and the spec review after each task group, when chosen. With no Safeguards section, the agent SHALL NOT add a worktree or group reviews on its own. The routing block SHALL NOT mention a flow judge or a second flow, and SHALL NOT tell the agent to build with subagents or Superpowers. The "Old design chose subagents" scenario covers older changes.
 
-#### Scenario: Worktree chosen
+#### Scenario: Worktree chosen in the Safeguards
 - **GIVEN** the change's Safeguards choose a worktree
 - **WHEN** the agent starts `/openspec-apply-change`
 - **THEN** it builds in a native worktree and says where the files are
@@ -581,7 +581,7 @@ The routing block SHALL tell the agent to offer `/kit:health` once when the user
 ### Requirement: Worktree skill in the routing block
 When the Safeguards choose a worktree, the routing block SHALL tell the agent to create and set it up with `/kit:worktree`, and, after the merge back and the user's yes, to remove it with `/kit:worktree`, which never forces. It SHALL say to save a large review diff in the worktree's `.kit-tmp/`, not in `.git`.
 
-#### Scenario: Worktree chosen
+#### Scenario: Worktree skill named when a worktree is chosen
 - **GIVEN** the change's Safeguards choose a worktree
 - **WHEN** the agent reads the routing block at `/openspec-apply-change`
 - **THEN** it names `/kit:worktree` for the setup and for the clean-up, and `.kit-tmp/` for a large review diff
@@ -607,6 +607,6 @@ The routing block SHALL tell the agent that a bug fix (a bug the user reports, o
 ### Requirement: Fix all rule in the routing block
 The routing block SHALL tell the agent that when the user says to fix all the findings or loose ends of a round, every item is either fixed or named with a reason, and the agent checks the list item by item (`verify.mjs open` for verify findings) before verify runs again.
 
-#### Scenario: Rule present after a re-sync
+#### Scenario: Fix all rule after a re-sync
 - **WHEN** a kit project's routing block is written or re-synced
 - **THEN** it contains the test-first rule and the fix-all rule

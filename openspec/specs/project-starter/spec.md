@@ -234,7 +234,7 @@ The starter SHALL ask whether to install tools only on a re-sync whose plan woul
 ### Requirement: Kit installed per project
 The starter SHALL make sure the kit plugin is enabled for the project in the project's shared settings (`.claude/settings.json`), the same way as every other project tool. When the kit is running only from a user-level install, the starter SHALL install it at project scope for this project, and its summary SHALL say that the user-level install can be removed once every kit project has its own. The starter SHALL NOT remove the user-level install itself.
 
-#### Scenario: New project
+#### Scenario: New project gets the kit per project
 - **GIVEN** the user ran `claude plugin install kit@ac-workbench --scope project` in an empty folder
 - **WHEN** the user runs `/kit:start`
 - **THEN** the kit is listed as present for this project, and the project's `.claude/settings.json` enables it
@@ -318,7 +318,7 @@ Right after a fresh setup creates `docs/project-context.md`, the starter SHALL o
 ### Requirement: First step after setup
 The starter's summary SHALL end with one next step. On a project with no notes, PRDs or changes yet, it SHALL name two first steps: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea the user already has. Otherwise it SHALL name `/kit:next`.
 
-#### Scenario: New project
+#### Scenario: First step in a new project
 - **GIVEN** a fresh setup in a project with no notes, PRDs or changes
 - **WHEN** the summary ends
 - **THEN** it names `/kit:capture` and `/openspec-explore`, each with what it's for, and not `/kit:next`
@@ -432,7 +432,7 @@ After the next step, the starter's summary SHALL add one line saying that the `/
 ### Requirement: OpenSpec skills stay in the project
 When the starter sets up OpenSpec, it SHALL install OpenSpec's skills for this project only, and SHALL make sure `openspec/config.yaml` records that the skills live in the project (`skillsScope: project`). It SHALL NOT run an OpenSpec command that installs skills for every project on the machine. A config that already records project scope SHALL be left as it is; one that records global scope SHALL be reported as a conflict, not changed.
 
-#### Scenario: New project
+#### Scenario: OpenSpec skills in a new project
 - **WHEN** the starter sets up OpenSpec in an empty folder
 - **THEN** the OpenSpec skills are in the project's own folders, nothing is added to the user's home skills folders, and `openspec/config.yaml` has `skillsScope: project`
 

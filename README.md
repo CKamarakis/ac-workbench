@@ -163,11 +163,12 @@ The main flow is all you need to build something. These skills help you keep tra
 
 ## Limits
 
-- **Windows-tested only** so far (see Status).
-- **Project types:** `web-ui` (web apps, with UI review and browser checks on request) and `none` (everything else). No Python or backend-specific type yet.
-- **It costs tokens** from your Claude plan. The heaviest steps are `/kit:verify` (it runs a security review and a code review), `/kit:ready` and `/kit:docs`. Skills only load when you call them. The one measured step is `/kit:visual-check`: about 217k tokens and 24 minutes for one mid-size change on a real app, so it checks at most 5 screens before asking, and it's optional.
-- **One person per repo.** Two people on one repo will get conflicts in the kit's decision records and docs page.
-- **Planning runs on [OpenSpec](https://github.com/Fission-AI/OpenSpec),** which `/kit:setup` installs. The `/openspec-*` skills are OpenSpec's (2.x. Version 1.x called them `/opsx:*`).
+- **Tested on Windows.** macOS and Linux should work, but haven't been tried on a real machine yet.
+- **Claude Code only.** The kit is a Claude Code plugin and doesn't run in other AI coding tools.
+- **Best for web apps.** Web apps get every check, including screen pictures, design and browser tests. Other projects get the main flow and the core checks. There's no special support for Python or backend projects yet.
+- **It costs tokens** from your Claude plan. The heaviest steps are `/kit:verify`, `/kit:ready` and `/kit:docs`. Skills load only when you use them. The one measured step is `/kit:visual-check`: about 217k tokens and 24 minutes for one mid-size change on a real app, so it checks at most 5 screens before asking, and it's optional.
+- **One person per repo.** Two people working in one repo will get conflicts in the kit's records and docs page. Support for several people is next on the roadmap.
+- **Needs OpenSpec 2.1 or newer,** which `/kit:setup` installs for you.
 
 ---
 

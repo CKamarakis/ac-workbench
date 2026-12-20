@@ -881,9 +881,9 @@ test('faster-verify 3.1: a styles-only change records the security review as not
   w(d, 'src/styles/card.css', '.card { color: red; }\n');
   w(d, 'src/components/Card.tsx', 'export const Card = () => null;\n');
   const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
-  assert.deepEqual([s.reviews.security.how, s.reviews.security.note], ['not needed', 'no login, permission, data, upload or API files']);
+  assert.deepEqual([s.reviews.security.how, s.reviews.security.note], ['not needed', 'no risky files, no new packages, no risky code']);
   assert.ok(!s.items.some(i => i.id === 'R:security') && !reviewItemsOf(s).some(i => i.id === 'R:security'));
-  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8'), /\| security \| not needed \| no login, permission, data, upload or API files \|/);
+  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8'), /\| security \| not needed \| no risky files, no new packages, no risky code \|/);
   assert.throws(() => setReview({ dir: d, change: 'add-x', source: 'security', how: 'not needed', note: 'x' }), /--how must be/);
 });
 
@@ -1133,4 +1133,155 @@ test('verify C4: the skill quotes the offer line the way the summary prints it',
 test('verify S3: the skill names the project scripts verify runs without asking', () => {
   const skill = fs.readFileSync(new URL('../../plugins/kit/skills/verify/SKILL.md', import.meta.url), 'utf8');
   assert.match(skill, /runs the project's own `typecheck`, `test:browser` \(or `test:e2e`, `e2e`\) and `lint` scripts when they exist, without asking/);
+});
+
+// ---------- security-trigger-wider (loose end L53; spec: quality-gates "Security review only for risky changes") ----------
+import { newPackages, riskyCode } from '../../plugins/kit/scripts/verify.mjs';
+
+test('quality-gates: Risky file names - payments, browser security and admin need the review', () => {
+  for (const f of ['src/lib/stripe.ts', 'app/billing/page.tsx', 'src/payments/refund.ts', 'app/checkout/page.tsx', 'app/hooks/webhook.ts', 'src/lib/cookies.ts', 'src/middleware/cors.ts', 'src/lib/csrf.ts', 'src/lib/jwt.ts', 'src/lib/crypto.ts', 'src/config/security.ts', 'app/admin/users/page.tsx', 'src/components/AdminTable.tsx']) {
+    assert.equal(securityNeed([f], null).needed, true, f);
+  }
+  for (const f of ['src/components/Card.tsx', 'src/hooks/useTokens.ts', 'src/styles/checkbox.css', 'src/features/author/name.tsx']) {
+    assert.equal(securityNeed([f], null).needed, false, f);
+  }
+});
+
+test('quality-gates: CI and deploy files - workflows, Dockerfile and compose files need the review', () => {
+  for (const f of ['.github/workflows/ci.yml', 'Dockerfile', 'docker/Dockerfile.prod', 'docker-compose.yml', 'compose.yaml']) {
+    const n = securityNeed([f], null);
+    assert.equal(n.needed, true, f);
+    assert.match(n.why, new RegExp(f.replace(/[.]/g, '\\.')), f);
+  }
+});
+
+test('quality-gates: New package - a new dependency is named, a version bump and a new script are not', () => {
+  const d = project({ scripts: { test: 'x' } });
+  w(d, 'package.json', JSON.stringify({ scripts: { test: 'x' }, dependencies: { react: '18.0.0' }, devDependencies: { vitest: '1.0.0' } }));
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 'deps');
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'package.json', JSON.stringify({ scripts: { test: 'x', lint: 'y' }, dependencies: { react: '19.0.0', 'left-pad': '1.0.0' }, devDependencies: { vitest: '1.0.0', tsx: '4.0.0' } }));
+  assert.deepEqual(newPackages(d, 'add-x', ['package.json']), ['left-pad', 'tsx']);
+  const n = securityNeed(['package.json'], null, { newPackages: newPackages(d, 'add-x', ['package.json']) });
+  assert.equal(n.needed, true);
+  assert.match(n.why, /new package: left-pad, tsx/);
+  w(d, 'package.json', JSON.stringify({ scripts: { test: 'x', lint: 'y' }, dependencies: { react: '19.0.0' }, devDependencies: { vitest: '2.0.0' } }));
+  assert.deepEqual(newPackages(d, 'add-x', ['package.json']), []);
+  assert.equal(securityNeed(['package.json'], null, { newPackages: [] }).needed, false);
+});
+
+test('quality-gates: New package - a new package.json counts all its dependencies, unreadable JSON means needed', () => {
+  const d = project();
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'apps/web/package.json', JSON.stringify({ dependencies: { next: '15.0.0' } }));
+  assert.deepEqual(newPackages(d, 'add-x', ['apps/web/package.json']), ['next']);
+  w(d, 'package.json', '{ not json');
+  assert.deepEqual(newPackages(d, 'add-x', ['package.json']), [`couldn't read package.json`]);
+  assert.equal(securityNeed(['package.json'], null, { newPackages: newPackages(d, 'add-x', ['package.json']) }).needed, true);
+});
+
+test('quality-gates: Risky code in an ordinary file - added lines count, removed lines, tests and Markdown do not', () => {
+  const d = project();
+  w(d, 'src/components/Card.tsx', 'export const Card = () => null;\nel.innerHTML = old;\n');
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 'card');
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'src/components/Card.tsx', 'export const Card = () => null;\nconst m = re.exec(s);\n');
+  assert.deepEqual(riskyCode(d, 'add-x', ['src/components/Card.tsx']), [], 'a removed innerHTML and regex.exec( do not count');
+  w(d, 'src/components/Card.tsx', 'export const Card = () => null;\nel.innerHTML = html;\n');
+  w(d, 'src/lib/run.ts', 'import { execSync } from "node:child_process";\n');
+  w(d, 'tests/card.test.ts', 'eval("1");\n');
+  w(d, 'docs/notes.md', 'use dangerouslySetInnerHTML carefully\n');
+  const changed = ['docs/notes.md', 'src/components/Card.tsx', 'src/lib/run.ts', 'tests/card.test.ts'];
+  const r = riskyCode(d, 'add-x', changed);
+  assert.deepEqual(r, ['innerHTML in src/components/Card.tsx', 'child_process in src/lib/run.ts']);
+  const n = securityNeed(['src/components/Card.tsx'], null, { riskyCode: r });
+  assert.equal(n.needed, true);
+  assert.match(n.why, /risky code: innerHTML in src\/components\/Card\.tsx/);
+  assert.ok(!n.why.includes(';'), 'the reason has no semicolons');
+});
+
+test('quality-gates: Safety rated high - needed whatever the files, and the run puts every reason in why', () => {
+  assert.equal(securityNeed(['src/styles/a.css'], { ratings: { safety: { level: 'high' } } }).needed, true);
+  const d = branchProject();
+  w(d, 'src/components/Card.tsx', 'export const Card = () => eval("x");\n');
+  w(d, 'package.json', JSON.stringify({ scripts: { test: 'x' }, dependencies: { 'left-pad': '1.0.0' } }));
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.equal(s.reviews.security, undefined, 'needed, so no not-needed record');
+  assert.match(s.securityNeed.why, /new package: left-pad/);
+  assert.match(s.securityNeed.why, /risky code: eval\( in src\/components\/Card\.tsx/);
+});
+
+// ---------- security-trigger-wider review fixes (tests written before the fixes) ----------
+import { changedFiles as changedFilesOf } from '../../plugins/kit/scripts/verify.mjs';
+
+test('review fix V1-V3: pattern names keep their space, prefix Dockerfiles count, unreadable package.json has its own reason', () => {
+  const d = project();
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'src/a.js', 'const f = new  Function ("x");\ndocument.write ("y");\n');
+  assert.deepEqual(riskyCode(d, 'add-x', ['src/a.js']), ['new Function( in src/a.js', 'document.write( in src/a.js']);
+  for (const f of ['prod.Dockerfile', 'docker/api.dockerfile']) assert.equal(securityNeed([f], null).needed, true, f);
+  const n = securityNeed(['package.json'], null, { newPackages: ["couldn't read package.json", 'left-pad'] });
+  assert.match(n.why, /new package: left-pad\. couldn't read package\.json/);
+});
+
+test('review fix C2: mnemonic or no diff prefix, and quoted non-ASCII paths, still find risky lines', () => {
+  for (const cfg of [['diff.mnemonicPrefix', 'true'], ['diff.noprefix', 'true']]) {
+    const d = project();
+    g(d, 'config', ...cfg);
+    w(d, 'src/Card.tsx', 'export const Card = 1;\n');
+    w(d, 'src/café/a.js', 'export const a = 1;\n');
+    g(d, 'add', '.'); g(d, 'commit', '-qm', 'card');
+    g(d, 'checkout', '-q', '-b', 'feature');
+    w(d, 'src/Card.tsx', 'export const Card = 1;\nel.innerHTML = x;\n');
+    w(d, 'src/café/a.js', 'export const a = eval("1");\n');
+    g(d, 'add', '.'); g(d, 'commit', '-qm', 'risky');
+    const changed = changedFilesOf(d, 'add-x');
+    assert.ok(changed.includes('src/café/a.js'), `unquoted path in ${JSON.stringify(changed)}`);
+    assert.deepEqual(riskyCode(d, 'add-x', changed), ['innerHTML in src/Card.tsx', 'eval( in src/café/a.js'], cfg.join('='));
+  }
+});
+
+test('review fix C3: a project in a subfolder reads its package.json and new files from the right place', () => {
+  const d = project();
+  w(d, 'apps/web/package.json', JSON.stringify({ dependencies: { react: '19.0.0' } }));
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 'web');
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'apps/web/package.json', JSON.stringify({ dependencies: { react: '19.0.0', 'left-pad': '1.0.0' } }));
+  w(d, 'apps/web/src/run.ts', 'eval("x");\n');
+  const sub = path.join(d, 'apps/web');
+  const changed = changedFilesOf(sub, 'add-x');
+  assert.deepEqual(newPackages(sub, 'add-x', changed), ['left-pad']);
+  assert.deepEqual(riskyCode(sub, 'add-x', changed), ['eval( in apps/web/src/run.ts']);
+});
+
+test('review fix C4: an added line that starts with ++ does not hide the lines after it', () => {
+  const d = project();
+  w(d, 'src/t.js', 'export const t = 1;\n');
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 't');
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'src/t.js', 'export const t = `\n++ /dev/null\n`;\neval(t);\n');
+  assert.deepEqual(riskyCode(d, 'add-x', ['src/t.js']), ['eval( in src/t.js']);
+});
+
+test('review fix C1: when git cannot give the diff, the scan says so and the review is needed', () => {
+  const d = project();
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'src/a.js', 'export const a = 1;\n');
+  const r = riskyCode(d, 'add-x', ['src/a.js'], 'no-such-commit');
+  assert.deepEqual(r, ["couldn't scan the added lines"]);
+  assert.equal(securityNeed(['src/a.js'], null, { riskyCode: r }).needed, true);
+});
+
+test('review fix C5, C6, S2: a big new file is named, no base compares with HEAD, a symlinked package.json is not followed', () => {
+  const d = project();
+  w(d, 'package.json', JSON.stringify({ scripts: { test: 'x' }, dependencies: { react: '19.0.0' } }));
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 'deps');
+  w(d, 'package.json', JSON.stringify({ scripts: { test: 'x' }, dependencies: { react: '19.0.0', 'left-pad': '1.0.0' } }));
+  assert.deepEqual(newPackages(d, 'add-x', ['package.json'], null), ['left-pad'], 'no base: HEAD is the comparison');
+  w(d, 'src/big.js', `${'// filler line\n'.repeat(20000)}`);
+  assert.deepEqual(riskyCode(d, 'add-x', ['src/big.js']), ['src/big.js too big to scan']);
+  try { fs.symlinkSync(path.join(d, 'package.json'), path.join(d, 'apps-package.json')); } catch { return; } // no symlink rights (Windows)
+  fs.mkdirSync(path.join(d, 'apps'), { recursive: true });
+  fs.renameSync(path.join(d, 'apps-package.json'), path.join(d, 'apps/package.json'));
+  assert.deepEqual(newPackages(d, 'add-x', ['apps/package.json']), ["couldn't read apps/package.json"]);
 });

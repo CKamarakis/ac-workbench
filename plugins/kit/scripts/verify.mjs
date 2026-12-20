@@ -77,7 +77,7 @@ export const defaultRun = (cmd, cwd, timeoutMs = TEST_TIMEOUT_MINUTES * 60000) =
 
 function git(dir, args) {
   const g = locate('git')?.path ?? 'git';
-  const r = spawnSync(g, args, { cwd: dir, encoding: 'utf8', timeout: 30000 });
+  const r = spawnSync(g, args, { cwd: dir, encoding: 'utf8', timeout: 30000, maxBuffer: 64 * 1024 * 1024 });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
@@ -107,8 +107,8 @@ export function changeStart(dir, change) {
 
 export function changedFiles(dir, change) {
   const base = baseCommit(dir, change);
-  const diff = base ? git(dir, ['diff', '--name-only', base]) : git(dir, ['diff', '--name-only', 'HEAD']);
-  const untracked = git(dir, ['ls-files', '--others', '--exclude-standard']);
+  const diff = git(dir, ['-c', 'core.quotePath=false', 'diff', '--name-only', base ?? 'HEAD']);
+  const untracked = git(dir, ['-c', 'core.quotePath=false', 'ls-files', '--others', '--exclude-standard', '--full-name']);
   return [...new Set([...(diff ?? '').split('\n'), ...(untracked ?? '').split('\n')].map(s => s.trim()).filter(Boolean))].sort();
 }
 
@@ -453,14 +453,19 @@ export const REVIEW_HOW = ['ran', 'substitute', 'skipped'];
 
 // ---------- security review need (faster-verify D4; spec: quality-gates "Security review only for risky changes") ----------
 
-// Login and sessions, permissions, stored data, uploads, the API, middleware and env files: by path, one segment or
-// file-name word at a time. Widen it here when a risky file name slips through.
+// Login and sessions, permissions, stored data, uploads, the API, middleware, env files, payments, browser security,
+// admin pages, CI and deploy files: by path, one segment or file-name word at a time. Widen it here when a risky file
+// name slips through (security-trigger-wider D1).
 const WORD = '(?:^|[/._-])';
 const END = '(?:[/._-]|$)';
 export const SECURITY_PATHS = new RegExp([
   `${WORD}(?:auth|oauth|login|logout|signin|signup|sign-in|sign-up|session|sessions|password|passwords|token|permission|permissions|role|roles|acl|rls|polic(?:y|ies)|middleware)${END}`,
   `${WORD}(?:db|database|schema|migrations?|storage|supabase|prisma|drizzle|sql|upload|uploads)${END}`,
   `${WORD}(?:api|server|actions|env)${END}`,
+  `${WORD}(?:payments?|billing|stripe|checkout|webhooks?|cookies?|cors|csrf|jwt|crypto|security|admin)${END}`,
+  `(?:^|/)\\.github/workflows/`,
+  `(?:^|/)(?:[^/]*[._-])?dockerfile(?:[._-][^/]*)?$`,
+  `(?:^|/)(?:docker-)?compose(?:[._-][^/]*)?\\.ya?ml$`,
   `(?:^|/)route\\.[cm]?[jt]sx?$`,
   `(?:^|/)\\.env`,
 ].join('|'));
@@ -472,12 +477,113 @@ const words = f => f.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/[()[\]+@]/g
 
 /** Is the security review needed for these changed files and Safeguards? { needed, why } (D4). An empty list means
  *  the files couldn't be told (no git, or nothing found), so it's needed: a missed review is the costly mistake. */
-export function securityNeed(changed, safeguards) {
+export function securityNeed(changed, safeguards, { newPackages = [], riskyCode = [] } = {}) {
   if (!changed.length) return { needed: true, why: "couldn't tell which files the change touches" };
   const files = changed.filter(f => !NOT_REVIEWED.test(f) && !TEST_FILE.test(f) && SECURITY_PATHS.test(words(f)));
   const high = safeguards?.ratings?.safety?.level === 'high';
-  if (files.length || high) return { needed: true, why: [...(high ? ['safety rated high'] : []), ...(files.length ? [`${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}`] : [])].join('; ') };
-  return { needed: false, why: 'no login, permission, data, upload or API files' };
+  const list = xs => `${xs.slice(0, 5).join(', ')}${xs.length > 5 ? ` and ${xs.length - 5} more` : ''}`;
+  const unreadable = newPackages.filter(x => x.startsWith("couldn't read "));
+  const added = newPackages.filter(x => !x.startsWith("couldn't read "));
+  // One reason line, kinds in a fixed order, parts split by full stops (security-trigger-wider D4).
+  const why = [
+    ...(high ? ['safety rated high'] : []),
+    ...(files.length ? [list(files)] : []),
+    ...(added.length ? [`new package: ${list(added)}`] : []),
+    ...unreadable,
+    ...(riskyCode.length ? [`risky code: ${list(riskyCode)}`] : []),
+  ];
+  if (why.length) return { needed: true, why: why.join('. ') };
+  return { needed: false, why: 'no risky files, no new packages, no risky code' };
+}
+
+// Every dependency list npm installs from (D2). A package moved from one list to another is not new.
+const DEP_KEYS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+const depNames = pkg => new Set(DEP_KEYS.flatMap(k => Object.keys(pkg?.[k] ?? {})));
+/** The repo's top folder: changed paths are relative to it, also when the project sits in a subfolder (review C3). */
+const topOf = dir => git(dir, ['rev-parse', '--show-toplevel']) ?? dir;
+/** A regular file's text, or null for a symlink, a folder or a device (review S2). Throws ENOENT when it's gone. */
+function readPlain(file, max = Infinity) {
+  const st = fs.lstatSync(file);
+  if (!st.isFile()) return null;
+  if (st.size > max) return { tooBig: true };
+  return { text: fs.readFileSync(file, 'utf8') };
+}
+
+/** Dependencies added to any changed package.json since the base commit (D2), HEAD when there is none (review C6).
+ *  A version bump is not new. Unreadable JSON, or a package.json that isn't a plain file, gives one "couldn't read"
+ *  entry, so the review is needed (a missed review is the costly one). */
+export function newPackages(dir, change, changed, base = baseCommit(dir, change)) {
+  const top = topOf(dir);
+  const out = [];
+  for (const f of changed.filter(f => /(^|\/)package\.json$/.test(f) && !/(^|\/)node_modules\//.test(f))) {
+    let now;
+    try {
+      const r = readPlain(path.join(top, f));
+      if (!r) { out.push(`couldn't read ${f}`); continue; }
+      now = JSON.parse(r.text);
+    } catch (e) { if (e.code !== 'ENOENT') out.push(`couldn't read ${f}`); continue; } // ENOENT: deleted by the change
+    const before = git(top, ['show', `${base ?? 'HEAD'}:${f}`]);
+    let old = new Set();
+    if (before != null) { try { old = depNames(JSON.parse(before)); } catch { out.push(`couldn't read ${f}`); continue; } }
+    for (const n of depNames(now)) if (!old.has(n)) out.push(n);
+  }
+  return [...new Set(out)].sort();
+}
+
+// Risky code in added lines (D3). Bare exec( is left out: regex.exec( is everywhere, and child_process catches the
+// import that shell commands need.
+const RISKY = /child_process|execSync\s*\(|spawnSync\s*\(|\beval\s*\(|new\s+Function\s*\(|innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|document\.write\s*\(/g;
+const NOT_SCANNED = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$|\.(md|mdx|txt|lock|svg|png|jpe?g|gif|webp|ico|pdf)$/i;
+const MAX_NEW_FILE = 200 * 1024;
+/** A pattern as the reason names it: one space inside, none before the bracket (review V1). */
+const patternName = m => m.replace(/\s+/g, ' ').replace(/\s*\($/, '(');
+/** A path from a diff header: quotes and C escapes undone (git quotes unusual names), the b/ prefix dropped. */
+function headerPath(raw) {
+  let s = raw.trim();
+  if (s.startsWith('"') && s.endsWith('"')) {
+    const bytes = [];
+    for (let i = 1; i < s.length - 1; i++) {
+      if (s[i] === '\\' && /[0-7]{3}/.test(s.slice(i + 1, i + 4))) { bytes.push(parseInt(s.slice(i + 1, i + 4), 8)); i += 3; }
+      else if (s[i] === '\\') { const c = s[++i]; bytes.push(...Buffer.from(({ n: '\n', t: '\t', '"': '"', '\\': '\\' })[c] ?? c)); }
+      else bytes.push(...Buffer.from(s[i]));
+    }
+    s = Buffer.from(bytes).toString('utf8');
+  }
+  return s === '/dev/null' ? null : s.replace(/^b\//, '');
+}
+
+/** "<pattern> in <file>" for each risky pattern in the lines a change adds to its code files, committed or not, and in
+ *  its untracked code files (D3). Removed lines, tests, Markdown, lockfiles and the plan folders don't count. When git
+ *  can't give the diff (too big, a bad base), it says so instead of "nothing found" (review C1). */
+export function riskyCode(dir, change, changed, base = baseCommit(dir, change)) {
+  const files = changed.filter(f => !NOT_REVIEWED.test(f) && !TEST_FILE.test(f) && !NOT_SCANNED.test(f));
+  if (!files.length) return [];
+  const top = topOf(dir);
+  const wanted = new Set(files);
+  const found = new Map();
+  const add = (f, line) => { for (const m of line.matchAll(RISKY)) (found.get(f) ?? found.set(f, new Set()).get(f)).add(patternName(m[0])); };
+  // The whole diff, no paths on the command line (long lists fail on Windows, and paths are pathspecs: review C1, S1),
+  // with fixed prefixes and unquoted names whatever the user's git config says (review C2).
+  const diff = git(top, ['-c', 'core.quotePath=false', 'diff', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', base ?? 'HEAD']);
+  if (diff == null) return ["couldn't scan the added lines"];
+  // A "+++ " line is a file header only between "diff --git" and the first "@@" (review C4).
+  let cur = null, header = false;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('diff --git ')) { header = true; cur = null; continue; }
+    if (header && line.startsWith('+++ ')) { const f = headerPath(line.slice(4)); cur = f && wanted.has(f) ? f : null; continue; }
+    if (line.startsWith('@@')) { header = false; continue; }
+    if (!header && cur && line.startsWith('+')) add(cur, line.slice(1));
+  }
+  const untracked = new Set((git(top, ['-c', 'core.quotePath=false', 'ls-files', '--others', '--exclude-standard']) ?? '').split('\n').map(s => s.trim()).filter(Boolean));
+  const tooBig = [];
+  for (const f of files.filter(f => untracked.has(f))) {
+    try {
+      const r = readPlain(path.join(top, f), MAX_NEW_FILE);
+      if (r?.tooBig) tooBig.push(`${f} too big to scan`); // named, never skipped in silence (review C5)
+      else if (r) for (const line of r.text.split('\n')) add(f, line);
+    } catch { /* gone */ }
+  }
+  return [...files.flatMap(f => [...(found.get(f) ?? [])].map(p => `${p} in ${f}`)), ...tooBig];
 }
 
 /** Review rows for the report, plus advisory items when a review is missing or skipped (never HARD). */
@@ -652,7 +758,9 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const reuse = !fresh && reusable(local, code);
   // The security need is known before the tests start: an old "not needed" must not stand while they run (spec
   // review of group 3), and a copy-only change shows "not needed" at once, so no review is run mid-run (verify V1).
-  const security = securityNeed([...changedFiles(dir, change), ...ignoredEnvFiles(dir, change)], safeguardsOf(dir, change));
+  const startFiles = changedFiles(dir, change);
+  const startBase = baseCommit(dir, change);
+  const security = securityNeed([...startFiles, ...ignoredEnvFiles(dir, change)], safeguardsOf(dir, change), { newPackages: newPackages(dir, change, startFiles, startBase), riskyCode: riskyCode(dir, change, startFiles, startBase) });
   beforeStart?.();
   // Read again after the slow work, so a recording made meanwhile isn't lost (verify C1).
   const latest = readState(file) ?? prev;
@@ -726,7 +834,8 @@ function finishRun({ dir, change, file, kept, policy, type, tests, items, code, 
   const open = openLine(decisionStatus({ dir, change }));
   if (open) items.push({ id: 'O:decisions', level: 'ADVISORY', what: open, detail: `openspec/changes/${change}/decisions.md`, source: 'decisions' });
   const safeguards = safeguardsOf(dir, change);
-  const security = securityNeed([...changed, ...ignoredEnvFiles(dir, change)], safeguards);
+  const endBase = baseCommit(dir, change);
+  const security = securityNeed([...changed, ...ignoredEnvFiles(dir, change)], safeguards, { newPackages: newPackages(dir, change, changed, endBase), riskyCode: riskyCode(dir, change, changed, endBase) });
   // The UI review judges against the project's design context: name what's missing and the command that writes it.
   if (chose(safeguards, 'ui-review')) {
     for (const [name, cmd] of [['PRODUCT.md', '/impeccable init'], ['DESIGN.md', '/impeccable document']]) {

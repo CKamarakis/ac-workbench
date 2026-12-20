@@ -17,7 +17,6 @@ A Claude Code kit for building products with AI. It runs the full product workfl
 
 **Version 2.5.** The kit is used daily by its author and has been run end to end on a real web app.
 - Tested on **Windows** with Claude Code and Node. macOS and Linux install paths exist but haven't been run on a real machine yet.
-- Built for one person per repo.
 - Feedback is welcome: [open an issue](https://github.com/CKamarakis/ac-workbench/issues/new/choose).
 
 **Before you install:** [what the kit can do on your computer](docs/permissions.md), and when it asks you first.
@@ -36,21 +35,25 @@ You need [Claude Code](https://code.claude.com), [Node](https://nodejs.org) and 
    ```
 3. **Start Claude Code there** and run:
    ```
-   /kit:setup    first time on this machine: checks and installs git, gh, gitleaks, OpenSpec (asks first)
-   /kit:start    sets up this project: asks the project type, shows every change as a diff, writes on your yes
-   /kit:next     tells you what to do next, any time
+   /kit:setup    once per machine: installs the tools it needs (asks first)
+   /kit:start    sets up this project (shows each change, writes on your yes)
    ```
+4. **Build something.** Write down an idea, then let the kit guide you:
+   ```
+   /kit:capture  a recipe app where friends share their weekly dinners
+   /kit:next     tells you the next step, every time you ask
+   ```
+   Small ideas work best for a first try: one screen or one feature.
 
-**What the first run adds to your project** (each change is shown first and needs your yes):
-- `knowledge/` for your notes and PRDs
-- `openspec/` for plans, and `docs/project-context.md`, a short page about your project that Claude reads before planning
-- a block of workflow rules in `CLAUDE.md`, a block in `.gitignore`, and the kit's settings in `.claude/`
+Some steps use a lot of tokens, such as `/kit:verify` and the visual check. [Limits](#limits) has the numbers.
 
-It then offers to commit this setup on its own, so it doesn't mix with your work.
+**What the first run adds to your project:** `knowledge/` for notes and PRDs, `openspec/` for plans, a short `docs/project-context.md` that Claude reads before planning, a block of rules in `CLAUDE.md`, and the kit's settings in `.claude/`. Each change is shown first, and the kit offers to commit the setup on its own.
 
-**On Windows,** installing git or another tool may show a Windows admin prompt. Click Yes, because Claude can't click it for you.
+**On Windows,** installing a tool may show an admin prompt. Click Yes, because Claude can't click it for you.
 
-**To update to a new version,** run these in your project folder:
+### Update
+
+Run these in your project folder:
 ```bash
 claude plugin marketplace update ac-workbench
 claude plugin update kit@ac-workbench --scope project

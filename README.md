@@ -68,41 +68,41 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 ```
  an idea, typed or dictated
     |
-    |   /kit:capture      saves it as a note in knowledge/notes/
+    |   /kit:capture              saves it as a note in knowledge/notes/
     v
-    |   /openspec-explore     think it through with Claude. The decisions and
-    |                     open questions are saved as an explore record
+    |   /openspec-explore         think it through with Claude. The decisions and
+    |                             open questions are saved as an explore record
     v
-    |   /kit:prd          a PRD from your notes and that record (optional),
-    |                     with a check of its evidence and, on your yes, a
-    |                     fresh review for holes before it's Ready
+    |   /kit:prd                  a PRD from your notes and that record (optional),
+    |                             with a check of its evidence and, on your yes, a
+    |                             fresh review for holes before it's Ready
     v
-    |   /openspec-propose     the plan: proposal, specs with Given/When/Then,
-    |                     design, tasks
-    |                     (while planning, a rough mockup when a layout is hard
-    |                     to picture, opened on your computer and never kept)
+    |   /openspec-propose         the plan: proposal, specs with Given/When/Then,
+    |                             design, tasks
+    |                             (while planning, a rough mockup when a layout is hard
+    |                             to picture, opened on your computer and never kept)
     v
-    |   /kit:ready        the decisions the build would otherwise make alone,
-    |                     asked in one batch, and how careful the build should be
-    |                     (worktree, review against the spec)
+    |   /kit:ready                the decisions the build would otherwise make alone,
+    |                             asked in one batch, and how careful the build should be
+    |                             (worktree, review against the spec)
     v
-    |   /openspec-apply-change       code and tests
-    |   /kit:visual-check (web apps, if you say yes at the start) desktop and
-    |                     phone pictures of the changed screens, layout fixed,
-    |                     the results on a local page
+    |   /openspec-apply-change    code and tests
+    |   /kit:visual-check         (web apps, if you say yes at the start) desktop and
+    |                             phone pictures of the changed screens, layout fixed,
+    |                             the results on a local page
     v
-    |   /kit:verify       tests, security and code review, every scenario
-    |                     mapped to a test
+    |   /kit:verify               tests, security and code review, every scenario
+    |                             mapped to a test
     v
-    |   /kit:report       what was built, why, and what you should know,
-    |                     drafted in the chat, and saved only if you say keep
-    |                     (optional)
+    |   /kit:report               what was built, why, and what you should know,
+    |                             drafted in the chat, and saved only if you say keep
+    |                             (optional)
     v
-    |   /openspec-archive-change     done: the specs are updated
+    |   /openspec-archive-change  done: the specs are updated
     v
-    |   /kit:close        roadmap, docs page, report and up to 3 pictures, one commit, then one
-    |                     question before merging back, pushing and removing
-    |                     the worktree ("close and push to dev" picks the branch)
+    |   /kit:close                roadmap, docs page, report and up to 3 pictures, one commit, then one
+    |                             question before merging back, pushing and removing
+    |                             the worktree ("close and push to dev" picks the branch)
     v
  shipped
 

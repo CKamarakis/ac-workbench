@@ -27,7 +27,7 @@ Verify SHALL work out whether the security review is needed, from the change's f
 - **THEN** the security review is needed, and the reason names the files
 
 #### Scenario: New package
-- **GIVEN** a change adds a dependency to a `package.json`, in `dependencies` or `devDependencies`
+- **GIVEN** a change adds a dependency to a `package.json`, in `dependencies`, `devDependencies`, `optionalDependencies` or `peerDependencies`
 - **WHEN** verify runs
 - **THEN** the security review is needed, and the reason names the new package
 - **AND** a changed version of a package that was already there, or a new script, does not count
@@ -37,6 +37,7 @@ Verify SHALL work out whether the security review is needed, from the change's f
 - **WHEN** verify runs
 - **THEN** the security review is needed, and the reason names the pattern and the file
 - **AND** lines in test files, Markdown and the plan folders don't count, and neither do removed lines
+- **AND** when git can't give the added lines, or a new file is too big to read, the reason says so and the review is needed
 
 #### Scenario: Safety rated high
 - **GIVEN** the Safeguards rate safety high

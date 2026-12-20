@@ -58,7 +58,7 @@ Run these in your project folder:
 claude plugin marketplace update ac-workbench
 claude plugin update kit@ac-workbench --scope project
 ```
-Then restart Claude Code, check the version with `/kit:ping`, and run `/kit:start` to re-sync. More in [Update the kit](#update-the-kit).
+Then restart Claude Code, check the version with `/kit:ping`, and run `/kit:start` to bring the project up to date. More in [Update the kit](#update-the-kit).
 
 Or just ask Claude to update the kit for you. It knows the commands, and it has been waiting all day for something to do.
 
@@ -182,16 +182,11 @@ The kit loads the next time you start Claude Code in that folder (or run `/reloa
 
 ### Update the kit
 
-The kit's marketplace doesn't update on its own. To get a new version:
+The commands are in the [Quickstart](#update). Two things to know:
+- Use `update`. Running `install` on a project that already has the kit keeps the old version.
+- Finish any open OpenSpec changes before a major update (a new first number, such as 2.0). The [CHANGELOG](CHANGELOG.md) says what each version needs.
 
-```bash
-claude plugin marketplace update ac-workbench
-claude plugin update kit@ac-workbench --scope project
-```
-
-**Kit 2 needs OpenSpec 2.1 or newer** (tested with 2.4.1). OpenSpec 2 renamed `/opsx:*` to `/openspec-*`. Finish any open OpenSpec changes before you update, then update OpenSpec (`npm install -g @fission-ai/openspec`), the kit, and re-sync each project with `/kit:start`. See [CHANGELOG](CHANGELOG.md).
-
-Use `update`: `install` on a project that already has the kit keeps the old version. Restart Claude Code, check the version with `/kit:ping`, then run `/kit:start` to re-sync. It offers to commit the setup on its own, so it doesn't mix with your work.
+After `/kit:start`, the kit offers to commit its updated setup on its own, so it doesn't mix with your work.
 
 ### Remove the kit from a project
 
@@ -203,23 +198,24 @@ claude plugin uninstall kit@ac-workbench --scope project
 
 ## What `/kit:start` does
 
-Run it once in the project folder, and again only to re-sync after a kit update.
-- On a first setup it asks **one question**: the project type (for a Next.js app it recommends `web-ui`). A re-sync reuses the saved type and says so.
-- It sets up git, OpenSpec, the `CLAUDE.md` workflow rules, a project context doc, the `knowledge/` folder, and the tools for that type, all for this project only.
+Run it once in the project folder, and again after a kit update to bring the project's setup up to date.
+- On a first setup it asks **one question**: the project type. For a Next.js app it recommends the web app type (`web-ui`). Later runs reuse the saved type and say so.
+- It sets up git, OpenSpec, the workflow rules in `CLAUDE.md`, a project context doc, the `knowledge/` folder, and the tools for that type, all for this project only.
 - Changes to files you already have are shown as diffs and need your yes.
-- Heavier tools (Superpowers) are listed as **available on demand**. They're added when a change needs them, not up front.
+- Specialist tools, such as Emil Kowalski's animation skills, are not installed up front. They're added when a change needs them.
 
 ## Quality gates
 
-- **Block:** a failing required test, a missing required test command (for `web-ui`), a high-severity security finding. You can override one, with a reason that is recorded.
-- **Advise:** everything else (review comments, changed files without tests, optional test suites, the docs sync, open decisions). Your call.
+- **What blocks an archive:** a failing required test, a web app with no test command, a high-severity security finding, and in web apps a failing type check, browser test or build. You can override one, with a reason that is recorded.
+- **What only advises:** review comments, changed files without tests, lint, optional test suites, the docs sync and open decisions. Your call.
 - **Decisions** from `/kit:ready` and the docs sync are kept per change in `decisions.md`. Open ones (including "Later") come back in `/kit:next`, `/kit:verify` and at archive, as a reminder, never a block.
 - **Where they run:**
-  - secrets: `/kit:setup` installs [gitleaks](https://github.com/gitleaks/gitleaks), but the kit doesn't add a check before each commit. To check every commit, add `gitleaks git --pre-commit --staged` to a git pre-commit hook in your project.
-  - tests and reviews: `/kit:verify`. A kit hook blocks `openspec archive` until the change has a passing report.
+  - tests and reviews: `/kit:verify`. The security review runs only when the change touches login, permissions, stored data, uploads, the API or `.env` files, or was rated high on safety. A kit hook blocks `openspec archive` until the change has a passing report.
+  - CI: after a push, `/kit:close` reads the CI result of the pushed commit and says when it's red.
   - tests before every push: opt-in per project.
   - a **visual check** (web apps): asked once at the start of apply, when the change has screens. Pictures at desktop and phone width, before verify. Only clear layout mistakes are fixed. Working pictures stay on your computer.
-  - a **browser check** (Playwright: log in, click through the changed flows, screenshots): only when you ask, e.g. before a release. Its findings are advisory.
+  - a **browser check** (Playwright: log in, click through the changed flows, screenshots): only when you ask, for example before a release. Its findings are advice.
+  - secrets: `/kit:setup` installs [gitleaks](https://github.com/gitleaks/gitleaks), but the kit doesn't add a check before each commit. To check every commit, add `gitleaks git --pre-commit --staged` to a git pre-commit hook in your project.
 - **When a build or test fails on a library API,** the kit tells the agent to look up current docs (context7, no sign-in).
 
 The hooks ship in the kit plugin and do nothing outside kit projects.
@@ -228,13 +224,19 @@ The hooks ship in the kit plugin and do nothing outside kit projects.
 
 ```
  knowledge/
-   notes/      one Markdown file per note (<date>-<title>.md), in topic folders if you like
-   prds/       one PRD per file, with status and the notes it came from
-   assets/     images and screenshots
-   docs/       the docs page (index.html, rebuilt by /kit:docs and at archive), notes per sub-feature (<path>.md: a plain title, in short, how it works, why), tools.md
-   reports/    the reports page, only in a project without docs/ (reports themselves live in each change's report.md)
-   foundations/ cards for technical choices that shape more than one sub-feature (app-wide, or <product>/)
-   archive/    moved here on request, and the kit never reads it
+   notes/        one Markdown file per note (<date>-<title>.md), in topic folders if you like
+   prds/         one PRD per file, with status and the notes it came from
+   explore/      explore records: what an explore decided and left open
+   assets/       images and screenshots
+   docs/         the docs page (index.html, rebuilt by /kit:docs and at archive), notes per
+                 sub-feature (a plain title, in short, how it works, why), tools.md
+   reports/      the reports page, only in a project without docs/ (each report lives in
+                 its change's report.md)
+   foundations/  cards for technical choices that shape more than one sub-feature
+   roadmaps/     the roadmap, one file per milestone, and the drift log (/kit:roadmap)
+   health/       health check pages (/kit:health), kept on your computer by default
+   loose-ends.md the loose ends list (/kit:loose-ends)
+   archive/      moved here on request, and the kit never reads it
 ```
 
 Plain Markdown in your repo: no external service, no quota. Notes you add by hand as `.md` are picked up as they are.
@@ -250,9 +252,9 @@ Skills load only when called. Hooks and workflow plugins act on their own, so th
 | **git, gh, gitleaks** | per machine (`/kit:setup`) | When called. gitleaks only checks commits if you add it to a pre-commit hook (see Quality gates) |
 | **`/code-review`, `/security-review`** | built into Claude Code | From `/kit:verify`, or when you call them |
 | **context7** | nothing to install | When the agent needs current library docs |
-| **Impeccable** | per project, type `web-ui` | UI design checks from `/kit:prd`, `/kit:ready` and `/kit:verify`. Its hooks run on their own in that project |
-| **Playwright CLI** | per project, type `web-ui` (CLI per machine) | For the visual check after a build you said yes to, and when you ask for a browser check |
-| **Superpowers** | on demand | When a change's safeguards choose a subagent build or test-first |
+| **Impeccable** | per project, web apps | Design checks from `/kit:prd`, `/kit:ready`, `/kit:verify` and `/kit:design-system`. Its hooks run on their own in that project |
+| **Playwright CLI** | per project, web apps (CLI per machine) | For the visual check after a build you said yes to, and when you ask for a browser check |
+| **Emil Kowalski's skills** | on demand (in trial) | For animation and interface-detail work, when a change needs it |
 
 Everything else in [`toolkit.yaml`](toolkit.yaml) was evaluated and is **not in use**. Its verdict says why.
 
@@ -264,14 +266,16 @@ Every tool the kit knows lives in [`toolkit.yaml`](toolkit.yaml), with:
 - whether it's adopted, in trial, later or dropped
 - the evidence behind that verdict (trial notes in [`evals/trials/`](evals/trials/)).
 
-Run `npm run registry` to validate it and print the lane map (one owning tool per workflow phase). Field reference: [`docs/registry.md`](docs/registry.md).
+Run `npm run registry` to check it and print which tool owns each step of the workflow. Field reference: [`docs/registry.md`](docs/registry.md).
 
 ## Developing the kit
 
 ```bash
 npm test             # unit tests
 npm run evals        # eval cases for every kit skill
-npm run registry     # validate toolkit.yaml, regenerate plugins/kit/data/toolkit.json
+npm run registry     # check toolkit.yaml, rebuild plugins/kit/data/toolkit.json
+npm run smoke:check  # says whether kit files changed since the last passing smoke test
+npm run smoke        # the whole kit end to end in a throwaway project (must pass before a release)
 ```
 
 - **Order of work, Now and the drift log:** [`knowledge/roadmaps/`](knowledge/roadmaps/roadmap.md) (kept with `/kit:roadmap`).

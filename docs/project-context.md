@@ -8,14 +8,14 @@ Starting a project with Claude Code means setting up the same tools, rules and w
 
 ## Users
 
-A solo builder with many projects, who guides an agent from idea to shipped change and relies on the kit's records to pick up where the last session stopped. Later, a few friends who install the kit from the README.
+Product managers, founders and builders who use Claude Code to build something lasting, often several projects at once. They guide agents from idea to shipped change and rely on the kit's records to pick up where the last session stopped. Today one person per repo. Several people on one repo is next (M29).
 
 ## What it does
 
 "I use it to set up a project with good defaults in minutes, and to take an idea through PRD, plan, build, verify and archive with records I can trust."
 
 - A marketplace repo (`.claude-plugin/marketplace.json`) with one plugin, `kit`, in `plugins/kit/`: skills, zero-dependency scripts, templates and the generated `data/toolkit.json`.
-- Skills: start, setup, next, status, roadmap, capture, prd, ready, verify, visual-check, report, docs, close, loose-ends, explore-record, harness-review, tool-review, ping.
+- Skills: start, setup, next, status, roadmap, capture, prd, ready, verify, visual-check, design-system, worktree, report, docs, close, health, loose-ends, explore-record, harness-review, tool-review, ping.
 - The tool registry `toolkit.yaml` records each tool's verdict and evidence (`npm run registry`).
 
 ## Rules the agent must follow
@@ -39,7 +39,7 @@ The reasons are in the foundation cards (`knowledge/foundations/`) and each chan
 - Scripts compute the facts, skills only judge and word them (`facts-by-script`, `zero-dependency-scripts`).
 - The kit and its tools are installed per project, never at user scope (`tools-per-project`).
 - A PRD can span several changes (`prd-across-changes`).
-- Quality gates block only on failing required tests, a missing required test command, or a high-severity security finding. Everything else advises.
+- Quality gates block only on failing required tests, a missing required test command, a high-severity security finding, and in web apps a failing type check, browser test or build. Everything else advises. The security review runs only when a change needs one.
 - Consuming projects keep their own OpenSpec. The kit sets it up and feeds it context.
 
 ## Open questions

@@ -33,8 +33,9 @@ You can enter the kit at any step: an old PRD, a fresh note, a half-done change.
 |---|---|---|---|
 | propose → ready | `/kit:ready` | Decisions asked in one batch, each with options and Later; safeguards rated with reasons. With a worktree and an uncommitted plan, it offers to commit the plan. | |
 | ready → apply | `/openspec-apply-change` | Builds task by task; answers from `/kit:ready` are in the specs or design; it pauses on anything unplanned. | |
-| apply → verify | `/kit:verify` | Tests run; security and code review recorded; every scenario mapped to a test or checked by hand; anything decided during the build is shown to you. | |
-| verify → archive | `/openspec-archive-change` | Blocked while a HARD item is open; specs synced; the roadmap and the change committed together. | |
+| apply → verify | `/kit:verify` | Tests run once, and the reviews are recorded while they run. The security review runs only when the change needs one, and the report says why. Requirements without a test are listed. Anything decided during the build is shown to you. | |
+| verify → archive | `/openspec-archive-change` | Blocked while a blocking item is open (a failing test, a high-severity finding). Specs synced. | |
+| archive → close | `/kit:close` | The roadmap, docs page and change are committed together. One question before merge and push. After the push, it shows the CI result. | |
 
 ## Any time
 | You type | Good looks like | What went wrong |

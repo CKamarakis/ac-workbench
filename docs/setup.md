@@ -1,9 +1,19 @@
 # Setting up a machine
 
 ```
- new machine ──(once)──> kit marketplace ──(per project)──> kit in this project ──/kit:setup──> machine toolset ──/kit:start──> project tools
-                         (enables nothing)                  (--scope project)     (first time)  git, gh, jq, gitleaks,          Superpowers etc.,
-                                                                                                 openspec, marketplaces          per project; heavy ones on demand
+ new machine
+    |
+    |  claude plugin marketplace add     once per machine (enables nothing)
+    v
+    |  claude plugin install ...        per project (--scope project)
+    v
+    |  /kit:setup                       once per machine: git, gh, gitleaks,
+    |                                   OpenSpec, plugin marketplaces
+    v
+    |  /kit:start                       per project: the tools for its type.
+    |                                   Specialist tools only when a change needs them
+    v
+ ready to build
 ```
 
 ## 1. Bootstrap the kit
@@ -31,7 +41,7 @@ claude plugin install kit@ac-workbench --scope project
 
 ## 2. Install the toolset
 
-In a Claude Code session in a project with the kit: `/kit:setup` (once per machine). It shows what is missing, asks before installing, and installs with winget/npm. A second run reports "Nothing to do".
+In a Claude Code session in a project with the kit: `/kit:setup` (once per machine). It shows what is missing, asks before installing, and installs with winget, Homebrew or npm. A second run reports "Nothing to do".
 
 The same thing without Claude:
 
@@ -44,7 +54,7 @@ What gets installed is defined by `toolkit.yaml`: entries with `scope: machine` 
 
 ## Rules
 
-- **Global = CLIs and known marketplaces only.** The kit is installed per project (above); project tools are installed per project by `/kit:start`; workflow plugins (Superpowers, …) are added on demand when a change needs them, never for every session. Setup warns if it finds one, or the kit, enabled at user scope.
+- **Global = CLIs and known marketplaces only.** The kit is installed per project (above); project tools are installed per project by `/kit:start`; specialist tools are added when a change needs them, never for every session. Setup warns if it finds one, or the kit, enabled at user scope.
 - **Never configure a tool globally for one project's sake** (e.g. OpenSpec profiles). The kit applies such config per project.
 - Plugin installs run with Windows Git (`C:\Program Files\Git\cmd`) first on PATH. Git Bash's git can't clone plugins with submodules (`evals/trials/plugin-cli.md`).
 - After a winget install, open a new terminal so PATH refreshes. Kit scripts find the tools either way.

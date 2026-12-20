@@ -150,6 +150,8 @@ The main flow is all you need to build something. These skills help you keep tra
 | `/kit:report` | A short or detailed report of one change: what was built, why, and what you should know |
 | `/kit:docs` | A docs page of everything built, why, and how it looks, with the change reports in a second tab |
 
+![The docs page: each feature in plain words, how it works, key points, and why it was built this way](docs/images/docs-page.png)
+
 ### Set up and maintain
 
 | Skill | What it does |

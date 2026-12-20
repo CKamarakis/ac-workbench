@@ -74,13 +74,11 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |   /openspec-explore         think it through with Claude. The decisions and
     |                             open questions are saved as an explore record
     v
-    |   /kit:prd                  Claude writes the PRD for you (optional). It reads
-    |                             the explore record and looks through your whole
-    |                             notes folder, not just today's idea, and suggests
-    |                             the notes that fit, each with a reason. You pick.
-    |                             Then it challenges the PRD: it checks the evidence,
-    |                             and on your yes a fresh reviewer that hasn't seen
-    |                             your chat looks for holes before it's Ready
+    |   /kit:prd                  Claude writes the PRD (optional). It uses the
+    |                             explore record and suggests the notes that fit
+    |                             from your whole notes folder. You pick.
+    |                             Then it challenges the PRD: an evidence check,
+    |                             and a fresh review for holes before it's Ready
     v
     |   /openspec-propose         the plan: proposal, specs with Given/When/Then,
     |                             design, tasks

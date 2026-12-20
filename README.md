@@ -184,31 +184,67 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 
 ## Skills
 
+### The main flow: from an idea to shipped
+
+This is all you need to build something. Run them in order, or start at any step. Not sure where you are? Ask `/kit:next`.
+
+| Step | Skill | What it does |
+|---|---|---|
+| 1 | `/kit:capture` | Save an idea, dictation, link or screenshot as a note |
+| 2 | `/openspec-explore` | Think it through with Claude. `/kit:explore-record` saves what you decided and left open (optional) |
+| 3 | `/kit:prd` | Draft a PRD from your notes, update it without overwriting your edits, mark it Ready. Before Ready it can get a fresh review: a new agent that hasn't seen your chat looks for holes, and you pick which findings to keep. Say "challenge this PRD" to ask for one at any time (optional) |
+| 4 | `/openspec-propose` | The plan: proposal, specs, design and tasks |
+| 5 | `/kit:ready` | Before the build: ask the open decisions in one batch, pick the build safeguards. For a web app's screens, it first shows the components you already have that fit. Never blocks |
+| 6 | `/openspec-apply-change` | Claude builds it: code and tests |
+| 7 | `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
+| 8 | `/openspec-archive-change` | Done: the specs are updated |
+| 9 | `/kit:close` | Roadmap, docs page, report and one commit, then one question before merging back, pushing and removing the worktree. After the push, it shows the CI result |
+
+The `/openspec-*` skills come from [OpenSpec](https://github.com/Fission-AI/OpenSpec), which the kit installs and sets up.
+
+### What else it can do
+
+Use these when you need them.
+
+**Know where you are**
+
 | Skill | What it does |
 |---|---|
-| `/kit:capture` | Save an idea, dictation, link or screenshot as a note |
-| `/kit:prd` | Draft a PRD from your notes, update it without overwriting your edits, mark it Ready. Before Ready it can get a fresh review: a new agent that hasn't seen your chat looks for holes, and you pick which findings to keep. Say "challenge this PRD" to ask for one at any time |
-| `/kit:status` | Where the project stands: what's built, under way and next. Read-only |
 | `/kit:next` | The next step and which skill to use |
-| `/kit:explore-record` | Save what an `/openspec-explore` decided and left open |
-| `/kit:loose-ends` | Things left behind while building: debt, friction, kept findings, ideas |
+| `/kit:status` | Where the project stands: what's built, under way and next. Read-only |
 | `/kit:roadmap` | Optional roadmap: goals in order, Now, decisions waiting on you |
-| `/kit:ready` | Before apply: ask the open decisions in one batch, pick the build safeguards. For a web app's screens, it first shows the components you already have that fit. Never blocks |
-| `/kit:design-system` | Web apps: one first run that writes or tidies DESIGN.md (with Impeccable), lists your reusable components with their files, and finds things built twice. You sort them in one reply: same thing, variant or different. Merges go to loose ends, to build later. It never changes app code |
+| `/kit:loose-ends` | Things left behind while building: debt, friction, kept findings, ideas |
+
+**See it and check it**
+
+| Skill | What it does |
+|---|---|
 | `/kit:visual-check` | Web apps: after the build (asked once at the start of apply) or when you say "check how it looks". Claude takes desktop and phone pictures of the changed screens, fixes clear layout mistakes, asks you about taste, reports what doesn't match the spec, and shows it all on a local page. You keep up to 3 pictures at `/kit:close` |
-| `/kit:worktree` | Builds in a worktree: one command sets it up (packages, `.env` files, Next.js types) and one removes it safely on Windows, never forced |
-| `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
-| `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
-| `/kit:close` | At the end of a piece of work: roadmap, docs page, report and one commit, then one question before merging back, pushing and removing the worktree. After the push, it shows the CI result |
-| `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided, and how it looks in the pictures kept at close) and Reports. Each tab has its own search |
+| `/kit:design-system` | Web apps: one first run that writes or tidies DESIGN.md (with Impeccable), lists your reusable components with their files, and finds things built twice. You sort them in one reply: same thing, variant or different. Merges go to loose ends, to build later. It never changes app code |
 | `/kit:health` | One dated page on the whole project: warning lights (tests, smoke test, dependency audit, secrets hook, verify reports, size and time limits), what's getting worse, the 5 hotspots and when it's time to refactor. An AI review of the hotspots runs only after you see its token estimate and say yes. Pages stay on your computer unless you choose to commit them |
-| `/kit:harness-review` | Read-only check-up of the project's Claude Code setup, at most three fixes |
+
+**Explain what was built**
+
+| Skill | What it does |
+|---|---|
+| `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
+| `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided, and how it looks in the pictures kept at close) and Reports. Each tab has its own search |
+
+**Bigger builds**
+
+| Skill | What it does |
+|---|---|
+| `/kit:worktree` | Build in a separate folder (a worktree), so several agents can work at once: one command sets it up (packages, `.env` files, Next.js types) and one removes it safely on Windows, never forced |
+
+**Set up and look after the kit**
+
+| Skill | What it does |
+|---|---|
 | `/kit:setup` | Install or check the machine tools |
-| `/kit:tool-review` | Monthly check of the kit's tools: update, hold or drop each one |
 | `/kit:start` | Set up or re-sync a project |
 | `/kit:ping` | Check that the kit is installed |
-
-Planning and building use [OpenSpec](https://github.com/Fission-AI/OpenSpec): `/openspec-explore`, `/openspec-propose`, `/openspec-apply-change`, `/openspec-archive-change`.
+| `/kit:tool-review` | Monthly check of the kit's tools: update, hold or drop each one |
+| `/kit:harness-review` | Read-only check-up of the project's Claude Code setup, at most three fixes |
 
 ## Quality gates
 

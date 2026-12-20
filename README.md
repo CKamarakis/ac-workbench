@@ -68,14 +68,19 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 ```
  an idea, typed or dictated
     |
-    |   /kit:capture              saves it as a note in knowledge/notes/
+    |   /kit:capture              save your thoughts as a note in knowledge/notes/
+    |                             (tip: use Claude Code's /voice and just say it)
     v
     |   /openspec-explore         think it through with Claude. The decisions and
     |                             open questions are saved as an explore record
     v
-    |   /kit:prd                  a PRD from your notes and that record (optional),
-    |                             with a check of its evidence and, on your yes, a
-    |                             fresh review for holes before it's Ready
+    |   /kit:prd                  Claude writes the PRD for you (optional). It reads
+    |                             the explore record and looks through your whole
+    |                             notes folder, not just today's idea, and suggests
+    |                             the notes that fit, each with a reason. You pick.
+    |                             Then it challenges the PRD: it checks the evidence,
+    |                             and on your yes a fresh reviewer that hasn't seen
+    |                             your chat looks for holes before it's Ready
     v
     |   /openspec-propose         the plan: proposal, specs with Given/When/Then,
     |                             design, tasks

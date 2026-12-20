@@ -16,7 +16,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/worktree.mjs" add --dir . --change <change>
 A worktree that already exists (made by `EnterWorktree` or by hand): `setup --dir <worktree path>`.
 
 What it does, and what to tell the user:
-- **Packages:** links the main checkout's `node_modules` when the lockfile is the same, otherwise installs. A linked `node_modules` is shared with the main checkout, so before adding or updating a dependency in the worktree, delete the link and run a real install there.
+- **Packages:** links the main checkout's `node_modules` when the lockfile is the same, otherwise installs. A workspace or Prisma project always installs for real, and with no lockfile nothing is installed (say so). A linked `node_modules` is shared with the main checkout, so before adding or updating a dependency in the worktree, delete the link and run a real install there.
 - **Env files:** copies the main checkout's gitignored `.env*` files the worktree lacks. It never overwrites one and never prints what's in them.
 - **Types:** runs `next typegen` in a Next.js project. A failure there is reported and setup still finishes.
 - **Review folder:** `.kit-tmp/` in the worktree, never committed. Save a large review diff there (`.kit-tmp/kit-review.diff`), not in `.git`, which worktree isolation refuses.

@@ -25,6 +25,8 @@ const LOCKS = [
   ['package-lock.json', 'npm', ['ci']],
   ['pnpm-lock.yaml', 'pnpm', ['install', '--frozen-lockfile']],
   ['yarn.lock', 'yarn', ['install', '--frozen-lockfile']],
+  ['bun.lock', 'bun', ['install', '--frozen-lockfile']],
+  ['bun.lockb', 'bun', ['install', '--frozen-lockfile']],
 ];
 const BUILD_DIRS = ['.next'];
 
@@ -40,7 +42,7 @@ export function worktrees(dir) {
   if (r.status !== 0) return [];
   return out(r).split(/\r?\n\r?\n/).map(b => {
     const p = /^worktree (.+)$/m.exec(b)?.[1];
-    return p ? { path: path.resolve(p), branch: /^branch refs\/heads\/(.+)$/m.exec(b)?.[1] ?? null } : null;
+    return p ? { path: path.resolve(p), branch: /^branch refs\/heads\/(.+)$/m.exec(b)?.[1] ?? null, locked: /^locked\b/m.test(b) } : null;
   }).filter(Boolean);
 }
 
@@ -52,24 +54,38 @@ const readJson = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } c
 // Line endings ignored: git may check a lockfile out with CRLF in a worktree while the main checkout has LF.
 const lockText = p => { try { return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
 
+/** Why the main checkout's node_modules can't be shared, or null. Workspaces keep packages in each package's own
+ *  node_modules, which a root link misses. Prisma writes its generated client into node_modules, which would change
+ *  the main checkout's. */
+function shareBlocker(wt) {
+  const pkg = readJson(path.join(wt, 'package.json')) ?? {};
+  if (pkg.workspaces || fs.existsSync(path.join(wt, 'pnpm-workspace.yaml'))) return 'a workspace project';
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  if (deps.prisma || deps['@prisma/client']) return 'Prisma writes its client into node_modules';
+  return null;
+}
+
 /** node_modules: linked to the main checkout's when the lockfile matches, otherwise installed (design D1). */
 function dependencies(wt, main, run) {
   if (!fs.existsSync(path.join(wt, 'package.json'))) return { step: 'dependencies', status: 'skipped', note: 'no package.json' };
   const nm = path.join(wt, 'node_modules');
   if (exists(nm)) return { step: 'dependencies', status: 'present', note: 'node_modules already there' };
   const lock = LOCKS.find(([f]) => fs.existsSync(path.join(wt, f)));
+  // No lockfile: an install would write a new one into the worktree, and remove would then refuse it.
+  if (!lock) return { step: 'dependencies', status: 'skipped', note: 'no lockfile: install the packages yourself if the build needs them' };
   const mainNm = path.join(main, 'node_modules');
-  if (lock && fs.existsSync(mainNm)) {
+  const why = shareBlocker(wt);
+  if (!why && fs.existsSync(mainNm)) {
     const a = lockText(path.join(wt, lock[0])), b = lockText(path.join(main, lock[0]));
     if (a != null && a === b) {
       fs.symlinkSync(mainNm, nm, process.platform === 'win32' ? 'junction' : 'dir');
       return { step: 'dependencies', status: 'linked', note: `node_modules linked to ${posix(mainNm)} (same ${lock[0]}). Install for real before adding a dependency.` };
     }
   }
-  const [cmd, args] = lock ? [lock[1], lock[2]] : ['npm', ['install']];
+  const [cmd, args] = [lock[1], lock[2]];
   const r = run(cmd, args, wt);
   return r.ok
-    ? { step: 'dependencies', status: 'installed', note: `${cmd} ${args.join(' ')}` }
+    ? { step: 'dependencies', status: 'installed', note: `${cmd} ${args.join(' ')}${why ? ` (not linked: ${why})` : ''}` }
     : { step: 'dependencies', status: 'failed', note: `${cmd} ${args.join(' ')}: ${r.error}` };
 }
 
@@ -120,10 +136,11 @@ export function setup({ dir, run = runTool }) {
 /** Creates .claude/worktrees/<change> on branch wt/<change> from the current branch, then sets it up. */
 export function add({ dir, change, run = runTool }) {
   if (!NAME.test(change ?? '')) return { ok: false, error: '--change needs a change name (lowercase letters, digits and dashes)' };
-  const top = out(git(dir, ['rev-parse', '--show-toplevel']));
-  if (!top) return { ok: false, error: `${posix(path.resolve(dir))} is not in a git repository` };
-  const wt = path.join(path.resolve(top), '.claude', 'worktrees', change);
-  const r = git(top, ['worktree', 'add', wt, '-b', `wt/${change}`]);
+  // Under the main checkout even when run from another worktree, branched from the current HEAD.
+  const main = worktrees(dir)[0]?.path;
+  if (!main) return { ok: false, error: `${posix(path.resolve(dir))} is not in a git repository` };
+  const wt = path.join(main, '.claude', 'worktrees', change);
+  const r = git(dir, ['worktree', 'add', wt, '-b', `wt/${change}`, 'HEAD']);
   if (r.status !== 0) return { ok: false, error: `git worktree add failed: ${err(r)}` };
   return setup({ dir: wt, run });
 }
@@ -135,12 +152,14 @@ function rm(p) {
 const locked = e => `${e.code ?? 'error'} on ${posix(e.path ?? '')}. A running dev server, test run or terminal in that folder may hold it: close it and run remove again.`;
 
 /** A worktree git already dropped from its list but couldn't delete ("Filename too long"): only the folder
- *  .claude/worktrees/<change>, named by --change. Git deletes its `.git` file before it fails, so there is no other mark.
- *  Its folder and merged branch are removed, a node_modules link as a link only. */
+ *  .claude/worktrees/<change>. Git deletes its `.git` file before it fails and keeps the branch wt/<change>: a folder
+ *  without both marks is refused, never deleted. Its folder and merged branch are removed, a node_modules link as a link only. */
 function leftover({ main, change, cwd }) {
   const p = NAME.test(change ?? '') ? path.join(main, '.claude', 'worktrees', change) : null;
   if (!p || !fs.existsSync(p)) return { ok: false, error: `no worktree found for ${change ?? '(nothing named)'}` };
   if (inside(cwd, p)) return { ok: false, error: `this session is inside ${posix(p)}. Run ExitWorktree first, then remove it.` };
+  if (exists(path.join(p, '.git'))) return { ok: false, error: `${posix(p)} still has a .git file but git doesn't list it as a worktree. Nothing was removed: check the folder (git worktree repair may fix it).` };
+  if (git(main, ['rev-parse', '--verify', '--quiet', `refs/heads/wt/${change}`]).status !== 0) return { ok: false, error: `${posix(p)} isn't a worktree git left behind (no branch wt/${change}). Nothing was removed: check the folder by hand.` };
   const done = [];
   const nm = path.join(p, 'node_modules');
   if (isLink(nm)) { try { fs.unlinkSync(nm); } catch (e) { return { ok: false, error: `couldn't remove the node_modules link: ${e.message}` }; } done.push('node_modules link'); }
@@ -166,9 +185,13 @@ export function remove({ dir, change, path: wtPath, cwd = process.cwd() }) {
   const wt = wtPath
     ? list.find(w => same(w.path, path.resolve(dir, wtPath)))
     : list.slice(1).find(w => w.branch === `wt/${change}` || posix(w.path).endsWith(`/.claude/worktrees/${change}`));
-  if (!wt) return leftover({ main, change, cwd });
+  // A --path under .claude/worktrees/ names its change, so a leftover can be found from the path too.
+  const rel = wtPath ? path.relative(path.join(main, '.claude', 'worktrees'), path.resolve(dir, wtPath)) : null;
+  if (!wt) return leftover({ main, change: change ?? (rel && NAME.test(rel) ? rel : undefined), cwd });
   if (same(wt.path, main)) return { ok: false, error: 'that is the main checkout, not a worktree' };
   if (inside(cwd, wt.path)) return { ok: false, error: `this session is inside ${posix(wt.path)}. Run ExitWorktree first (or work from the main checkout), then remove it.` };
+  // git refuses a locked worktree without --force: say so before anything is deleted.
+  if (wt.locked) return { ok: false, error: `${posix(wt.path)} is locked (git worktree lock). Nothing was removed: unlock it with git worktree unlock if it's no longer in use.` };
   const st = git(wt.path, ['status', '--porcelain', '--untracked-files=all']);
   if (st.status !== 0) return { ok: false, error: `git status failed in ${posix(wt.path)}: ${err(st)}` };
   const nm = path.join(wt.path, 'node_modules');
@@ -204,7 +227,7 @@ export function remove({ dir, change, path: wtPath, cwd = process.cwd() }) {
 }
 
 function format(cmd, r) {
-  if (!r.ok) return `refused: ${r.error}`;
+  if (!r.ok) return `refused: ${r.error}${r.done?.length ? `\nalready removed: ${r.done.join(', ')}` : ''}`;
   if (cmd === 'remove') {
     const b = r.branch ? (r.branch.removed ? `branch ${r.branch.name} deleted` : `branch ${r.branch.name} ${r.branch.note.includes('not fully merged') ? 'kept: it is not merged' : r.branch.note}`) : 'no branch (detached)';
     return [`removed ${r.path} (${r.done.join(', ')})`, b].join('\n');

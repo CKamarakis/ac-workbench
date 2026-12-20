@@ -15,7 +15,7 @@ The kit SHALL offer, through the `/kit:worktree` skill, one command that creates
 - **THEN** it skips dependencies and type generation and still succeeds
 
 ### Requirement: Dependencies linked or installed
-Setup SHALL link the worktree's `node_modules` to the main checkout's when the main checkout has one and both lockfiles have the same content. Otherwise it SHALL run the install the lockfile names (`npm ci`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`), or `npm install` with no lockfile.
+Setup SHALL link the worktree's `node_modules` to the main checkout's when both lockfiles have the same content, unless the project is a workspace project or uses Prisma. Otherwise it SHALL run the install the lockfile names, such as `npm ci`. With no lockfile it SHALL install nothing and say so, because an install would write a new lockfile into the worktree.
 
 #### Scenario: Same lockfile
 - **GIVEN** the worktree's `package-lock.json` matches the main checkout's
@@ -26,6 +26,16 @@ Setup SHALL link the worktree's `node_modules` to the main checkout's when the m
 - **GIVEN** the worktree's lockfile differs from the main checkout's
 - **WHEN** setup runs
 - **THEN** it runs `npm ci` in the worktree and creates no link
+
+#### Scenario: Workspace or Prisma project
+- **GIVEN** the project's `package.json` has `workspaces`, or depends on `prisma`
+- **WHEN** setup runs with the same lockfile
+- **THEN** it installs for real, creates no link, and says why
+
+#### Scenario: No lockfile
+- **GIVEN** the project has `package.json` but no lockfile
+- **WHEN** setup runs
+- **THEN** it installs nothing and says to install the packages by hand if the build needs them
 
 ### Requirement: Env files copied, never overwritten
 Setup SHALL copy only `.env*` files from the main checkout's root that git ignores and the worktree lacks. It SHALL NOT overwrite a file and SHALL NOT print any file's contents.
@@ -75,6 +85,16 @@ The kit SHALL offer one command that removes a worktree and its branch without f
 - **GIVEN** git dropped `.claude/worktrees/add-x` from its list after "Filename too long" and left the folder, with a linked `node_modules`
 - **WHEN** the agent runs `worktree.mjs remove --change add-x`
 - **THEN** the folder and the merged branch are gone, and the main checkout's `node_modules` is untouched
+
+#### Scenario: Folder that isn't a leftover
+- **GIVEN** `.claude/worktrees/add-x` isn't in git's list but still has a `.git` file, or there is no branch `wt/add-x`
+- **WHEN** the agent runs `worktree.mjs remove --change add-x`
+- **THEN** it refuses and removes nothing
+
+#### Scenario: Locked worktree
+- **GIVEN** the worktree is locked with `git worktree lock`
+- **WHEN** the agent runs remove
+- **THEN** it refuses before anything is deleted
 
 #### Scenario: Branch not merged
 - **GIVEN** `wt/add-x` has commits the current branch doesn't

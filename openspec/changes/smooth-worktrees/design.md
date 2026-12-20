@@ -25,7 +25,9 @@
 ### D1. Dependencies: link when the lockfile matches, else install
 
 - When the main checkout has `node_modules` and its lockfile has the same bytes as the worktree's, `setup` links `node_modules` to it (a junction on Windows, a symlink elsewhere). That is instant.
-- Otherwise it runs the install the lockfile names: `npm ci`, `pnpm install --frozen-lockfile` or `yarn install --frozen-lockfile`. With no lockfile, `npm install`.
+- Otherwise it runs the install the lockfile names: `npm ci`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile` or `bun install --frozen-lockfile`.
+- No link in a workspace project (each package has its own `node_modules`, which a root link misses) or a Prisma project (`prisma generate` writes into `node_modules`, so it would change the main checkout's). Both install for real. Found by the code review at verify.
+- No lockfile: nothing is installed. `npm install` would write a new `package-lock.json`, and remove would then refuse the worktree for it.
 - No `package.json`: nothing to do.
 - Why not always install: about 80 seconds each time, for the common case where nothing changed.
 - Alternative not taken: a flag to force an install. The agent can run the install itself when a link causes trouble.
@@ -48,14 +50,14 @@
 ### D5. Safe removal
 
 Order, stopping at the first refusal with a plain message:
-1. Refuse when the session's folder is inside the worktree (Windows can't delete it): "Run ExitWorktree first."
+1. Refuse when the session's folder is inside the worktree (Windows can't delete it): "Run ExitWorktree first." Refuse a locked worktree too, before anything is deleted, since git won't remove it without `--force`.
 2. Refuse when `git status --porcelain` in the worktree lists anything, and name the files.
 3. If `node_modules` is a link, remove the link only (`fs.unlinkSync`, never a recursive delete).
 4. Delete `.next` with `fs.rmSync` (recursive, retries). Node's file calls handle long Windows paths, where git's don't without `core.longpaths`. Checked 2026-12-19 on Windows 11: with a 416-character path in `.next`, plain `git worktree remove` failed with "Filename too long", dropped the worktree from its list and left the folder. The script deleted the same tree (task 1.4 test).
 5. `git worktree remove <path>` without `--force`. If git dropped the worktree from its list but left the folder, delete the folder with `fs.rmSync`.
 6. `git branch -d wt/<name>` (never `-D`). A branch that isn't merged stays, and the message says so.
 - A locked file: report the error and the file, and say a running dev server or terminal may hold it.
-- **Leftover:** a folder `.claude/worktrees/<change>` that git no longer lists (it failed half-way, as above) is removed the same way, link first, when `--change` names it. Git deletes the worktree's `.git` file before it fails, so the folder's place is the only mark.
+- **Leftover:** a folder `.claude/worktrees/<change>` that git no longer lists (it failed half-way, as above) is removed the same way, link first, when `--change` names it, or `--path` points at it (close passes the path). Git deletes the worktree's `.git` file before it fails and keeps the branch `wt/<change>`. A folder with a `.git` file, or without that branch, isn't a leftover, so it is refused, never deleted.
 - Lockfiles are compared with line endings ignored: in the trial, git checked the worktree's copy out with CRLF while the main checkout had LF.
 
 ### D8. A small skill is the entry point

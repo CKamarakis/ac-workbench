@@ -168,3 +168,79 @@ test('worktrees: unknown change is refused', () => {
   const d = repo();
   assert.match(remove({ dir: d, change: 'nope', cwd: d }).error, /no worktree found/);
 });
+
+// ---------- verify code-review fixes ----------
+const leftoverOf = (d, change = 'add-x') => {
+  add({ dir: d, change, run: ok });
+  git(d, 'worktree', 'remove', '--force', wtOf(d, change));
+  fs.mkdirSync(path.join(wtOf(d, change), '.next'), { recursive: true });
+};
+
+test('worktrees: no lockfile: no install (it would write a new lockfile), bun lockfile installs with bun', () => {
+  const d = repo({ lock: false });
+  const calls = [];
+  const r = add({ dir: d, change: 'add-x', run: (...a) => { calls.push(a); return ok(); } });
+  assert.equal(r.steps[0].status, 'skipped');
+  assert.match(r.steps[0].note, /no lockfile/);
+  assert.equal(calls.length, 0);
+  const b = repo({ lock: false });
+  w(b, 'bun.lockb', 'x'); git(b, 'add', '-A'); git(b, 'commit', '-q', '-m', 'bun');
+  const bc = [];
+  add({ dir: b, change: 'add-x', run: (cmd, args) => { bc.push(`${cmd} ${args.join(' ')}`); return ok(); } });
+  assert.deepEqual(bc, []); // same lockfile: linked
+  w(wtOf(b), 'bun.lockb', 'changed'); fs.unlinkSync(path.join(wtOf(b), 'node_modules'));
+  setup({ dir: wtOf(b), run: (cmd, args) => { bc.push(`${cmd} ${args.join(' ')}`); return ok(); } });
+  assert.deepEqual(bc, ['bun install --frozen-lockfile']);
+});
+
+test('worktrees: a workspace or Prisma project installs for real, never links', () => {
+  for (const pkg of [{ workspaces: ['packages/*'] }, { devDependencies: { prisma: '6.0.0' } }]) {
+    const d = repo({ pkg });
+    const calls = [];
+    const r = add({ dir: d, change: 'add-x', run: (...a) => { calls.push(a); return ok(); } });
+    assert.equal(r.steps[0].status, 'installed');
+    assert.match(r.steps[0].note, /not linked: (a workspace project|Prisma)/);
+    assert.equal(isLink(path.join(wtOf(d), 'node_modules')), false);
+  }
+});
+
+test('worktrees: add from inside another worktree puts the new one under the main checkout, from the current branch', () => {
+  const d = repo();
+  add({ dir: d, change: 'add-a', run: ok });
+  w(wtOf(d, 'add-a'), 'a.txt', 'a'); git(wtOf(d, 'add-a'), 'add', 'a.txt'); git(wtOf(d, 'add-a'), 'commit', '-q', '-m', 'a');
+  const r = add({ dir: wtOf(d, 'add-a'), change: 'add-b', run: ok });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.path, wtOf(d, 'add-b').split(path.sep).join('/'));
+  assert.equal(exists(path.join(wtOf(d, 'add-b'), 'a.txt')), true);
+});
+
+test('worktrees: a locked worktree is refused before anything is deleted', () => {
+  const d = repo();
+  add({ dir: d, change: 'add-x', run: ok });
+  fs.mkdirSync(path.join(wtOf(d), '.next'));
+  git(d, 'worktree', 'lock', wtOf(d));
+  const r = remove({ dir: d, change: 'add-x', cwd: d });
+  assert.match(r.error, /locked/);
+  assert.equal(isLink(path.join(wtOf(d), 'node_modules')), true);
+  assert.equal(exists(path.join(wtOf(d), '.next')), true);
+});
+
+test('worktrees: a leftover is found from --path too (close passes the path)', () => {
+  const d = repo();
+  leftoverOf(d);
+  const r = remove({ dir: d, path: '.claude/worktrees/add-x', cwd: d });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(exists(wtOf(d)), false);
+});
+
+test('worktrees: a folder git does not list is kept when it still has a .git file or has no wt/ branch', () => {
+  const d = repo();
+  leftoverOf(d);
+  w(wtOf(d), '.git', 'gitdir: elsewhere\n');
+  assert.match(remove({ dir: d, change: 'add-x', cwd: d }).error, /still has a \.git file/);
+  assert.equal(exists(wtOf(d)), true);
+  const e = repo();
+  w(wtOf(e, 'hand-made'), 'notes.md', 'mine');
+  assert.match(remove({ dir: e, change: 'hand-made', cwd: e }).error, /no branch wt\/hand-made/);
+  assert.equal(exists(path.join(wtOf(e, 'hand-made'), 'notes.md')), true);
+});

@@ -84,14 +84,18 @@ function printerRuns(seg, ps) {
 /** Programs that run their quoted text as a script (bash -c, pwsh -Command, cmd /c, eval, node -e): only for these does
  *  quoted text, or a heredoc's body, count (smooth-worktrees D6). */
 /** Each program, and the flag that makes it run its argument as a script (null: it always does). A heredoc fed to a
- *  shell (`bash <<EOF`) runs its body with no flag. */
+ *  program that reads a script from its input (`bash <<EOF`, `node <<EOF`, `python3 - <<EOF`) runs its body with no flag.
+ *  Windows PowerShell runs a plain argument as a command, so `powershell` needs no flag. */
 const SCRIPT_FLAGS = [
   [/^(bash|sh|zsh|dash|ksh|wsl)$/, /^-[a-z]*c$/, true],
-  [/^(powershell|pwsh)$/, /^-(c|command)$/i, true],
+  [/^powershell$/, null, true],
+  [/^pwsh$/, /^-(c|command)$/i, true],
   [/^cmd$/, /^\/[ck]$/i, false],
-  [/^(node|deno|bun)$/, /^(-e|--eval|-p|--print)$/, false],
-  [/^python[0-9.]*$/, /^-c$/, false],
-  [/^(eval|invoke-expression|iex)$/, null, false],
+  [/^(node|deno|bun)$/, /^(-e|--eval|-p|--print|eval)$/, true],
+  [/^(python[0-9.]*|perl|ruby)$/, /^-[ce]$/, true],
+  [/^(npx|npm)$/, /^(-c|--call)$/, false],
+  [/^(su|script)$/, /^-c$/, false],
+  [/^(eval|invoke-expression|iex|watch)$/, null, false],
 ];
 function runsScript(ws, heredoc = false) {
   for (let i = 0; i < ws.length; i++) {
@@ -119,10 +123,27 @@ function unquoted(seg, ps) {
       else buf += c;
       continue;
     }
+    if (c === esc && i + 1 < seg.length) { view += c + seg[++i]; continue; } // an escaped quote opens nothing
     if (c === '"' || c === "'") { quote = c; from = i; continue; }
     view += c;
   }
   return quote ? view + seg.slice(from) : view; // an unclosed quote is kept whole
+}
+
+/** The first heredoc marker (<<EOF, <<-'EOF') outside quotes, so a "<<x" in a commit message never hides later lines. */
+function heredocMark(line) {
+  const re = /(?<!<)<<(?!<)(-?)\s*(['"]?)([A-Za-z_][\w-]*)\2/g;
+  for (const m of line.matchAll(re)) {
+    let quote = null;
+    for (let i = 0; i < m.index; i++) {
+      const c = line[i];
+      if (quote) { if (c === quote) quote = null; else if (quote === '"' && c === '\\') i++; }
+      else if (c === '\\') i++;
+      else if (c === '"' || c === "'") quote = c;
+    }
+    if (!quote) return m;
+  }
+  return null;
 }
 
 /** Bash heredoc bodies, dropped unless the heredoc feeds a program that runs it (bash <<EOF). */
@@ -131,12 +152,15 @@ function dropHeredocs(text) {
   const out = [];
   for (let i = 0; i < lines.length; i++) {
     out.push(lines[i]);
-    const m = /(?<!<)<<(?!<)(-?)\s*(['"]?)([A-Za-z_][\w-]*)\2/.exec(lines[i]);
+    const m = heredocMark(lines[i]);
     if (!m) continue;
-    const feeds = runsScript(words(lines[i].slice(0, m.index).split(/[;&|]/).pop()), true);
+    // Any command on the line may read the body: the one before << or one it is piped into (cat <<EOF | bash).
+    const feeds = lines[i].split(/[;&|]/).some(part => runsScript(words(part), true));
     for (i++; i < lines.length; i++) {
       const end = (m[1] ? lines[i].replace(/^\t+/, '') : lines[i]).replace(/\r$/, '') === m[3];
-      if (end || feeds) out.push(lines[i]);
+      // A fed body is a script, maybe in another language (node, python): its quoted text counts too.
+      if (end) out.push(lines[i]);
+      else if (feeds) out.push(lines[i].replace(/["'`]/g, ' '));
       if (end) break;
     }
   }
@@ -193,7 +217,7 @@ export function archiveRefs(command, shell = 'Bash') {
     const verb = (ws[0] ?? '').toLowerCase();
     // Quoted text counts only when a program runs it as a script (smooth-worktrees D6); a printing command's never does.
     const runs = PRINTERS.includes(verb) ? printerRuns(seg, ps)
-      : runsScript(words(unquoted(seg, ps))) ? seg
+      : runsScript(words(seg)) ? seg
       : `${unquoted(seg, ps)} ; ${printerRuns(seg, ps)}`;
     out.push(...openspecRuns(runs).map(name => ({ name, root: base })));
     if (CDS.includes(verb)) { const to = ws.slice(1).find(w => !w.startsWith('-')); if (to) base = slash(join(base, to)); continue; }

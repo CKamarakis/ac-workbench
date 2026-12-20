@@ -536,3 +536,21 @@ test('quality-gates: Archive through a shell', () => {
   ]) assert.match(gate(bash(c), d) ?? '', /has no verify report/, c);
   assert.match(gate({ tool_name: 'PowerShell', tool_input: { command: 'pwsh -Command "openspec archive add-x"' } }, d) ?? '', /has no verify report/);
 });
+
+test('quality-gates: Archive through a shell, verify review fixes (piped heredoc, quoted <<, more runners, escaped quote)', () => {
+  const d = kitProject();
+  for (const c of [
+    'cat <<EOF | bash\nopenspec archive add-x\nEOF',
+    'git commit -m "see <<x"\nopenspec archive add-x',
+    'node <<EOF\nrequire("child_process").execSync("openspec archive add-x")\nEOF',
+    'python3 - <<EOF\nopenspec archive add-x\nEOF',
+    '"/c/Program Files/Git/bin/bash.exe" -c "openspec archive add-x"',
+    'env A=\\"x openspec archive add-x \\"',
+    'npx -c "openspec archive add-x"',
+  ]) assert.match(gate(bash(c), d) ?? '', /has no verify report/, c);
+  assert.match(gate({ tool_name: 'PowerShell', tool_input: { command: 'powershell -NoProfile "openspec archive add-x"' } }, d) ?? '', /has no verify report/);
+  for (const c of [
+    'cat > notes.md <<EOF\nrun openspec archive add-x later\nEOF',
+    'git commit -F - <<EOF\nnext: openspec archive add-x\nEOF',
+  ]) assert.equal(gate(bash(c), d), null, c);
+});

@@ -673,7 +673,7 @@ test('prd-parts: a proposal with no parent line is checked against the part only
 // ---------- worktree-cleanup 2.1 (spec: skill-routing "Leftover worktree reminder") ----------
 import { worktreeLine, worktreeState } from '../../plugins/kit/scripts/next.mjs';
 
-test('worktree-cleanup: a worktree left after its change was archived gets one reminder line with both commands', () => {
+test('worktree-cleanup: a worktree left after its change was archived gets one reminder line naming /kit:worktree', () => {
   const r = worktreeLine({ worktrees: [{ name: 'acme-part-a', branch: 'wt/acme-part-a' }], archived: ['acme-part-a'], reminded: [] });
   assert.deepEqual(r.names, ['acme-part-a']);
   assert.match(r.line, /\.claude\/worktrees\/acme-part-a is still here after change acme-part-a was archived/);

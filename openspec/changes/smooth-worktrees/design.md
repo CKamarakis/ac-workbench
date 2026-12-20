@@ -85,6 +85,6 @@ Order, stopping at the first refusal with a plain message:
 
 ## Risks / Trade-offs
 
-- **A linked `node_modules` is shared** with the main checkout. An install in the worktree would change the main one. The routing line says to replace the link with a real install before adding a dependency. Turbopack may refuse a `node_modules` linked from outside the project (**unverified**, seen working in Acme).
+- **A linked `node_modules` is shared** with the main checkout. An install in the worktree would change the main one. The routing line says to replace the link with a real install before adding a dependency. Turbopack may refuse a `node_modules` linked from outside the project: the Next.js docs say files outside the project root are not resolved by default (https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack). It was seen working in Acme, so the link stays the default (**unverified** for other projects). The skill says to replace the link with a real install when a build can't find a module.
 - **Isolation may still refuse `.kit-tmp/`.** Task 1.5 checks it first. If refused, fall back to the session scratchpad and say so in the routing.
 - **The auto-mode classifier refused removals before.** A named kit script may fare better, but that can't be promised.

@@ -1,12 +1,19 @@
 # ac-workbench
 
-A Claude Code kit for building products. You write down an idea, and the kit helps you and Claude turn it into a PRD (a short product requirements document), then a plan you review, then working code with tests. It also installs the tools each project needs, and only in that project.
+A Claude Code kit that runs the whole product workflow, from discovery to release. You bring the idea. The kit takes it through a PRD (product requirements document), a plan you review, the build and the quality checks, so you can focus on the product.
 
-**Who it's for:** someone who builds products with Claude Code (a product manager, a founder, a solo builder) and wants more than "just ask Claude": a written plan before the build, the open decisions asked before they're made silently, tests and reviews before anything is called done, and a record of *why* things are the way they are.
+**Who it's for:** product managers, founders and solo builders who ship with Claude Code and want a real process behind it, not just a chat.
+
+- **Discovery built in.** Your notes become a PRD, and the PRD gets challenged: an evidence check, and a fresh reviewer that looks for holes before it's Ready.
+- **You make the decisions.** Before the build, the open questions come to you in one batch, and every answer is recorded with the reason behind it.
+- **Quality gates before "done".** Tests, a security and code review, requirements without a test flagged, and pictures of the changed screens. A change that fails can't be archived.
+- **The workflow runs itself.** The roadmap, status, next step, docs and change reports stay up to date, so you can pause a project, pick it up weeks later, or run several agents at once.
+
+**Built on:** [OpenSpec](https://github.com/Fission-AI/OpenSpec) for specs and plans, [Impeccable](https://github.com/pbakaus/impeccable) for design, and the Playwright CLI for screen checks. The kit installs each tool per project, and a monthly review keeps them current.
 
 ## Status
 
-**Version 2.2.** The kit is used daily by its author and has been run end to end on a real web app.
+**Version 2.5.** The kit is used daily by its author and has been run end to end on a real web app.
 - Tested on **Windows** with Claude Code and Node. macOS and Linux install paths exist but haven't been run on a real machine yet.
 - Built for one person per repo.
 - Feedback is welcome: [open an issue](https://github.com/CKamarakis/ac-workbench/issues/new/choose).

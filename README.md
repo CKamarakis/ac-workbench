@@ -110,20 +110,27 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 
  Any time:
 
-    /kit:status       where the project stands: what it is, what's built,
-                      what's under way, what's next
+    /kit:status           where the project stands: what it is, what's built,
+                          what's under way, what's next
 
-    /kit:next         the next step from where you are
+    /kit:next             the next step from where you are
 
-    /kit:docs         your docs page: what's built, why, what's undecided,
-                      how it looks, and a Reports tab with the reports you kept
+    /kit:docs             your docs page: what's built, why, what's undecided,
+                          how it looks, and a Reports tab with the reports you kept
 
-    /kit:roadmap      your roadmap: goals in order, Now, decisions waiting on you
+    /kit:roadmap          your roadmap: goals in order, Now, decisions waiting on you
 
-    /kit:loose-ends   what was left behind while building, by importance
+    /kit:loose-ends       what was left behind while building, by importance
 
-    /kit:health       how healthy the whole project is: warning lights, what's
-                      getting worse, hotspots, and an AI review if you say yes
+    /kit:health           how healthy the whole project is: warning lights, what's
+                          getting worse, hotspots, and an AI review if you say yes
+
+    /kit:design-system    web apps: your design system in DESIGN.md, the
+                          components you have, and the things built twice
+
+    /kit:worktree         set up a worktree to build in, or remove one safely
+
+    /kit:harness-review   a check-up of how the project is set up for Claude Code
 ```
 
 ![/kit:status: what the project is, what's built, what's under way and what's next](docs/images/kit-status.png)
@@ -192,6 +199,7 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 | `/kit:worktree` | Builds in a worktree: one command sets it up (packages, `.env` files, Next.js types) and one removes it safely on Windows, never forced |
 | `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
 | `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
+| `/kit:close` | At the end of a piece of work: roadmap, docs page, report and one commit, then one question before merging back, pushing and removing the worktree. After the push, it shows the CI result |
 | `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided, and how it looks in the pictures kept at close) and Reports. Each tab has its own search |
 | `/kit:health` | One dated page on the whole project: warning lights (tests, smoke test, dependency audit, secrets hook, verify reports, size and time limits), what's getting worse, the 5 hotspots and when it's time to refactor. An AI review of the hotspots runs only after you see its token estimate and say yes. Pages stay on your computer unless you choose to commit them |
 | `/kit:harness-review` | Read-only check-up of the project's Claude Code setup, at most three fixes |

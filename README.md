@@ -87,6 +87,7 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
     |                             (worktree, review against the spec)
     v
     |   /openspec-apply-change    code and tests
+    v
     |   /kit:visual-check         (web apps, if you say yes at the start) desktop and
     |                             phone pictures of the changed screens, layout fixed,
     |                             the results on a local page

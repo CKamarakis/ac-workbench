@@ -157,7 +157,7 @@
       },
       "rubric": {
         "problem_fit": "Structured, reviewable planning that lives in the repo",
-        "overlap": "Superpowers has planning skills for the same phases; they stay skipped (see its entry)",
+        "overlap": "Superpowers had planning skills for the same phases. It was dropped in kit 2.5.0 (see its entry)",
         "context_cost": "Low; skills load on demand",
         "run_cost": "Free CLI; only Claude usage while working",
         "trust": "Active open-source project (Fission-AI)",
@@ -471,8 +471,8 @@
         "reversibility": "claude plugin uninstall kit@ac-workbench --scope project",
         "license": "Own work"
       },
-      "reviewed_version": "2.1.0",
-      "reviewed_on": "2026-12-06",
+      "reviewed_version": "2.5.1",
+      "reviewed_on": "2026-12-20",
       "phases": [
         "capture",
         "prd",

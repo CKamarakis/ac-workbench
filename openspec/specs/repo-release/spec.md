@@ -27,11 +27,11 @@ The plugin manifest, the marketplace entry and the repo's GitHub description SHA
 - **THEN** none mentions a feedback inbox or another feature the kit doesn't ship
 
 ### Requirement: README for strangers
-The README SHALL open with who the kit is for, a screenshot, its status, a quickstart, the happy path, its limits and what's coming next, before any reference material. Every image and local link it uses SHALL exist in the repo, and no screenshot SHALL show a private project.
+The README SHALL open with who the kit is for and its benefits, its status, a quickstart, the happy path, what else it can do and its limits, before any reference material. Every image and local link it uses SHALL exist in the repo, and no screenshot SHALL show a private project.
 
 #### Scenario: Opening sections
 - **WHEN** someone opens the README
-- **THEN** the sections Status, Quickstart, The happy path, Limits and Coming next come before the Reference part, and every image and local link resolves
+- **THEN** the sections Status, Quickstart, The happy path, What else it can do and Limits come before the Reference part, and every image and local link resolves
 
 ### Requirement: Changelog
 The repo SHALL keep a `CHANGELOG.md` listing kit versions newest first, each with its date and what changed for users. Its newest entry SHALL match the plugin's version.

@@ -2,6 +2,9 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.5.1 (2026-12-20)
+- **The tool list is up to date.** The kit's own entry now says it was tested at 2.5.1 (it still said 2.1.0), and OpenSpec's entry says Superpowers was dropped in 2.5.0 instead of calling its planning skills skipped. Nothing in the workflow changes.
+
 ## 2.5.0 (2026-12-20)
 **In short:** verify is faster and catches more (one test run per round, type, browser and build checks, CI after the push), and worktrees set themselves up.
 

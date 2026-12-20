@@ -11,7 +11,7 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 test('repo-release: Opening sections', () => {
   const md = read('README.md');
   const at = h => md.search(new RegExp(`^## ${h}$`, 'm'));
-  const order = ['Status', 'Quickstart', 'The happy path', 'Limits', 'Coming next'].map(at);
+  const order = ['Status', 'Quickstart', 'The happy path', 'What else it can do', 'Limits'].map(at);
   const ref = md.search(/^# Reference$/m);
   assert.ok(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])) && ref > order.at(-1), 'opening sections in order, before Reference');
   // Every image and local link resolves (anchors and URLs skipped).

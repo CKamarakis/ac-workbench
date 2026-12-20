@@ -31,6 +31,16 @@ For each of the security review and the code review, the report SHALL record how
 - **WHEN** the agent records a finding
 - **THEN** it is refused with `no report yet: run "verify.mjs run" first`
 
+#### Scenario: Second run while one is going
+- **GIVEN** a verify run of the change is still going
+- **WHEN** another verify run starts
+- **THEN** it is refused, and the message names the run that is going
+
+#### Scenario: Error after the tests
+- **GIVEN** the tests finished, and verify then stopped with an error
+- **WHEN** the report is read
+- **THEN** it shows a blocking item that names the error, not a run that looks stopped
+
 ### Requirement: A finished run keeps what was recorded
 When a run ends, it SHALL read the report again and keep everything recorded since it started (findings, review status, scenario links, docs sync, resolves, overrides, the user's OK, a browser check), and SHALL only replace what the run itself produces: the test results and the items it generates.
 
@@ -61,6 +71,11 @@ When the last run's required tests all passed and the project's code is the same
 - **GIVEN** the last run had a failing required test and the code is the same
 - **WHEN** verify runs again
 - **THEN** the test commands run
+
+#### Scenario: Report from another machine
+- **GIVEN** a passing `verify.md` is committed on the branch, and the change was never verified on this machine
+- **WHEN** verify runs
+- **THEN** the tests run, because results are reused only from this machine's own record
 
 ### Requirement: Records that need no new run
 Recording the docs sync SHALL refresh the open-decisions item in the report itself. Recording a scenario link SHALL refresh the scenario section. Neither SHALL need a new test run. A code-review finding recorded without a severity SHALL be recorded as `medium`, and the output SHALL say so.

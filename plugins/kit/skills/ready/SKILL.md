@@ -61,7 +61,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/decisions.mjs" <command> --dir . --change <n
    node "${CLAUDE_PLUGIN_ROOT}/scripts/ready.mjs" safeguards --dir . --change <name> --reach <l> --reach-why "..." --undo <l> --undo-why "..." --safety <l> --safety-why "..." [--choice scenario-check,worktree,...] [--ui-why "<UI files>"]
    ```
    The change needs a `design.md` first (the script refuses to create a stub). Leave `--choice` out to keep the recommendation.
-8. **Validate** after any edit: `openspec validate <name> --strict`. Fix what it reports. Never leave the change invalid.
+8. **Validate**, every time, also when nothing was edited: `openspec validate <name> --strict`. Fix what it reports. Never leave the change invalid. A requirement that is too long (over 500 characters): move its examples and edge cases into scenarios, or split it into requirements that each state one behaviour, then validate again. Caught here, it doesn't stop the archive later.
 9. **Close:**
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/decisions.mjs" ready-done --dir . --change <name>

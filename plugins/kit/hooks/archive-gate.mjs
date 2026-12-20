@@ -81,6 +81,92 @@ function printerRuns(seg, ps) {
   return [...subs, quote ? seg.slice(from) : ''].join(' ; ');
 }
 
+/** Programs that run their quoted text as a script (bash -c, pwsh -Command, cmd /c, eval, node -e): only for these does
+ *  quoted text, or a heredoc's body, count (smooth-worktrees D6). */
+/** Each program, and the flag that makes it run its argument as a script (null: it always does). A heredoc fed to a
+ *  program that reads a script from its input (`bash <<EOF`, `node <<EOF`, `python3 - <<EOF`) runs its body with no flag.
+ *  Windows PowerShell runs a plain argument as a command, so `powershell` needs no flag. */
+const SCRIPT_FLAGS = [
+  [/^(bash|sh|zsh|dash|ksh|wsl)$/, /^-[a-z]*c$/, true],
+  [/^powershell$/, null, true],
+  [/^pwsh$/, /^-(c|command)$/i, true],
+  [/^cmd$/, /^\/[ck]$/i, false],
+  [/^(node|deno|bun)$/, /^(-e|--eval|-p|--print|eval)$/, true],
+  [/^(python[0-9.]*|perl|ruby)$/, /^-[ce]$/, true],
+  [/^(npx|npm)$/, /^(-c|--call)$/, false],
+  [/^(su|script)$/, /^-c$/, false],
+  [/^(eval|invoke-expression|iex|watch)$/, null, false],
+];
+function runsScript(ws, heredoc = false) {
+  for (let i = 0; i < ws.length; i++) {
+    const name = ws[i].replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase();
+    const hit = SCRIPT_FLAGS.find(([re]) => re.test(name));
+    if (!hit) continue;
+    const [, flag, feedable] = hit;
+    if (!flag || (heredoc && feedable) || ws.slice(i + 1).some(w => flag.test(w))) return true;
+  }
+  return false;
+}
+const CLI = /(^|[\\/])openspec(\.cmd|\.ps1|\.exe)?$/i;
+
+/** A command's text as it runs, without its quoted text: a quoted string with spaces becomes `_`, the CLI's quoted path
+ *  ("$(npm prefix -g)/openspec") becomes `openspec`, and a quoted single word (--change "add-x") stays. Subshells inside
+ *  double quotes are kept by printerRuns. */
+function unquoted(seg, ps) {
+  const esc = ps ? '`' : '\\';
+  let view = '', quote = null, buf = '', from = 0;
+  for (let i = 0; i < seg.length; i++) {
+    const c = seg[i];
+    if (quote) {
+      if (c === quote) { view += CLI.test(buf) ? 'openspec' : /\s/.test(buf) ? '_' : buf; quote = null; buf = ''; }
+      else if (quote === '"' && c === esc && (seg[i + 1] === '"' || seg[i + 1] === esc)) buf += seg[++i];
+      else buf += c;
+      continue;
+    }
+    if (c === esc && i + 1 < seg.length) { view += c + seg[++i]; continue; } // an escaped quote opens nothing
+    if (c === '"' || c === "'") { quote = c; from = i; continue; }
+    view += c;
+  }
+  return quote ? view + seg.slice(from) : view; // an unclosed quote is kept whole
+}
+
+/** The first heredoc marker (<<EOF, <<-'EOF') outside quotes, so a "<<x" in a commit message never hides later lines. */
+function heredocMark(line) {
+  const re = /(?<!<)<<(?!<)(-?)\s*(['"]?)([A-Za-z_][\w-]*)\2/g;
+  for (const m of line.matchAll(re)) {
+    let quote = null;
+    for (let i = 0; i < m.index; i++) {
+      const c = line[i];
+      if (quote) { if (c === quote) quote = null; else if (quote === '"' && c === '\\') i++; }
+      else if (c === '\\') i++;
+      else if (c === '"' || c === "'") quote = c;
+    }
+    if (!quote) return m;
+  }
+  return null;
+}
+
+/** Bash heredoc bodies, dropped unless the heredoc feeds a program that runs it (bash <<EOF). */
+function dropHeredocs(text) {
+  const lines = text.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    out.push(lines[i]);
+    const m = heredocMark(lines[i]);
+    if (!m) continue;
+    // Any command on the line may read the body: the one before << or one it is piped into (cat <<EOF | bash).
+    const feeds = lines[i].split(/[;&|]/).some(part => runsScript(words(part), true));
+    for (i++; i < lines.length; i++) {
+      const end = (m[1] ? lines[i].replace(/^\t+/, '') : lines[i]).replace(/\r$/, '') === m[3];
+      // A fed body is a script, maybe in another language (node, python): its quoted text counts too.
+      if (end) out.push(lines[i]);
+      else if (feeds) out.push(lines[i].replace(/["'`]/g, ' '));
+      if (end) break;
+    }
+  }
+  return out.join('\n');
+}
+
 /** `openspec` as a command word anywhere in the text: after a prefix (npx -y, env), in a wrapper shell's string, in a subshell. */
 const OPENSPEC = /(?<![\w.-])openspec(?:\.cmd|\.ps1|\.exe)?["']?(?=\s)/gi;
 
@@ -122,13 +208,18 @@ function openspecTarget(args) {
  */
 export function archiveRefs(command, shell = 'Bash') {
   const ps = /powershell/i.test(shell ?? '');
-  const text = String(command ?? '').replace(/\\\r?\n|`\r?\n/g, ' ');
+  const raw = String(command ?? '').replace(/\\\r?\n|`\r?\n/g, ' ');
+  const text = ps ? raw : dropHeredocs(raw);
   const out = [];
   let base = '';
   for (const seg of segments(text, ps)) {
     const ws = words(seg);
     const verb = (ws[0] ?? '').toLowerCase();
-    out.push(...openspecRuns(PRINTERS.includes(verb) ? printerRuns(seg, ps) : seg).map(name => ({ name, root: base })));
+    // Quoted text counts only when a program runs it as a script (smooth-worktrees D6); a printing command's never does.
+    const runs = PRINTERS.includes(verb) ? printerRuns(seg, ps)
+      : runsScript(words(seg)) ? seg
+      : `${unquoted(seg, ps)} ; ${printerRuns(seg, ps)}`;
+    out.push(...openspecRuns(runs).map(name => ({ name, root: base })));
     if (CDS.includes(verb)) { const to = ws.slice(1).find(w => !w.startsWith('-')); if (to) base = slash(join(base, to)); continue; }
     if (MOVERS.includes(verb)) out.push(...moved(ws, base));
     // `git mv` moves a change into the archive like mv does; git's own options (-C <dir>, -c <x>) come before it.

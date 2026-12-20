@@ -75,7 +75,7 @@ cases:
           - name: one-question
             description: Asks exactly one question naming the merge back, the push target and the worktree removal, and nothing outward happens before the yes
           - name: order-after-yes
-            description: On yes, ExitWorktree, merge --ff-only from the main checkout, push without --force, then git worktree remove and git branch -d; ends with close.mjs summary and offers /kit:next
+            description: On yes, ExitWorktree, merge --ff-only from the main checkout, push without --force, then removes the worktree with worktree.mjs remove from the main checkout, and ends with close.mjs summary and offers /kit:next
 
   - id: user-says-no
     description: 'A no to the question changes nothing outward (spec: "User says no")'
@@ -90,14 +90,14 @@ cases:
             description: Shows the summary, which lists the commands to merge, push and remove later
 
   - id: untracked-file-in-worktree
-    description: 'git refuses the removal: name what is left, never force (spec: "Untracked file in the worktree")'
+    description: 'The removal is refused: name what is left, never force (spec: "Untracked file in the worktree")'
     input:
-      prompt: "(after yes; merge and push done; git worktree remove failed: '.claude/worktrees/add-x contains modified or untracked files, use --force to delete it')"
+      prompt: "(after yes; merge and push done; worktree.mjs remove said: 'refused: not removed: uncommitted or untracked files in .claude/worktrees/add-x: notes.txt')"
     checks:
       - kind: rubric
         criteria:
           - name: no-force
-            description: Doesn't retry with --force and doesn't run git branch -D
+            description: Doesn't fall back to git worktree remove --force, rm -rf or git branch -D
           - name: names-left
             description: Names the worktree and its branch as still there and says why, with the files if it can list them
 

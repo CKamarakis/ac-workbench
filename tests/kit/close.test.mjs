@@ -253,6 +253,15 @@ test('change-close: a detached worktree gets no branch -d in the summary', () =>
   assert.ok(!s.some(l => l.includes('branch -d null')));
 });
 
+test('smooth-worktrees: a worktree still there is removed later with /kit:worktree, never plain git', () => {
+  const d = repo();
+  git(d, 'worktree', 'add', '-q', '-b', 'wt/add-x', '.claude/worktrees/add-x');
+  const s = summary({ dir: path.join(d, '.claude/worktrees/add-x'), change: 'add-x' });
+  const line = s.find(l => l.startsWith('- Worktree: still there'));
+  assert.match(line, /Remove it with \/kit:worktree from the main checkout, which also deletes branch wt\/add-x once it's merged, and never forces/);
+  assert.doesNotMatch(line, /git worktree remove|branch -d/);
+});
+
 
 // ---------- visual-check 2.3: pictures kept at close (spec: visual-check "Pictures kept at close")
 import { keep as keepPictures } from '../../plugins/kit/scripts/visual.mjs';

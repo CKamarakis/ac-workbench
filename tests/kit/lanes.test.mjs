@@ -201,7 +201,7 @@ test('the routing block carries the explore rule naming /kit:explore-record', ()
 test('build-safeguards 2.3: routing block tells apply to follow design.md Safeguards (worktree from the branch, subagents only when chosen)', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
   assert.match(block, /At `\/openspec-apply-change`, follow the `## Safeguards` section/);
-  assert.match(block, /git worktree add \.claude\/worktrees\/<change> -b wt\/<change>/);
+  assert.match(block, /with `\/kit:worktree` \(`\.claude\/worktrees\/<change>` on branch `wt\/<change>`/);
   assert.match(block, /EnterWorktree/);
   assert.match(block, /No Safeguards section: build in the current branch, with no worktree and no group reviews\./);
 });
@@ -218,8 +218,16 @@ test('skill-routing: Worktree chosen: the rule names one command per call, scrat
 test('worktree-cleanup 1.1: after the merge back, the routing block offers to remove the worktree and branch, never forcing', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
   assert.match(block, /Once the merge back succeeds, offer once to remove the worktree and its branch, on a yes/);
-  assert.match(block, /git worktree remove \.claude\/worktrees\/<change>` and `git branch -d wt\/<change>`, never `--force` or `-D`/);
-  assert.match(block, /if git refuses .* name what is left and remove nothing\. On a no, keep both\./);
+  assert.match(block, /`ExitWorktree`, then remove it with `\/kit:worktree`, which never forces\./);
+  assert.match(block, /If it refuses .* remove nothing by hand\. On a no, keep both\./);
+});
+
+// smooth-worktrees 3.1 (spec: skill-routing "Worktree script in the routing block")
+test('skill-routing: Worktree script: set up and removed with /kit:worktree, review diff in .kit-tmp/', () => {
+  const block = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true });
+  assert.match(block, /create and set it up from the current branch with `\/kit:worktree`/);
+  assert.match(block, /Save a large review diff in the worktree's `\.kit-tmp\/`, not in `\.git`\./);
+  assert.doesNotMatch(block, /git worktree remove/);
 });
 
 test('visual-check 2.2: Quality gates carry the visual check rule, asked only on "ask", run before verify', () => {

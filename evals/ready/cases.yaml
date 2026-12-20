@@ -334,3 +334,9 @@ cases:
       - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: 'git status --porcelain -- openspec/changes/<name>' }
       - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: "won't see this plan until it's committed" }
       - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: "Don't commit, except the plan commit in step 9, on a yes" }
+
+  - id: validates-every-time
+    description: Strict validation runs on every readiness check, also with no edits, and long requirements are split (smooth-worktrees D7)
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: 'every time, also when nothing was edited: `openspec validate <name> --strict`' }
+      - { kind: content-match, path: '{{kit}}/skills/ready/SKILL.md', pattern: 'over 500 characters' }

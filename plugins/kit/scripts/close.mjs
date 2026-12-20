@@ -361,7 +361,7 @@ export function summary({ dir, change, pushTo, roadmap, docs, report, merged, re
   if (f.push.target && !f.push.reason) L.push(`- Push: ${f.push.ahead === 0 ? `${f.push.branch} is on ${f.push.remote}/${f.push.target}` : `not pushed. Run git push ${f.push.remote} ${f.push.branch === f.push.target ? f.push.target : `${f.push.branch}:${f.push.target}`}`}`);
   else L.push(`- Push: not pushed: ${f.push.reason}`);
   if (ciResult && !red.length) L.push(...ciLines(ciResult));
-  if (f.worktree) L.push(`- Worktree: still there (${f.worktree.path}). Run git worktree remove ${f.worktree.path}${f.worktree.branch ? ` and git branch -d ${f.worktree.branch}` : ''}`);
+  if (f.worktree) L.push(`- Worktree: still there (${f.worktree.path}). Remove it with /kit:worktree from the main checkout, which also deletes ${f.worktree.branch ? `branch ${f.worktree.branch}` : 'its branch'} once it's merged, and never forces`);
   else L.push(`- Worktree: ${removed ? `removed (${removed})` : 'none'}`);
   if (f.uncommitted.own.length) L.push(`- Still uncommitted from this close: ${f.uncommitted.own.join(', ')}`);
   // Left for you: named once, no question (design D10).

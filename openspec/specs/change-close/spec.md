@@ -94,12 +94,17 @@ Close SHALL check that the merge back can fast-forward, and which files are unco
 - **THEN** it says the merge can't fast-forward, offers no merge, push or worktree removal, and suggests merging `main` into `wt/add-x` first
 
 ### Requirement: Worktree removal never forced
-Close SHALL remove the change's worktree and its `wt/<change>` branch only after the merge back and the push (when one was offered) succeeded, with `git worktree remove` and `git branch -d`. When git refuses, it SHALL name what is left and remove nothing.
+Close SHALL remove the change's worktree and its `wt/<change>` branch only after the merge back and the push (when one was offered) succeeded, with the kit's worktree script from the main checkout, which never forces. When the script refuses, close SHALL name what it says and remove nothing more. When the worktree stays, the close summary SHALL say to remove it later with `/kit:worktree`.
 
 #### Scenario: Untracked file in the worktree
 - **GIVEN** the worktree holds an untracked file
 - **WHEN** close removes the worktree
-- **THEN** git refuses, close names the file, and the worktree and branch stay
+- **THEN** the script refuses, close names the file, and the worktree and branch stay
+
+#### Scenario: Worktree left for later
+- **GIVEN** the user said no to the one question
+- **WHEN** close shows its summary
+- **THEN** the worktree line says to remove it with `/kit:worktree`, not with plain `git worktree remove`
 
 ### Requirement: Close summary
 Close SHALL end with a short summary: the change, the commit, what was updated (roadmap, docs page with its path, report), what was merged, pushed and removed or why not, what is still uncommitted, and "Left for you": the flow steps the user skipped and the change's open decisions, named once. Then it SHALL offer `/kit:next`.

@@ -35,6 +35,8 @@ See proposal.md for the why. The current code, read on 2026-12-19 at kit 2.4.0:
 Before running anything, `run` compares the code fingerprint (`codeTree`, already used by the gate) with the last report's `code`. When they match, the last run wasn't `running`, all required tests passed, and the policy's script list is the same, it copies the old `tests` rows with `reused: <date>` and runs nothing. `--fresh` always runs. The report's Tests section says "reused from <date> (same code)".
 
 - **Alternative: compare commits.** Rejected for the same reason the gate moved to fingerprints: uncommitted but verified code would always re-run.
+- Settled at verify (security finding S1): verify.md is committed, so anyone with the branch could write a pass into it. Reuse and the yes to the build are read only from this machine's own record, `.kit-tmp/verify-<change>.json` (git-ignored, never trusted when git tracks it). A fresh clone runs the tests once. The record also keeps each test's time, for `/kit:health`.
+- Settled at verify (X1, X2): a second run while one is going is refused (the first run's process id is in the report). An error after the tests ends the run with a HARD `T:error` item, not a report that looks stopped.
 
 ### D3. Policy commands: other names, when present, when offered
 

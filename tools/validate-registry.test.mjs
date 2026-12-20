@@ -436,3 +436,22 @@ test('project_types: when must be always, present or offered, and also a list of
   doc.project_types = { none: { tests: [{ script: 'typecheck', also: ['type-check'], when: 'present', required: true }], missing_required: 'advisory' } };
   assert.doesNotMatch(validate(doc).errors.join('\n'), /project_types/);
 });
+
+test('toolkit-registry: web-ui policy commands - type check and browser tests required when present, lint optional when present, build only when offered (faster-verify)', () => {
+  const data = JSON.parse(fs.readFileSync(new URL('../plugins/kit/data/toolkit.json', import.meta.url), 'utf8'));
+  const by = Object.fromEntries(data.project_types['web-ui'].tests.map(t => [t.script, t]));
+  assert.deepEqual([by.typecheck.when, by.typecheck.required], ['present', true]);
+  assert.deepEqual([by['test:browser'].when, by['test:browser'].required], ['present', true]);
+  assert.deepEqual([by.lint.when, by.lint.required], ['present', false]);
+  assert.deepEqual([by.build.when, by.build.required], ['offered', true]);
+});
+
+test('verify S4: script and also names must be plain npm script names (they reach npm run through a shell)', () => {
+  const doc = validDoc();
+  doc.project_types = { none: { tests: [{ script: 'test; rm -rf ~' }], missing_required: 'advisory' } };
+  assert.match(validate(doc).errors.join('\n'), /tests\[0\]\.script: must be a plain script name/);
+  doc.project_types = { none: { tests: [{ script: 'test', also: ['e2e && curl x'] }], missing_required: 'advisory' } };
+  assert.match(validate(doc).errors.join('\n'), /tests\[0\]\.also: must be a list of plain script names/);
+  doc.project_types = { none: { tests: [{ script: 'test:browser', also: ['type-check', 'e2e.ci', 'a_b'] }], missing_required: 'advisory' } };
+  assert.doesNotMatch(validate(doc).errors.join('\n'), /project_types/);
+});

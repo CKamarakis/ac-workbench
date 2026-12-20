@@ -112,16 +112,51 @@ export function changedFiles(dir, change) {
   return [...new Set([...(diff ?? '').split('\n'), ...(untracked ?? '').split('\n')].map(s => s.trim()).filter(Boolean))].sort();
 }
 
-/** Git-ignored env files (.env, .env.local) changed since the branch started: they never show in changedFiles, but
- *  a changed secret is a reason for the security review. Read by file time against the base commit's time. */
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+const ENV_FILE = /(^|\/)\.env(\.[\w-]+)?$/;
+const SKIP_DIRS = new Set(['node_modules', '.git', '.next', '.svelte-kit', 'dist', 'build', '.kit-tmp']);
+
+/** .env files in an ignored folder that git lists as one entry (verify S7): a few levels down, no package folders. */
+function envFilesIn(dir, rel, depth = 0) {
+  if (depth > 3) return [];
+  let entries = [];
+  try { entries = fs.readdirSync(path.join(dir, rel), { withFileTypes: true }); } catch { return []; }
+  return entries.flatMap(e => {
+    const p = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory()) return SKIP_DIRS.has(e.name) ? [] : envFilesIn(dir, p, depth + 1);
+    return ENV_FILE.test(p) ? [p] : [];
+  });
+}
+
+/** The main checkout's folder when `dir` is in a linked worktree, else null. */
+function mainCheckout(dir) {
+  const first = (git(dir, ['worktree', 'list', '--porcelain']) ?? '').split('\n')[0] ?? '';
+  const main = first.startsWith('worktree ') ? path.resolve(first.slice(9).trim()) : null;
+  const top = git(dir, ['rev-parse', '--show-toplevel']);
+  return main && top && path.resolve(top) !== main ? { main, top: path.resolve(top) } : null;
+}
+
+/**
+ * Git-ignored env files (.env, .env.local) changed since the branch started: they never show in changedFiles, but
+ * a changed secret is a reason for the security review. Read by file time against the base commit's time (all of
+ * them when the change started with the repo). In a worktree, a file the same as the main checkout's is a copy made
+ * by /kit:worktree, not a change (verify C2).
+ */
 export function ignoredEnvFiles(dir, change) {
   const base = baseCommit(dir, change);
-  const since = Number(git(dir, ['log', '-1', '--format=%ct', base ?? 'HEAD'])) * 1000;
-  if (!since) return [];
-  const ignored = (git(dir, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory']) ?? '').split('\n').map(s => s.trim());
-  return ignored.filter(f => /(^|\/)\.env(\.[\w-]+)?$/.test(f) && !/node_modules\//.test(f)).filter(f => {
-    try { return fs.statSync(path.join(dir, f)).mtimeMs > since; } catch { return false; }
-  });
+  const since = base === EMPTY_TREE ? 0 : Number(git(dir, ['log', '-1', '--format=%ct', base ?? 'HEAD'])) * 1000;
+  if (base !== EMPTY_TREE && !since) return [];
+  const ignored = (git(dir, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory']) ?? '').split('\n').map(s => s.trim()).filter(Boolean);
+  const files = ignored.flatMap(f => f.endsWith('/') ? (SKIP_DIRS.has(f.split('/').at(-2)) ? [] : envFilesIn(dir, f.slice(0, -1))) : [f])
+    .filter(f => ENV_FILE.test(f) && !/(^|\/)node_modules\//.test(f));
+  const wt = mainCheckout(dir);
+  const sameAsMain = f => {
+    if (!wt) return false;
+    try { return fs.readFileSync(path.join(dir, f)).equals(fs.readFileSync(path.join(wt.main, path.relative(wt.top, path.join(dir, f))))); } catch { return false; }
+  };
+  return [...new Set(files)].filter(f => {
+    try { return fs.statSync(path.join(dir, f)).mtimeMs > since && !sameAsMain(f); } catch { return false; }
+  }).sort();
 }
 
 export function untestedFiles(dir, changed) {
@@ -546,7 +581,7 @@ export const RUNNING_ITEM = { id: 'T:running', level: 'HARD', what: "the tests h
 export function plannedCommands(policy, scripts, withScripts = []) {
   return (policy.tests ?? []).map(t => {
     const when = t.when ?? 'always';
-    const found = [t.script, ...(t.also ?? [])].find(n => n in scripts);
+    const found = [t.script, ...(t.also ?? [])].find(n => Object.hasOwn(scripts, n));
     const skip = (when === 'present' && !found) || (when === 'offered' && (!found || !withScripts.includes(t.script)));
     return { script: found ?? t.script, name: t.script, required: !!t.required, when, missing: !found, skip };
   });
@@ -568,16 +603,44 @@ export function buildSignals(dir, change) {
   return why;
 }
 
-/** Can this run reuse the last run's test results? Same code, a finished run, and no failing required test (D2). */
-function reusable(prev, code) {
-  return !!(prev && !prev.running && code && prev.code === code && prev.tests?.length
-    && !(prev.items ?? []).some(i => i.source === 'tests' && i.level === 'HARD'));
+/**
+ * This machine's own record of the last finished run (verify S1, S2): the code it ran on, its test rows and test items,
+ * and the offered commands the user said yes to. Kept in `.kit-tmp/` (git-ignored), because verify.md is committed
+ * and anyone with the branch could write a pass into it. A record that git tracks is not trusted.
+ */
+const localFile = (dir, change) => path.join(dir, '.kit-tmp', `verify-${change}.json`);
+function readLocal(dir, change) {
+  if (git(dir, ['ls-files', '--', '.kit-tmp'])) return null;
+  try { const r = JSON.parse(fs.readFileSync(localFile(dir, change), 'utf8')); return r && typeof r === 'object' ? r : null; } catch { return null; }
+}
+function writeLocal(dir, change, data) {
+  try {
+    fs.mkdirSync(path.join(dir, '.kit-tmp'), { recursive: true });
+    const ignore = path.join(dir, '.kit-tmp', '.gitignore');
+    if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n');
+    fs.writeFileSync(localFile(dir, change), JSON.stringify(data, null, 2) + '\n');
+  } catch { /* no record: the next run runs the tests again */ }
 }
 
-export function runVerify({ dir, change, registry = loadRegistry(), run = defaultRun, fresh = false, withScripts = [], skipScripts = [] }) {
+/** Can this run reuse the last run's test results? This machine ran them on the same code, and no required test
+ *  failed (D2). Only the local record counts, never the committed report alone (verify S1). */
+function reusable(local, code) {
+  return !!(local && code && local.code === code && Array.isArray(local.tests) && local.tests.length
+    && !(local.items ?? []).some(i => i.source === 'tests' && i.level === 'HARD'));
+}
+
+/** Is another verify run going? Its process is alive and it started less than a day ago (a stopped run's id may be reused). */
+function otherRun(running) {
+  if (!running?.pid || running.pid === process.pid || Date.now() - Date.parse(running.started ?? 0) > 864e5) return false;
+  try { process.kill(running.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+export function runVerify({ dir, change, registry = loadRegistry(), run = defaultRun, fresh = false, withScripts = [], skipScripts = [], beforeStart = null, beforeFinish = null }) {
   const file = reportPath(dir, change);
   const kept = keepForeignReport(file);
   const prev = readState(file);
+  if (otherRun(prev?.running)) throw new Error(`another verify run is going for ${change} (process ${prev.running.pid}, started ${prev.running.started}): wait for it to finish`);
+  const local = readLocal(dir, change);
   // A command that failed can't be skipped away: that would turn a HARD failure into a pass (spec review of group 2).
   for (const s of skipScripts) {
     if ((prev?.items ?? []).some(i => i.id === `T:${s}` && i.level === 'HARD') && !(prev?.overrides ?? []).some(o => o.item === `T:${s}`)) throw new Error(`${s} failed on the last run, so it can't be skipped: fix it and run again, or override T:${s} with a reason`);
@@ -586,16 +649,22 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const policy = policyFor(registry, type);
   const scripts = scriptsOf(dir);
   const code = codeTree(dir) ?? undefined; // the code the tests run on: taken before they start
-  const reuse = !fresh && reusable(prev, code);
-  // A "not needed" from an earlier run must not stand while this run's tests go (spec review of group 3).
+  const reuse = !fresh && reusable(local, code);
+  // The security need is known before the tests start: an old "not needed" must not stand while they run (spec
+  // review of group 3), and a copy-only change shows "not needed" at once, so no review is run mid-run (verify V1).
   const security = securityNeed([...changedFiles(dir, change), ...ignoredEnvFiles(dir, change)], safeguardsOf(dir, change));
-  const reviews = { ...(prev?.reviews ?? {}) };
+  beforeStart?.();
+  // Read again after the slow work, so a recording made meanwhile isn't lost (verify C1).
+  const latest = readState(file) ?? prev;
+  const reviews = { ...(latest?.reviews ?? {}) };
   if (security.needed && reviews.security?.how === 'not needed') delete reviews.security;
+  if (!security.needed && !['ran', 'substitute'].includes(reviews.security?.how)) reviews.security = { how: 'not needed', note: security.why, date: today() };
   // Written before the first command, so reviews and findings can be recorded while the tests run (D1).
-  save(file, { ...(prev ?? {}), change, date: today(), commit: prev?.commit ?? 'none', type, tests: prev?.tests ?? [], items: [...(prev?.items ?? []).filter(i => i.id !== RUNNING_ITEM.id), RUNNING_ITEM], overrides: prev?.overrides ?? [], reviews, securityNeed: security, running: { started: new Date().toISOString() } });
+  save(file, { ...(latest ?? {}), change, date: today(), commit: latest?.commit ?? 'none', type, tests: latest?.tests ?? [], items: [...(latest?.items ?? []).filter(i => i.id !== RUNNING_ITEM.id && i.id !== 'T:error'), RUNNING_ITEM], overrides: latest?.overrides ?? [], reviews, securityNeed: security, running: { started: new Date().toISOString(), pid: process.pid } });
   const items = [], tests = [];
-  // A yes to an offered command sticks for the change, so a failed build isn't dropped by the next run (D3).
-  const wanted = [...new Set([...(prev?.wanted ?? []), ...withScripts])].filter(s => !skipScripts.includes(s));
+  // A yes to an offered command sticks for the change on this machine, so a failed build isn't dropped by the next
+  // run (D3). Read from the local record only: a committed report can't start the build (verify S2).
+  const wanted = [...new Set([...(local?.wanted ?? []), ...withScripts])].filter(s => !skipScripts.includes(s));
   const planned = plannedCommands(policy, scripts, wanted);
   for (const t of planned) {
     const id = `T:${t.script}`;
@@ -606,10 +675,10 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
       continue;
     }
     // Only a row run under the same rule: a script that became required runs again (spec review of group 1).
-    const before = reuse && prev.tests.find(x => x.script === t.script && x.result !== 'missing' && x.required === t.required);
+    const before = reuse && local.tests.find(x => x.script === t.script && x.result !== 'missing' && x.required === t.required);
     if (before) {
-      tests.push({ script: t.script, required: t.required, result: before.result, reused: before.reused ?? prev.date });
-      items.push(...prev.items.filter(i => i.id === id));
+      tests.push({ script: t.script, required: t.required, result: before.result, reused: before.reused ?? local.date, ...(typeof before.seconds === 'number' ? { seconds: before.seconds } : {}) });
+      items.push(...(local.items ?? []).filter(i => i.id === id));
       continue;
     }
     const started = Date.now();
@@ -626,7 +695,17 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
     tests.push({ script: t.script, required: t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds });
     if (!ok) items.push({ id, level, what: `npm run ${t.script} failed (exit ${r.status})`, detail: failureDetail(r.out), source: 'tests' });
   }
-  return finishRun({ dir, change, file, kept, policy, type, tests, items, code, planned, withScripts: wanted, skipScripts });
+  try {
+    beforeFinish?.();
+    const s = finishRun({ dir, change, file, kept, policy, type, tests, items, code, planned, withScripts: wanted, skipScripts });
+    writeLocal(dir, change, { code, date: s.date, tests, items: s.items.filter(i => i.source === 'tests'), wanted });
+    return s;
+  } catch (e) {
+    // An error after the tests is not a stopped run: say what went wrong, and block until a run finishes (verify X2).
+    const cur = readState(file);
+    if (cur) save(file, { ...cur, running: undefined, items: [...cur.items.filter(i => i.id !== RUNNING_ITEM.id && i.id !== 'T:error'), { id: 'T:error', level: 'HARD', what: `verify stopped with an error: ${e.message}`, detail: 'fix it and run verify again', source: 'tests' }] });
+    throw e;
+  }
 }
 
 /** A scenario recorded by hand or with a test, over what the run found (cheap: no file reads). */
@@ -881,8 +960,12 @@ export function installPrepush({ dir, registry = loadRegistry() }) {
   if (fs.existsSync(file)) return { installed: false, path: posix(file), reason: 'a pre-push hook already exists; left untouched' };
   const policy = policyFor(registry, projectType(dir));
   const scripts = scriptsOf(dir);
-  const t = (policy.tests ?? []).find(x => x.required && x.script in scripts) ?? (policy.tests ?? []).find(x => x.script in scripts);
-  if (!t) throw new Error('no test script from the policy exists in package.json');
+  // An offered command (the build) runs only on a yes, so never on every push (verify X4).
+  const named = x => [x.script, ...(x.also ?? [])].find(n => Object.hasOwn(scripts, n));
+  const cands = (policy.tests ?? []).filter(x => (x.when ?? 'always') !== 'offered' && named(x));
+  const pick = cands.find(x => x.required) ?? cands[0];
+  if (!pick) throw new Error('no test script from the policy exists in package.json');
+  const t = { script: named(pick) };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `#!/bin/sh\n# Installed by /kit:verify (opt-in): run the tests before every push.\nnpm run ${t.script} || { echo "pre-push: npm run ${t.script} failed; push stopped" >&2; exit 1; }\n`, { mode: 0o755 });
   return { installed: true, path: posix(file), script: t.script };

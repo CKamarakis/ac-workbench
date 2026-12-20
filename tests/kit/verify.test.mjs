@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import { runVerify, defaultRun, TEST_TIMEOUT_MINUTES, homeRelative, addFinding, addOverride, verifyStatus, installPrepush, untestedFiles, changedFiles, readState } from '../../plugins/kit/scripts/verify.mjs';
 
 const registry = {
@@ -1010,4 +1010,127 @@ test('loose end: a git-ignored env file changed since the branch started makes t
   const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
   assert.equal(s.securityNeed.needed, true);
   assert.match(s.securityNeed.why, /\.env\.local/);
+});
+
+// ---------- verify findings on faster-verify itself (fix all; tests written before the fixes) ----------
+import { ignoredEnvFiles, openFindings as openOf, keepFinding as keepOf } from '../../plugins/kit/scripts/verify.mjs';
+const counting = (results = {}) => { const calls = []; const f = cmd => { calls.push(cmd); return runner(results)(cmd); }; f.calls = calls; return f; };
+
+test('verify S1: tests are reused only from this machine\'s own record, never from a committed report alone', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  const again = counting();
+  runVerify({ dir: d, change: 'add-x', registry, run: again });
+  assert.equal(again.calls.length, 0, 'same code, own record: reused');
+  fs.rmSync(path.join(d, '.kit-tmp'), { recursive: true, force: true }); // a fresh clone with the committed report
+  const clone = counting();
+  runVerify({ dir: d, change: 'add-x', registry, run: clone });
+  assert.deepEqual(clone.calls, ['npm run test'], 'no own record: the tests run');
+});
+
+test('verify S2: a yes to the build in a committed report alone does not run the build', () => {
+  const d = project({ scripts: { test: 'x', build: 'b' } });
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner({}) });
+  const file = path.join(d, 'openspec/changes/add-x/verify.md');
+  const s = readState(file);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(JSON.stringify(s).slice(0, 0) + '"change":', '"wanted":["build"],"change":'));
+  assert.deepEqual(readState(file).wanted, ['build'], 'planted');
+  const r = counting();
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: r, fresh: true });
+  assert.ok(!r.calls.includes('npm run build'));
+});
+
+test('verify C1: a finding recorded between the run\'s first read and its first save is kept', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}), fresh: true, beforeStart: () => addFinding({ dir: d, change: 'add-x', source: 'code', severity: 'low', text: 'early' }) });
+  assert.ok(s.items.some(i => i.what === 'code review (low)' || i.detail === 'early'), JSON.stringify(s.items.map(i => i.detail)));
+});
+
+test('verify V1: a copy-only change shows "not needed" while the tests are still running', () => {
+  const d = branchProject();
+  w(d, 'src/styles/card.css', '.c{}\n');
+  let mid = null;
+  runVerify({ dir: d, change: 'add-x', registry, run: () => { mid = readState(path.join(d, 'openspec/changes/add-x/verify.md')); return { status: 0, out: '' }; } });
+  assert.equal(mid.reviews.security?.how, 'not needed');
+});
+
+test('verify X1: a second run while another one is going is refused', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  const sleeper = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)']);
+  try {
+    const file = path.join(d, 'openspec/changes/add-x/verify.md');
+    const s = readState(file);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"change":', `"running":{"started":"${new Date().toISOString()}","pid":${sleeper.pid}},"change":`));
+    assert.ok(readState(file).running, 'planted');
+    assert.throws(() => runVerify({ dir: d, change: 'add-x', registry, run: runner({}) }), /another verify run is going/);
+  } finally { sleeper.kill(); }
+});
+
+test('verify X2: an error after the tests leaves a HARD error item, not a run that looks stopped', () => {
+  const d = project();
+  assert.throws(() => runVerify({ dir: d, change: 'add-x', registry, run: runner({}), beforeFinish: () => { throw new Error('boom'); } }), /boom/);
+  const s = readState(path.join(d, 'openspec/changes/add-x/verify.md'));
+  assert.ok(!s.running);
+  assert.ok(!s.items.some(i => i.id === 'T:running'));
+  assert.match(s.items.find(i => i.id === 'T:error')?.what ?? '', /verify stopped with an error: boom/);
+  assert.equal(s.items.find(i => i.id === 'T:error').level, 'HARD');
+});
+
+test('verify X4: the pre-push hook never runs an offered command such as the build', () => {
+  const d = project({ scripts: { build: 'b' } });
+  assert.throws(() => installPrepush({ dir: d, registry: registry2 }), /no test script/);
+});
+
+test('verify X5: a kept medium security finding that blocks again shows in open and leaves Kept', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  addFinding({ dir: d, change: 'add-x', source: 'security', severity: 'medium', text: 'weak check' });
+  keepOf({ dir: d, change: 'add-x', item: 'S1', reason: 'fine for now' });
+  w(d, 'openspec/changes/add-x/design.md', '# D\n\n<!-- kit-safeguards-data {"ratings":{"reach":{"level":"low"},"undo":{"level":"low"},"safety":{"level":"high"}},"chosen":["security-weighted"]} -->\n');
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  const open = openOf({ dir: d, change: 'add-x' });
+  assert.ok(open.some(o => o.id === 'S1' && o.level === 'HARD'), JSON.stringify(open));
+  assert.ok(!(readState(path.join(d, 'openspec/changes/add-x/verify.md')).kept ?? []).some(k => k.item === 'S1'));
+});
+
+test('verify C5: a reused test row keeps its time for /kit:health', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.ok(s.tests[0].reused);
+  assert.equal(typeof s.tests[0].seconds, 'number');
+});
+
+test('verify S7 and C3: env files inside an ignored folder, and on a change from the first commit, are seen', () => {
+  const d = project();
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, '.gitignore', 'config/\n.env.local\n');
+  g(d, 'add', '.gitignore'); g(d, 'commit', '-qm', 'ignore');
+  w(d, 'config/.env.local', 'K=1\n');
+  w(d, '.env.local', 'K=1\n');
+  assert.deepEqual(ignoredEnvFiles(d, 'add-x').sort(), ['.env.local', 'config/.env.local']);
+});
+
+test('verify C2: an env file copied unchanged from the main checkout into a worktree is not a change', () => {
+  const d = project();
+  w(d, '.gitignore', '.env.local\n'); g(d, 'add', '.gitignore'); g(d, 'commit', '-qm', 'ignore');
+  w(d, '.env.local', 'K=1\n');
+  const wt = path.join(d, '.claude/worktrees/x');
+  g(d, 'worktree', 'add', '-q', wt, '-b', 'wt/x');
+  w(wt, '.env.local', 'K=1\n'); // a copy, with a fresh file time
+  assert.deepEqual(ignoredEnvFiles(wt, 'add-x'), []);
+  w(wt, '.env.local', 'K=2\n');
+  assert.deepEqual(ignoredEnvFiles(wt, 'add-x'), ['.env.local']);
+});
+
+test('verify C4: the skill quotes the offer line the way the summary prints it', () => {
+  const skill = fs.readFileSync(new URL('../../plugins/kit/skills/verify/SKILL.md', import.meta.url), 'utf8');
+  assert.match(skill, /`offer    build: <why>/);
+});
+
+test('verify S3: the skill names the project scripts verify runs without asking', () => {
+  const skill = fs.readFileSync(new URL('../../plugins/kit/skills/verify/SKILL.md', import.meta.url), 'utf8');
+  assert.match(skill, /runs the project's own `typecheck`, `test:browser` \(or `test:e2e`, `e2e`\) and `lint` scripts when they exist, without asking/);
 });

@@ -211,7 +211,10 @@ export function validate(doc) {
           if (!isMapping(c) || typeof c.script !== 'string' || !c.script) { errors.push(`${at}.tests[${i}].script: missing`); return; }
           // faster-verify D3: other names for the same script, and when the command runs.
           if (c.when !== undefined && !['always', 'present', 'offered'].includes(c.when)) errors.push(`${at}.tests[${i}].when: must be always, present or offered`);
-          if (c.also !== undefined && (!Array.isArray(c.also) || c.also.some(n => typeof n !== 'string' || !n))) errors.push(`${at}.tests[${i}].also: must be a list of script names`);
+          // Names reach `npm run <name>` through a shell, so only plain npm script names (verify S4).
+          const plain = n => typeof n === 'string' && /^[A-Za-z0-9][A-Za-z0-9:._-]*$/.test(n);
+          if (!plain(c.script)) errors.push(`${at}.tests[${i}].script: must be a plain script name (letters, digits, : . _ -)`);
+          if (c.also !== undefined && (!Array.isArray(c.also) || !c.also.every(plain))) errors.push(`${at}.tests[${i}].also: must be a list of plain script names (letters, digits, : . _ -)`);
         });
         if (!['hard', 'advisory'].includes(pol.missing_required)) errors.push(`${at}.missing_required: must be hard or advisory`);
       }

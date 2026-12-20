@@ -991,3 +991,23 @@ test('review fix 4: a kept medium security finding comes back as HARD when the c
   assert.equal(s.items.find(i => i.id === 'S1')?.level, 'HARD');
   assert.ok(!(s.kept ?? []).some(k => k.item === 'S1'));
 });
+
+// ---------- loose ends after the build (tests written before the fixes) ----------
+test('loose end: finding --json says when a code finding severity was defaulted to medium', () => {
+  const d = project();
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  const VERIFY = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..', '..', 'plugins', 'kit', 'scripts', 'verify.mjs');
+  const r = spawnSync(process.execPath, [VERIFY, 'finding', '--dir', d, '--change', 'add-x', '--source', 'code', '--text', 'x', '--json'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).severityDefaulted, 'medium');
+});
+
+test('loose end: a git-ignored env file changed since the branch started makes the security review needed', () => {
+  const d = branchProject();
+  w(d, '.gitignore', '.env.local\n');
+  w(d, 'src/styles/card.css', '.c{}\n');
+  w(d, '.env.local', 'KEY=1\n');
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: runner({}) });
+  assert.equal(s.securityNeed.needed, true);
+  assert.match(s.securityNeed.why, /\.env\.local/);
+});

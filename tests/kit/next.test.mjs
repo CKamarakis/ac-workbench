@@ -236,6 +236,10 @@ test('quality-gates 5.3: tasks done -> verify owner; pass -> close; fail -> veri
   const bad = suggest({ ...base, verifyOf: () => 'fail' });
   assert.equal(bad.use, '/kit:verify');
   assert.match(bad.reason, /Verify failed for "add-x"/);
+  // faster-verify loose end: a run that never finished is named, not shown as a failure
+  const stopped = suggest({ ...base, verifyOf: () => 'running' });
+  assert.equal(stopped.use, '/kit:verify');
+  assert.match(stopped.reason, /verify for "add-x" didn't finish \(it was stopped, or it's still running\): run verify again/);
 });
 
 test('quality-gates 5.3 fix: a change openspec reports as "complete" (all tasks ticked) is still active', () => {

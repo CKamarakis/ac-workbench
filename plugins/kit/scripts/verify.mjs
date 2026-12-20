@@ -112,6 +112,18 @@ export function changedFiles(dir, change) {
   return [...new Set([...(diff ?? '').split('\n'), ...(untracked ?? '').split('\n')].map(s => s.trim()).filter(Boolean))].sort();
 }
 
+/** Git-ignored env files (.env, .env.local) changed since the branch started: they never show in changedFiles, but
+ *  a changed secret is a reason for the security review. Read by file time against the base commit's time. */
+export function ignoredEnvFiles(dir, change) {
+  const base = baseCommit(dir, change);
+  const since = Number(git(dir, ['log', '-1', '--format=%ct', base ?? 'HEAD'])) * 1000;
+  if (!since) return [];
+  const ignored = (git(dir, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory']) ?? '').split('\n').map(s => s.trim());
+  return ignored.filter(f => /(^|\/)\.env(\.[\w-]+)?$/.test(f) && !/node_modules\//.test(f)).filter(f => {
+    try { return fs.statSync(path.join(dir, f)).mtimeMs > since; } catch { return false; }
+  });
+}
+
 export function untestedFiles(dir, changed) {
   const all = new Set([...(git(dir, ['ls-files']) ?? '').split('\n'), ...(git(dir, ['ls-files', '--others', '--exclude-standard']) ?? '').split('\n')].filter(Boolean));
   const testNames = new Set([...all].filter(isTest).map(f => path.posix.basename(f).replace(/\.(test|spec)\.[^.]+$/, '')));
@@ -576,7 +588,7 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const code = codeTree(dir) ?? undefined; // the code the tests run on: taken before they start
   const reuse = !fresh && reusable(prev, code);
   // A "not needed" from an earlier run must not stand while this run's tests go (spec review of group 3).
-  const security = securityNeed(changedFiles(dir, change), safeguardsOf(dir, change));
+  const security = securityNeed([...changedFiles(dir, change), ...ignoredEnvFiles(dir, change)], safeguardsOf(dir, change));
   const reviews = { ...(prev?.reviews ?? {}) };
   if (security.needed && reviews.security?.how === 'not needed') delete reviews.security;
   // Written before the first command, so reviews and findings can be recorded while the tests run (D1).
@@ -635,7 +647,7 @@ function finishRun({ dir, change, file, kept, policy, type, tests, items, code, 
   const open = openLine(decisionStatus({ dir, change }));
   if (open) items.push({ id: 'O:decisions', level: 'ADVISORY', what: open, detail: `openspec/changes/${change}/decisions.md`, source: 'decisions' });
   const safeguards = safeguardsOf(dir, change);
-  const security = securityNeed(changed, safeguards);
+  const security = securityNeed([...changed, ...ignoredEnvFiles(dir, change)], safeguards);
   // The UI review judges against the project's design context: name what's missing and the command that writes it.
   if (chose(safeguards, 'ui-review')) {
     for (const [name, cmd] of [['PRODUCT.md', '/impeccable init'], ['DESIGN.md', '/impeccable document']]) {
@@ -924,7 +936,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const o = parseArgs(process.argv.slice(2));
     let out, code = 0;
     if (o.cmd === 'run') { const s = runVerify(o); out = o.json ? s : summary(s); code = result(s) === 'fail' ? 1 : 0; }
-    else if (o.cmd === 'finding') { const s = addFinding(o); out = o.json ? s : `${o.source === 'code' && o.severity == null ? 'severity not given: recorded as medium\n' : ''}${summary(s)}`; }
+    else if (o.cmd === 'finding') { const s = addFinding(o); const defaulted = o.source === 'code' && o.severity == null; out = o.json ? { ...s, ...(defaulted ? { severityDefaulted: 'medium' } : {}) } : `${o.source === 'code' && o.severity == null ? 'severity not given: recorded as medium\n' : ''}${summary(s)}`; }
     else if (o.cmd === 'browser') { const s = setBrowser({ ...o, result: o.result, shots: o.shots ?? [] }); out = o.json ? s : summary(s); }
     else if (o.cmd === 'reviewed') { const s = setReview(o); out = o.json ? s : summary(s); }
     else if (o.cmd === 'override') { const s = addOverride(o); out = o.json ? s : summary(s); }

@@ -353,6 +353,7 @@ function openspecStep({ active, statusOf, map, verifyOf, decisionsOf }) {
   // quality-gates: a passing (or overridden) verify report means the change can be closed.
   const v = verifyOf(change.name);
   if (v === 'pass' || v === 'overridden') return step(map, 'close', `All ${total} tasks of "${change.name}" are done and verify ${v === 'pass' ? 'passed' : 'was overridden'}: close the change.`, extra);
+  if (v === 'running') return { ...step(map, 'verify', `The verify for "${change.name}" didn't finish (it was stopped, or it's still running): run verify again.`, extra), then: close.owner ? (close.owner.skill ?? close.owner.name) : null };
   const verify = step(map, 'verify', v === 'fail'
     ? `Verify failed for "${change.name}": fix the blocking items (see its verify.md) and verify again.`
     : `All ${total} tasks of "${change.name}" are done: verify, then close the change.`, extra);

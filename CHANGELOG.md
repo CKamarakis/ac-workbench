@@ -3,6 +3,8 @@
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
 ## 2.5.0 (2026-12-20)
+**In short:** verify is faster and catches more (one test run per round, type, browser and build checks, CI after the push), and worktrees set themselves up.
+
 - **`/kit:verify` runs the tests once per round.** The report is written as soon as the tests start, marked "tests running". Reviews, findings, the docs sync and your OK can be recorded while the tests run, and nothing is wiped when they end. A report left "running" never passes.
 - **Same code, same results.** A second run on the code of the last passing run reuses its test results. Add `--fresh` to run them again. The docs sync no longer needs a new run.
 - **More checks for web apps.** The type check and browser tests run when the project has the script, and a failure blocks the archive. Lint runs the same way, as advice. A build is offered once when a change adds a dependency or touches config files or pages, and a failed build blocks.
@@ -16,8 +18,11 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - **The review diff is saved in `.kit-tmp/`** in the worktree, a folder that ignores itself, so worktree isolation no longer refuses it.
 - **The archive gate ignores quoted text** unless it is handed to a shell (`bash -c`, `pwsh -Command`, `cmd /c`, `eval`, a heredoc). A note that names `openspec archive` no longer blocks.
 - **`/kit:ready` runs `openspec validate --strict` every time** and splits a requirement that is too long, so it's caught before the archive.
+- **Run `/kit:start` in each project** to get the new workflow rules: test first for bug fixes, fix all means all, spec review per task group, and `/kit:worktree` for builds in a worktree.
 
 ## 2.4.0 (2026-12-19)
+**In short:** a design system for web apps (`/kit:design-system`, reuse first in `/kit:ready`, a design check in `/kit:verify`), and `/kit:health`, a check-up of the whole project.
+
 - **New: `/kit:design-system`, so a web app stops building the same thing twice.** One first run per project:
   - It writes DESIGN.md with Impeccable, or merges into the one you have, and gives each reusable component a short entry with its file.
   - It finds near-copies from the code (shared props, their own arrow-key handling), not from names. The agent judges them first, then shows you at most 10 groups in one message. You answer each one: same thing, variant or different.
@@ -77,6 +82,8 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - Both found by the verify of 2.3.0.
 
 ## 2.3.0 (2026-12-18)
+**In short:** several agents can work on one roadmap at once, each on its own track.
+
 - **Several agents, one roadmap.** Each session now works on a track: a milestone, or an explore. `/kit:next` answers for that track ("For M21: next is T3 ..."), says when the last task is left, and asks you what to pick when the track is out of tasks. It no longer sends every agent to the same milestone.
   - A session finds its track by itself from the branch it's on (a milestone's `branches` or `changes` link). Otherwise, when two or more milestones are active, it asks you once and remembers the answer for that worktree. The answer is kept inside `.git`, so it's never committed.
   - Say "you're on M22 now" to switch. `/kit:roadmap` can show, set or clear it (`roadmap.mjs track`).
@@ -96,6 +103,8 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - The first two were found by the kit's first health check of its own code (`knowledge/health/2026-12-18-ac-workbench.md`).
 
 ## 2.2.0 (2026-12-18)
+**In short:** see it before and after the build (mockups while planning, a visual check of the changed screens, pictures on the docs page), and a fresh challenge for your PRD.
+
 - **Pictures on the docs page.** Each feature page shows "How it looks": the pictures kept by the newest change that touched it, each opening full size, with links to the pictures of older changes. A change's pictures show on every feature it touched. A change that touched no spec lists its pictures under "Other archived changes". The page links to the files, so it stays small. A feature with no pictures looks as before.
 - **Mockups while planning.** While exploring, writing a PRD or planning a change, Claude offers a rough page when a layout is hard to picture, or makes one when you ask ("show me how it would look"). It opens on your computer and lives inside `.git`, so nothing is left in the repository. What you decide goes into the plan in words. Projects get it on `/kit:start` re-sync.
 - **Visual check (web apps).** At the start of `/openspec-apply-change`, when the change has screens or it's unclear, the kit asks once whether to run a visual check when the build is done. Changes without screens, and projects that aren't web apps, get no question. A new `/kit:visual-check` opens each changed screen with the Playwright CLI at desktop (1280×800) and phone (390×844) width and takes a picture of each. Say "check how it looks" to run it at any time.
@@ -123,6 +132,8 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - **Reports stay local by default.** The first report you keep no longer asks where it goes. It stays on your machine (gitignored, shown on a local page, with no Reports tab on the committed docs page), and the kit says how to commit reports with the project instead: `report.mjs reports --set commit`. You can switch back and forth at any time.
 
 ## 2.1.0 (2026-12-01)
+**In short:** a report for each change, a Reports tab on the docs page, and `/kit:close` to finish a piece of work in one go.
+
 - **`/kit:report [short|detailed] [<change>]`.** A report of one change, drafted in the chat first: what was built, why, one or two things you should know, what's still open and how it was checked. Detailed mode adds the decisions (picked, instead of, downside), what differed from the plan, the review findings and the loose ends. Nothing is written until you say keep, which saves `report.md` in the change folder and rebuilds the page. A report is never required, and "just archive" works as before.
 - **Verified work only.** An active change gets a report once its verify passes or is overridden. Archived changes always get one, and an older change missing `decisions.md` or `verify.md` gets a thinner report that says so.
 - **Facts by script.** `report.mjs facts` counts the requirements added, changed, removed and renamed, and collects the verify result, findings, decisions and commits at no token cost. The AI writes only the prose. Added, Changed, Removed and Renamed are counted. Feature, Fix, Migration, Breaking, Tool update, Security and Docs are suggested and you confirm them.
@@ -132,34 +143,36 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
   - It never blocks. Skipped verify or archive? It recommends doing them first, once, and closes anyway if you say so. A small fix with no OpenSpec change closes too.
   - It ends with what's left for you (skipped steps, open decisions, other uncommitted files), named once.
 - **OpenSpec 2.3 offers close for you.** With OpenSpec 2.3 or newer, `/kit:start` adds an after-archive action to `openspec/config.yaml` (shown in the diff, on your yes, keeping your own actions), so the archive ends by offering `/kit:close`. On older OpenSpec the kit's after-archive message suggests it instead. Re-sync projects with `/kit:start` to get it.
-- **Reports: commit or local.** At the first report you keep, the kit says whether the GitHub repo is public and asks once: commit reports, or keep them local (gitignored, and the docs page then shows no Reports tab; they go to a local page). The answer is saved in `.claude/kit.json`.
-- **Tested with OpenSpec 2.3.0** (2.1 or newer still works). Impeccable is tested at 4.13.2; since 4.9 it reports where it's installed once a day by default. The kit doesn't change that machine-wide setting: run `impeccable setup off` if you want it off.
+- **Reports: commit or local.** At the first report you keep, the kit says whether the GitHub repo is public and asks once: commit reports, or keep them local (gitignored, and the docs page then shows no Reports tab, and they go to a local page). The answer is saved in `.claude/kit.json`.
+- **Tested with OpenSpec 2.3.0** (2.1 or newer still works). Impeccable is tested at 4.13.2. Since 4.9 it reports where it's installed once a day by default. The kit doesn't change that machine-wide setting: run `impeccable setup off` if you want it off.
 
 ## 2.0.1 (2026-11-29)
 Fixes for issues [#2](https://github.com/CKamarakis/ac-workbench/issues/2), [#3](https://github.com/CKamarakis/ac-workbench/issues/3) and [#4](https://github.com/CKamarakis/ac-workbench/issues/4).
 - **Archive gate in a worktree (#4).** The kit's hooks now read the project the session is working in, the nearest folder above it with `.claude/kit.json` or `openspec/`. Archiving from a worktree whose verify passed is no longer refused. In a worktree, Claude Code's `CLAUDE_PROJECT_DIR` stays on the main checkout, while the hook's `cwd` is the worktree (checked 2026-11-28).
 - **Quoted text isn't an archive (#4).** `openspec archive <name>` in the text of a commit message, an `echo` or a `gh` comment no longer blocks the command. A real run still does, also behind `npx -y`, inside `bash -c "…"` or a `$(…)`. In PowerShell the gate reads quotes the PowerShell way (backtick escapes, not backslash).
-- **Scenario check (#2).** A scenario counts as tested only when a test title (`test`, `it`, `describe`, also `.each(table)('…')`) has its name as whole words; a test inside a comment doesn't count. A name found only elsewhere in a test file, a comment for example, shows as `maybe`: it counts with the tested ones, and the summary says how many. A test in a file the change touched is shown first.
+- **Scenario check (#2).** A scenario counts as tested only when a test title (`test`, `it`, `describe`, also `.each(table)('…')`) has its name as whole words. A test inside a comment doesn't count. A name found only elsewhere in a test file, a comment for example, shows as `maybe`: it counts with the tested ones, and the summary says how many. A test in a file the change touched is shown first.
 - **Worktree builds (#3).** The routing block now says up front that Claude Code's worktree isolation refuses some commands (seen: heredocs, `&&`/`;` chains, `cd`, commands built from variables). In the worktree: one simple command per call, multi-step scripts as files in the scratchpad. Re-sync projects with `/kit:start` to get the new line.
 
 ## 2.0.0 (2026-11-27)
-**Breaking: needs OpenSpec 2.1 or newer (tested 2.2.0).** OpenSpec 2.0 removed the `/opsx:*` commands; the kit now names the 2.x skills. **Finish any open OpenSpec changes before you update** OpenSpec or the kit, then re-sync each project with `/kit:start`.
+**In short:** the kit works with OpenSpec 2 and its new command names. There was no final 1.0.0: 2.0.0 followed 1.0.0-rc.6, because OpenSpec 2 renamed every command.
+
+**Breaking: needs OpenSpec 2.1 or newer (tested 2.2.0).** OpenSpec 2.0 removed the `/opsx:*` commands, so the kit now names the 2.x skills. **Finish any open OpenSpec changes before you update** OpenSpec or the kit, then re-sync each project with `/kit:start`.
 - **New names.** `/opsx:explore` -> `/openspec-explore`, `/opsx:propose` -> `/openspec-propose`, `/opsx:apply` -> `/openspec-apply-change`, `/opsx:archive` -> `/openspec-archive-change`, `/opsx:continue` -> `/openspec-continue-change`, `/opsx:new` -> `/openspec-new-change`, `/opsx:update` -> `/openspec-update-change`, `/opsx:sync` -> `/openspec-sync-specs` ([upgrade guide](https://openspec.dev/docs/upgrade-to-2)). In suggestions, routing, hooks and docs.
 - **OpenSpec skills stay in the project.** `/kit:start` runs `openspec init --scope project --tools claude` (OpenSpec 2.1+ would otherwise install them for every project on the machine) and adds `skillsScope: project` to `openspec/config.yaml`. A config set to `global` is shown as a conflict, never changed.
-- **On OpenSpec 1.x,** `/kit:start` doesn't run `openspec init`; it says the kit needs OpenSpec 2.1+, to finish open changes first, and how to update. `/kit:next` adds one line in a project that still has 1.x skills.
+- **On OpenSpec 1.x,** `/kit:start` doesn't run `openspec init`. It says the kit needs OpenSpec 2.1+, to finish open changes first, and how to update. `/kit:next` adds one line in a project that still has 1.x skills.
 - **Re-sync checks the skills with OpenSpec's own dry run** (`openspec update --dry-run --json`), since 2.x skills carry no version. If the check fails or hangs, the plan says "Couldn't check OpenSpec skills" and the rest of the re-sync goes on. `openspec update` also removes the old `.claude/commands/opsx/` files.
-- **`/openspec` router.** OpenSpec 2.2 adds a router that also answers "what's next?". The routing block sends "what's next" and "where are we" to `/kit:next` and `/kit:status`, whose answers include `/kit:ready` and `/kit:verify`; plain OpenSpec requests can go to the router.
+- **`/openspec` router.** OpenSpec 2.2 adds a router that also answers "what's next?". The routing block sends "what's next" and "where are we" to `/kit:next` and `/kit:status`, whose answers include `/kit:ready` and `/kit:verify`, and plain OpenSpec requests can go to the router.
 
 ## 1.0.0-rc.6 (2026-11-17)
-- **Parallel tracks.** `/kit:roadmap` can set a checkpoint on a milestone (after a task, or after a change is archived). When it's reached, the kit shows each track side by side (last done task, next task, resume note) and asks once: continue or switch. Your answer goes in the drift log; it never switches on its own.
-- **Rename a milestone** with `roadmap.mjs edit`: the ID, file, tasks and links stay; the old title is logged.
+- **Parallel tracks.** `/kit:roadmap` can set a checkpoint on a milestone (after a task, or after a change is archived). When it's reached, the kit shows each track side by side (last done task, next task, resume note) and asks once: continue or switch. Your answer goes in the drift log. It never switches on its own.
+- **Rename a milestone** with `roadmap.mjs edit`: the ID, file, tasks and links stay, and the old title is logged.
 - Ticking a task writes its date (`(done YYYY-MM-DD)`), so "last done" is the task done last. Older undated tasks still work.
 - A resume note (`Resume:` under Notes) is drafted when you switch away or pause, on your yes.
 - `/kit:status` lists every active track (and paused ones with progress) under Now, and points to `/kit:roadmap` when a checkpoint is reached. More than two active milestones gives one tidy-up line, never a block.
 
 ## 1.0.0-rc.5 (2026-11-05)
 - `/kit:verify` lets each test command run up to 15 minutes (was 10).
-- A test stopped by that limit is reported as "ran out after 15 min (not a test failure)", no longer as failed, with the `verify.mjs` file where you can raise `TEST_TIMEOUT_MINUTES` (a kit update resets it). A required test that runs out still blocks; an optional one stays advisory.
+- A test stopped by that limit is reported as "ran out after 15 min (not a test failure)", no longer as failed, with the `verify.mjs` file where you can raise `TEST_TIMEOUT_MINUTES` (a kit update resets it). A required test that runs out still blocks, and an optional one stays advisory.
 - The verify skill runs the tests in the background, so the agent's shell limit doesn't cut a long suite short.
 
 ## 1.0.0-rc.4 (2026-11-01)
@@ -170,20 +183,20 @@ Fixes for issues [#2](https://github.com/CKamarakis/ac-workbench/issues/2), [#3]
 ## 1.0.0-rc.3 (2026-10-25)
 Fixes from testing PRD parts on a real project:
 - `/kit:next` now warns when the parent PRD changed after planning, also when the project sits in a subfolder of its git repo (it gave up there without a word).
-- Roadmap `link --kind prd` refuses a PRD or part that doesn't exist ("no PRD acme-v1/nope. Nothing written.") and stores `acme-v1/part-b`, `prds/...` and `knowledge/prds/...` the same way, as `prds/acme-v1/part-b.md`. A missing `--id` says so; `m1` finds M1.
-- `set-field --key change --value ""` removes a PRD's `change`, e.g. a parent's old change after a split; the split flow in `/kit:prd` offers it. `/kit:status` no longer flags a parent with parts for its own archived change.
+- Roadmap `link --kind prd` refuses a PRD or part that doesn't exist ("no PRD acme-v1/nope. Nothing written.") and stores `acme-v1/part-b`, `prds/...` and `knowledge/prds/...` the same way, as `prds/acme-v1/part-b.md`. A missing `--id` says so, and `m1` finds M1.
+- `set-field --key change --value ""` removes a PRD's `change`, e.g. a parent's old change after a split. The split flow in `/kit:prd` offers it. `/kit:status` no longer flags a parent with parts for its own archived change.
 
 ## 1.0.0-rc.2 (2026-10-25)
-- **PRD parts.** One PRD can be split over a parent `prds/<slug>.md` and part files `prds/<slug>/<part>.md` (`part-of: <slug>`), each with its own status and change. `new-prd --part-of` creates a part and adds it to the parent's Parts table; `/kit:prd` can split an existing PRD on request.
+- **PRD parts.** One PRD can be split over a parent `prds/<slug>.md` and part files `prds/<slug>/<part>.md` (`part-of: <slug>`), each with its own status and change. `new-prd --part-of` creates a part and adds it to the parent's Parts table, and `/kit:prd` can split an existing PRD on request.
 - "PRD changed after planning" is checked per part and on the parent (a proposal from a part records a `PRD parent:` line), so editing one part no longer flags the change building another. Adding a part (a new row in the parent's Parts table) doesn't count as a parent change.
 - New status `Dropped` for a PRD or part that won't be built. A parent marked Shipped with open parts gets a warning, never a block.
-- Moving or archiving a parent asks what to do with each unfinished part (drop, another parent, or its own PRD); finished parts move with it.
+- Moving or archiving a parent asks what to do with each unfinished part (drop, another parent, or its own PRD). Finished parts move with it.
 - Re-sync projects with `/kit:start` to get the new routing line for proposals made from a part.
 
 ## 1.0.0-rc.1 (2026-10-21)
 - **First release candidate.** Run on a real project, from setup through verify, before this tag.
-- `/kit:start` re-sync reuses the project type saved in `.claude/kit.json`; it asks only on a first setup.
-- `/kit:docs`: a big first run (more than 3 drafts) is one question, drafted in parallel, then reviewed with `git diff`; a few new drafts are still asked one by one.
+- `/kit:start` re-sync reuses the project type saved in `.claude/kit.json`, and it asks only on a first setup.
+- `/kit:docs`: a big first run (more than 3 drafts) is one question, drafted in parallel, then reviewed with `git diff`. A few new drafts are still asked one by one.
 - The docs page shows `code` as code in How it works, Why notes and cards.
 - The repo's privacy guard also checks image metadata (EXIF, XMP, PNG text).
 - README: the happy path starts at `/kit:capture` and lists the any-time commands.
@@ -192,7 +205,7 @@ Fixes from testing PRD parts on a real project:
 - MIT license, GitHub issue forms (bug, idea), and plugin, marketplace and repo descriptions that say what the kit does today.
 
 ## 0.21.0 (2026-10-20)
-- **Enter at any step; handoffs stay right.** `/kit:capture` only saves (no PRD offer after each note). `/kit:status` shows a plain notes count, and `/kit:next` says nothing about notes.
+- **Enter at any step, and the handoffs stay right.** `/kit:capture` only saves (no PRD offer after each note). `/kit:status` shows a plain notes count, and `/kit:next` says nothing about notes.
 - `/opsx:propose` takes one PRD: the one you name, else the most recent, and says which. A Draft PRD gets a one-line note, never a stop.
 - `docs/test-sheet.md`: a one-page checklist to test the kit's handoffs by hand on a real project.
 - Eval details show paths as `{{kit}}/…`, never your local folders. The repo has a guard against committing real project names.
@@ -212,21 +225,21 @@ Fixes from testing PRD parts on a real project:
 - `/kit:start` ends with where the `/opsx:` commands come from.
 
 ## 0.17.0 – 0.17.2 (2026-10-18 – 2026-10-19)
-- UI flow with Impeccable for web apps: `/kit:prd` offers `shape` for a screen; `/kit:ready` checks UI states and copy and can recommend a UI review; `/kit:verify` runs `critique` and `audit` when chosen.
-- Roadmap writes keep your own text; a PRD that spans several changes is asked about, not marked Shipped.
+- UI flow with Impeccable for web apps: `/kit:prd` offers `shape` for a screen, `/kit:ready` checks UI states and copy and can recommend a UI review, and `/kit:verify` runs `critique` and `audit` when chosen.
+- Roadmap writes keep your own text, and a PRD that spans several changes is asked about, not marked Shipped.
 - Debt fixes in note matching, merges and dropped tasks.
 
 ## 0.16.0 (2026-10-18)
 - Build safeguards: `/kit:ready` rates reach, undo and safety, and picks a worktree, a review against the spec or subagents per change. SuperSpec and `/kit:judge` removed.
 
 ## 0.15.0 (2026-10-17)
-- The flow starts at `/opsx:explore`; its decisions and open questions are saved as an explore record that `/kit:next` and `/kit:prd` follow.
+- The flow starts at `/opsx:explore`. Its decisions and open questions are saved as an explore record that `/kit:next` and `/kit:prd` follow.
 
 ## 0.14.0 (2026-10-17)
 - `/kit:loose-ends`: things left behind while building, by importance and blockers, never by date.
 
 ## 0.13.0 (2026-10-17)
-- `/kit:status`: where the project stands, with every fact's source; `/kit:next` hands off to it.
+- `/kit:status`: where the project stands, with every fact's source, and `/kit:next` hands off to it.
 
 ## 0.12.0 (2026-10-17)
 - `/kit:roadmap`: optional goals in order, Now, decisions waiting on you, and a drift log.
@@ -248,13 +261,13 @@ Fixes from testing PRD parts on a real project:
 - `/kit:ready`: the decisions a build would otherwise make alone, asked in one batch, with a per-change decision record and a docs sync at verify.
 
 ## 0.5.0 – 0.5.3 (2026-10-08)
-- Impeccable and Playwright for web apps; Emil's motion skills on demand. Clickable setup questions.
+- Impeccable and Playwright for web apps, and Emil's motion skills on demand. Clickable setup questions.
 
 ## 0.4.0 (2026-10-07)
 - `/kit:verify` and the archive gate: tests and reviews must pass before `openspec archive`.
 
 ## 0.2.0 – 0.3.0 (2026-10-06 – 2026-10-07)
-- `/kit:capture` and `/kit:prd`: notes and PRDs in a `knowledge/` folder; one-question setup.
+- `/kit:capture` and `/kit:prd`: notes and PRDs in a `knowledge/` folder, and a one-question setup.
 
 ## 0.1.0 (2026-09-29)
 - First kit: project starter, next-step routing, tool registry.

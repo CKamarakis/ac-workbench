@@ -1,7 +1,7 @@
 ---
 id: M35
 title: Faster verify that catches more
-status: active
+status: done
 prd:
   - prds/faster-verify-that-catches-more.md
 changes:

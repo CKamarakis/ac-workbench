@@ -273,7 +273,7 @@ The routing rules SHALL tell the agent that a flow starts at `/openspec-explore`
 - **THEN** it contains the explore rule naming the explore record
 
 ### Requirement: Safeguards rule in the routing block
-The routing block SHALL tell the agent to follow the change's `design.md` Safeguards section during `/openspec-apply-change`: build in a native Claude Code worktree when the Safeguards choose one, and build with subagents only when they choose it. With no Safeguards section, the agent SHALL build as today and SHALL NOT add a worktree or subagents on its own. The routing block SHALL NOT mention a flow judge or a second flow.
+The routing block SHALL tell the agent to follow the change's `design.md` Safeguards section during `/openspec-apply-change`: a worktree and the spec review after each task group, when chosen. With no Safeguards section, the agent SHALL NOT add a worktree or group reviews on its own. The routing block SHALL NOT mention a flow judge or a second flow, and SHALL NOT tell the agent to build with subagents or Superpowers. The "Old design chose subagents" scenario covers older changes.
 
 #### Scenario: Worktree chosen
 - **GIVEN** the change's Safeguards choose a worktree
@@ -282,7 +282,7 @@ The routing block SHALL tell the agent to follow the change's `design.md` Safegu
 
 #### Scenario: No Safeguards section
 - **WHEN** the change has no Safeguards section
-- **THEN** the agent builds in the current branch, with no worktree and no subagents
+- **THEN** the agent builds in the current branch, with no worktree and no group reviews
 
 #### Scenario: Clean-up offered after the merge back
 - **GIVEN** change `acme-part-a` was built in `.claude/worktrees/acme-part-a` on branch `wt/acme-part-a`
@@ -293,6 +293,16 @@ The routing block SHALL tell the agent to follow the change's `design.md` Safegu
 - **GIVEN** the worktree still has an untracked note
 - **WHEN** the user says yes to the clean-up
 - **THEN** git refuses, the agent names the file, and nothing is removed
+
+#### Scenario: Group review chosen
+- **GIVEN** the change's Safeguards choose the spec review per task group, and `tasks.md` has 5 groups
+- **WHEN** the agent finishes group 2 during apply
+- **THEN** it sends `kit:spec-reviewer` the diff of group 2 and the change name, and fixes the findings it accepts before group 3 starts
+
+#### Scenario: Old design chose subagents
+- **GIVEN** an older change's Safeguards chose `subagents`
+- **WHEN** the agent starts `/openspec-apply-change`
+- **THEN** it builds without subagents or Superpowers, and says the safeguard was replaced by the spec review per task group
 
 ### Requirement: First step on a new project
 When nothing is open and the project has no notes, PRDs, explore records or changes (active or archived), the next-step skill SHALL suggest the capture lane's owner (`/kit:capture`) for ideas and notes, and name the brainstorm lane's owner (`/openspec-explore`) for an idea the user already has, instead of "Nothing open", keeping the count of items left for later.
@@ -559,3 +569,23 @@ When the Safeguards choose a worktree, the routing block SHALL tell the agent to
 - **GIVEN** the user said yes to the clean-up
 - **WHEN** `/kit:worktree` refuses the removal
 - **THEN** the agent tells the user what it named and removes nothing by hand
+
+### Requirement: Test first for bug fixes
+The routing block SHALL tell the agent that a bug fix (a bug the user reports, or a review finding that is a bug) starts with a test that fails on the current code. The agent SHALL run it and see it fail before the fix, and see it pass after. When a test isn't practical (wording, pure layout, a third-party outage), the agent SHALL say why instead.
+
+#### Scenario: Bug reported by the user
+- **GIVEN** a routed project and a user report that saving loses the title
+- **WHEN** the agent fixes it
+- **THEN** it first adds a test that fails on the current code, shows it failing, then fixes the code and shows it passing
+
+#### Scenario: Test not practical
+- **GIVEN** the bug is a wrong word in a label
+- **WHEN** the agent fixes it
+- **THEN** it says no test was added, and why
+
+### Requirement: Fix all rule in the routing block
+The routing block SHALL tell the agent that when the user says to fix all the findings or loose ends of a round, every item is either fixed or named with a reason, and the agent checks the list item by item (`verify.mjs open` for verify findings) before verify runs again.
+
+#### Scenario: Rule present after a re-sync
+- **WHEN** a kit project's routing block is written or re-synced
+- **THEN** it contains the test-first rule and the fix-all rule

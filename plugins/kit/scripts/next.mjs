@@ -112,8 +112,8 @@ export function worktreeLine({ worktrees = [], archived = [], reminded = [] } = 
   const left = worktrees.filter(w => /^[a-z0-9][a-z0-9-]*$/.test(w.name) && done.has(w.name) && !reminded.includes(w.name))
     .map(w => ({ ...w, branch: /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(w.branch ?? '') ? w.branch : null }));
   if (!left.length) return null;
-  const one = w => `.claude/worktrees/${w.name} is still here after change ${w.name} was archived: \`git worktree remove .claude/worktrees/${w.name}\` and \`git branch -d ${w.branch ?? `wt/${w.name}`}\` (on your yes)`;
-  return { line: left.map(one).join('; '), names: left.map(w => w.name) };
+  const one = w => `.claude/worktrees/${w.name} is still here after change ${w.name} was archived: remove it and its branch ${w.branch ?? `wt/${w.name}`} with \`/kit:worktree\`, which never forces (on your yes)`;
+  return { line: left.map(one).join('. '), names: left.map(w => w.name) };
 }
 
 /** Reads the kit worktrees, the archived change names and the names already reminded; `remember` adds names to the

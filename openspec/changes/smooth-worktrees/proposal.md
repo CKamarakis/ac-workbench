@@ -46,13 +46,12 @@ merge back
 
 - `quality-gates`: the archive gate ignores quoted text unless it goes to a shell.
 - `build-readiness`: strict validation on every readiness check.
-- `skill-routing`: the worktree rule names the script.
+- `skill-routing`: the worktree rule names the script, and the next-step reminder for a leftover worktree names `/kit:worktree`.
+- `change-close`: close removes the worktree with the script.
 
 ## Impact
 
 - Code: new `plugins/kit/scripts/worktree.mjs` and `plugins/kit/skills/worktree/SKILL.md` (with `evals/worktree/cases.yaml` and a README row), `plugins/kit/hooks/archive-gate.mjs`, `plugins/kit/scripts/lanes.mjs`, `plugins/kit/skills/ready/SKILL.md` (step 8 only).
 - Tests: new `tests/kit/worktree.test.mjs`, plus `hooks.test.mjs`, `lanes.test.mjs` and the routing golden file.
-- Not in this change (owned by M35, kept as loose ends):
-  - `close.mjs` should call `worktree.mjs remove`.
-  - The verify skill should save a large review diff to `.kit-tmp/kit-review.diff` in a worktree.
+- Also, on the user's word: one line each in `close.mjs`, `next.mjs`, the close skill and the verify skill, so they use the worktree script and `.kit-tmp/` (design D9). `verify.mjs` and the safeguard options stay untouched.
 - No version bump or CHANGELOG entry here (the user's call at release).

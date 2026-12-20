@@ -4,7 +4,7 @@
 
 - Worktree builds are the kit's default safeguard for risky changes. The routing block tells the agent to create one with `git worktree add`, enter it with `EnterWorktree`, and later remove it with `git worktree remove`.
 - Everything else (dependencies, env files, generated types) is left to the agent, and on Windows the removal often fails.
-- M35 (another session) owns `verify.mjs`, `close.mjs`, the verify skill and the safeguard options. This change doesn't touch them.
+- M35 (another session) owns `verify.mjs`, `close.mjs`, the verify skill and the safeguard options. This change first left them alone. On the user's word (2026-12-20) it then changed one line in each of close, the close skill and the verify skill so they use the worktree script and `.kit-tmp/` (D9). `verify.mjs` and the safeguard options stay untouched.
 - The user asked to keep it simple: the basic scope, no extra options.
 
 ## Goals / Non-Goals
@@ -42,8 +42,8 @@
 ### D4. Review diff in `.kit-tmp/`
 
 - `setup` creates `.kit-tmp/` in the worktree root with a `.gitignore` holding `*`. It ignores itself, so no project's `.gitignore` changes.
-- It sits inside the worktree, where isolation allows writes. **Unverified** until task 1.5 checks it with a real `EnterWorktree` session.
-- The verify skill keeps its current path for now. Pointing it at `.kit-tmp/kit-review.diff` is M35's (a loose end).
+- It sits inside the worktree, where isolation allows writes. Checked on 2026-12-20 in a real `EnterWorktree` session: writing `.kit-tmp/kit-review.diff` worked, with the Write tool and with a shell redirect. Writing into the shared `.git` was refused ("This session is isolated in the worktree").
+- The verify skill saves a large diff to `.kit-tmp/kit-review.diff` and creates the folder with its `.gitignore` when it isn't there (D9).
 
 ### D5. Safe removal
 
@@ -74,6 +74,12 @@ Order, stopping at the first refusal with a plain message:
 
 - Step 8 of the ready skill runs `openspec validate <name> --strict` every time, not only after an edit. OpenSpec 2.4.1 already warns about requirements over 500 characters in a change (`validator.js`), and `--strict` makes that fail.
 - A too-long requirement: move examples into scenarios, or split it into requirements that each state one behaviour.
+
+### D9. Close, verify and the next-step reminder use the script
+
+- The close skill removes the worktree with `worktree.mjs remove --path <path>` from the main checkout, never with plain git. The close summary and the `/kit:next` reminder say to remove a leftover worktree with `/kit:worktree`.
+- The verify skill saves a large review diff to `.kit-tmp/kit-review.diff`, the folder D4 checked.
+- These were M35 loose ends. The user asked to fix them here instead of listing them. Each is a one-line change, so the merge with M35 stays small.
 
 ## Risks / Trade-offs
 

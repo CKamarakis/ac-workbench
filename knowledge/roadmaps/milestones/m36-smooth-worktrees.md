@@ -16,4 +16,4 @@ One kit step sets up a worktree (dependencies, env file, generated types) and re
 
 ## Notes
 
-Now: Built (smooth-worktrees): script, skill, gate, ready. Left: isolation check of .kit-tmp, verify
+Now: Built (smooth-worktrees): script, skill, gate, ready, close and verify use the script and .kit-tmp/ (isolation checked). Left: verify, archive

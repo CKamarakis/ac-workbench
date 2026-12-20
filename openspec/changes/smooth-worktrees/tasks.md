@@ -6,7 +6,7 @@
 - [x] 1.2 Verify removal with tests for "Untracked file", "Session inside the worktree" and "Branch not merged".
 - [x] 1.3 Verify that removing a junction never deletes the main checkout's `node_modules`: a test checks a marker file in the target is still there after `remove`.
 - [x] 1.4 Verify long paths: a test creates a `.next` path over 260 characters with Node and checks `remove` deletes it ("Clean worktree with a linked node_modules"). Record the result in design D5 and drop "unverified" if it passes.
-- [ ] 1.5 Check with a real `EnterWorktree` session in a throwaway kit project in `../temp` that isolation allows writing `.kit-tmp/kit-review.diff`. Record the result in design D4. If refused, switch D4 to the session scratchpad before task 3.1.
+- [x] 1.5 Check with a real `EnterWorktree` session that isolation allows writing `.kit-tmp/kit-review.diff` (done in this change's own worktree, entered with `EnterWorktree`). Record the result in design D4. If refused, switch D4 to the session scratchpad before task 3.1.
 
 ## 2. Archive gate (M36 T2)
 
@@ -21,7 +21,7 @@
 ## 4. Checks
 
 - [x] 4.1 Run `npm test`, `npm run evals` and `npm run smoke:check`, and report what they say.
-- [ ] 4.2 Offer loose ends for M35: `close.mjs` should call `worktree.mjs remove`, and the verify skill should save a large diff to `.kit-tmp/kit-review.diff` in a worktree.
+- [x] 4.2 Fix the M35 loose ends here, on the user's word (design D9): the close skill removes with `worktree.mjs remove`, the close summary and the `/kit:next` reminder name `/kit:worktree`, and the verify skill saves a large diff to `.kit-tmp/kit-review.diff`. Verify with `tests/kit/close.test.mjs`, `tests/kit/next.test.mjs` and `npm run evals` for close.
 
 ## Workflow follow-up
 

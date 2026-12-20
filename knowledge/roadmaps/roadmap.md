@@ -100,7 +100,7 @@ Every decision is checked against these.
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
 Kit 2.4.0 is on main: /kit:health and /kit:design-system merged.
-Next: M35 Faster verify and M36 Smooth worktrees, built in parallel by two agents, then release 2.5.0.
+M36 Smooth worktrees is done (smooth-worktrees archived). Next: finish M35 Faster verify, then release 2.5.0.
 Evidence for both: the Acme transcript review (private notes) and evals/trials/superpowers-review-2026-12-19.md.
 Open: M14 T1 outside test by one or two friends.
 

@@ -136,11 +136,6 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 - **One person per repo.** Two people on one repo will get conflicts in the kit's decision records and docs page.
 - **Planning runs on [OpenSpec](https://github.com/Fission-AI/OpenSpec),** which `/kit:setup` installs. The `/openspec-*` skills are OpenSpec's (2.x. Version 1.x called them `/opsx:*`).
 
-## Coming next
-
-- **Next:** evals that prove the kit's skills do good work, a "did it work?" check against a shipped PRD's target, research with sources and dates, rules that are actually enforced, and help with launches.
-- **Later:** Python and Node backend project types, mobile testing, docs drafted from an existing codebase, help deploying and sharing your app, and small teams.
-
 ---
 
 # Reference

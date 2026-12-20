@@ -99,11 +99,9 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.4.0 is on main: /kit:health and /kit:design-system merged.
-M36 Smooth worktrees and M35 Faster verify are done (both archived and merged into main).
-Next: release 2.5.0 (version bump and CHANGELOG).
-Evidence for both: the Acme transcript review (private notes) and evals/trials/superpowers-review-2026-12-19.md.
-Open: M14 T1 outside test by one or two friends.
+Kit 2.5.2 is on main: the security review trigger also covers payments, browser security, admin, CI and deploy files, new packages and risky code (loose end L53).
+2.5.0 (M35 Faster verify, M36 Smooth worktrees) and 2.5.1 (tool list, spec cleanup) are released.
+Next: test 2.5 in Acme, then M28 and M29 (several people per repo).
 
 ## Waiting on you
 

@@ -68,6 +68,7 @@ Or just ask Claude to update the kit for you. It knows the commands, and it has 
 |---|---|
 | **PRD** | Product requirements document: what you're building, for whom and why. A page or two |
 | **OpenSpec** | A free planning tool the kit uses. It turns a PRD into a plan Claude builds from |
+| **Spec** | The plan's requirements, each with examples of how it should behave |
 | **Change** | One piece of work in OpenSpec, from plan to finished code |
 | **Explore** | A conversation with Claude to think an idea through. The kit saves what you decided in an **explore record** |
 | **Worktree** | A second copy of your project folder where Claude builds, so your main folder stays untouched until you merge |
@@ -80,45 +81,40 @@ You can start at any step: an idea, an old PRD, a change half done. Each step kn
 ```
  an idea, typed or dictated
     |
-    |   /kit:capture              save your thoughts as a note in knowledge/notes/
-    |                             (tip: use Claude Code's /voice and just say it)
+    |   /kit:capture              Save your thoughts as a note. Tip: use
+    |                             Claude Code's /voice and just say it
     v
-    |   /openspec-explore         think it through with Claude. The decisions and
-    |                             open questions are saved as an explore record
+    |   /openspec-explore         Think it through with Claude (optional).
+    |                             Decisions and open questions are saved
     v
-    |   /kit:prd                  Claude writes the PRD (optional). It uses the
-    |                             explore record and suggests the notes that fit
-    |                             from your whole notes folder. You pick.
-    |                             Then it challenges the PRD: an evidence check,
-    |                             and a fresh review for holes before it's Ready
+    |   /kit:prd                  Claude writes the PRD (optional). It uses
+    |                             the explore record and suggests the notes
+    |                             that fit from your whole notes folder.
+    |                             Then it challenges the PRD: an evidence
+    |                             check and a fresh review for gaps
     v
-    |   /openspec-propose         the plan: proposal, specs with Given/When/Then,
-    |                             design, tasks
-    |                             (while planning, a rough mockup when a layout is hard
-    |                             to picture, opened on your computer and never kept)
+    |   /openspec-propose         The plan: proposal, specs, design, tasks.
+    |                             A rough mockup when a layout is hard to
+    |                             picture
     v
-    |   /kit:ready                the decisions the build would otherwise make alone,
-    |                             asked in one batch, and how careful the build should be
-    |                             (worktree, review against the spec)
+    |   /kit:ready                The open questions in one batch, with the
+    |                             context to decide, and how careful the
+    |                             build should be
     v
-    |   /openspec-apply-change    code and tests
+    |   /openspec-apply-change    Claude builds it: code and tests
     v
-    |   /kit:visual-check         (web apps, if you say yes at the start) desktop and
-    |                             phone pictures of the changed screens, layout fixed,
-    |                             the results on a local page
+    |   /kit:visual-check         Web apps: desktop and phone pictures of
+    |                             the changed screens, layout mistakes fixed
     v
-    |   /kit:verify               tests, security and code review, every scenario
-    |                             mapped to a test
+    |   /kit:verify               Tests, a security and code review, and the
+    |                             requirements that have no test. A change
+    |                             that fails can't be archived
     v
-    |   /kit:report               what was built, why, and what you should know,
-    |                             drafted in the chat, and saved only if you say keep
-    |                             (optional)
+    |   /openspec-archive-change  Done: the specs are updated
     v
-    |   /openspec-archive-change  done: the specs are updated
-    v
-    |   /kit:close                roadmap, docs page, report and up to 3 pictures, one commit, then one
-    |                             question before merging back, pushing and removing
-    |                             the worktree ("close and push to dev" picks the branch)
+    |   /kit:close                Roadmap, docs page, report and one commit,
+    |                             then one question before merge and push.
+    |                             It shows the CI result after the push
     v
  shipped
 ```

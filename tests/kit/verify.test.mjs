@@ -1210,3 +1210,78 @@ test('quality-gates: Safety rated high - needed whatever the files, and the run 
   assert.match(s.securityNeed.why, /new package: left-pad/);
   assert.match(s.securityNeed.why, /risky code: eval\( in src\/components\/Card\.tsx/);
 });
+
+// ---------- security-trigger-wider review fixes (tests written before the fixes) ----------
+import { changedFiles as changedFilesOf } from '../../plugins/kit/scripts/verify.mjs';
+
+test('review fix V1-V3: pattern names keep their space, prefix Dockerfiles count, unreadable package.json has its own reason', () => {
+  const d = project();
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'src/a.js', 'const f = new  Function ("x");\ndocument.write ("y");\n');
+  assert.deepEqual(riskyCode(d, 'add-x', ['src/a.js']), ['new Function( in src/a.js', 'document.write( in src/a.js']);
+  for (const f of ['prod.Dockerfile', 'docker/api.dockerfile']) assert.equal(securityNeed([f], null).needed, true, f);
+  const n = securityNeed(['package.json'], null, { newPackages: ["couldn't read package.json", 'left-pad'] });
+  assert.match(n.why, /new package: left-pad\. couldn't read package\.json/);
+});
+
+test('review fix C2: mnemonic or no diff prefix, and quoted non-ASCII paths, still find risky lines', () => {
+  for (const cfg of [['diff.mnemonicPrefix', 'true'], ['diff.noprefix', 'true']]) {
+    const d = project();
+    g(d, 'config', ...cfg);
+    w(d, 'src/Card.tsx', 'export const Card = 1;\n');
+    w(d, 'src/café/a.js', 'export const a = 1;\n');
+    g(d, 'add', '.'); g(d, 'commit', '-qm', 'card');
+    g(d, 'checkout', '-q', '-b', 'feature');
+    w(d, 'src/Card.tsx', 'export const Card = 1;\nel.innerHTML = x;\n');
+    w(d, 'src/café/a.js', 'export const a = eval("1");\n');
+    g(d, 'add', '.'); g(d, 'commit', '-qm', 'risky');
+    const changed = changedFilesOf(d, 'add-x');
+    assert.ok(changed.includes('src/café/a.js'), `unquoted path in ${JSON.stringify(changed)}`);
+    assert.deepEqual(riskyCode(d, 'add-x', changed), ['innerHTML in src/Card.tsx', 'eval( in src/café/a.js'], cfg.join('='));
+  }
+});
+
+test('review fix C3: a project in a subfolder reads its package.json and new files from the right place', () => {
+  const d = project();
+  w(d, 'apps/web/package.json', JSON.stringify({ dependencies: { react: '19.0.0' } }));
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 'web');
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'apps/web/package.json', JSON.stringify({ dependencies: { react: '19.0.0', 'left-pad': '1.0.0' } }));
+  w(d, 'apps/web/src/run.ts', 'eval("x");\n');
+  const sub = path.join(d, 'apps/web');
+  const changed = changedFilesOf(sub, 'add-x');
+  assert.deepEqual(newPackages(sub, 'add-x', changed), ['left-pad']);
+  assert.deepEqual(riskyCode(sub, 'add-x', changed), ['eval( in apps/web/src/run.ts']);
+});
+
+test('review fix C4: an added line that starts with ++ does not hide the lines after it', () => {
+  const d = project();
+  w(d, 'src/t.js', 'export const t = 1;\n');
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 't');
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'src/t.js', 'export const t = `\n++ /dev/null\n`;\neval(t);\n');
+  assert.deepEqual(riskyCode(d, 'add-x', ['src/t.js']), ['eval( in src/t.js']);
+});
+
+test('review fix C1: when git cannot give the diff, the scan says so and the review is needed', () => {
+  const d = project();
+  g(d, 'checkout', '-q', '-b', 'feature');
+  w(d, 'src/a.js', 'export const a = 1;\n');
+  const r = riskyCode(d, 'add-x', ['src/a.js'], 'no-such-commit');
+  assert.deepEqual(r, ["couldn't scan the added lines"]);
+  assert.equal(securityNeed(['src/a.js'], null, { riskyCode: r }).needed, true);
+});
+
+test('review fix C5, C6, S2: a big new file is named, no base compares with HEAD, a symlinked package.json is not followed', () => {
+  const d = project();
+  w(d, 'package.json', JSON.stringify({ scripts: { test: 'x' }, dependencies: { react: '19.0.0' } }));
+  g(d, 'add', '.'); g(d, 'commit', '-qm', 'deps');
+  w(d, 'package.json', JSON.stringify({ scripts: { test: 'x' }, dependencies: { react: '19.0.0', 'left-pad': '1.0.0' } }));
+  assert.deepEqual(newPackages(d, 'add-x', ['package.json'], null), ['left-pad'], 'no base: HEAD is the comparison');
+  w(d, 'src/big.js', `${'// filler line\n'.repeat(20000)}`);
+  assert.deepEqual(riskyCode(d, 'add-x', ['src/big.js']), ['src/big.js too big to scan']);
+  try { fs.symlinkSync(path.join(d, 'package.json'), path.join(d, 'apps-package.json')); } catch { return; } // no symlink rights (Windows)
+  fs.mkdirSync(path.join(d, 'apps'), { recursive: true });
+  fs.renameSync(path.join(d, 'apps-package.json'), path.join(d, 'apps/package.json'));
+  assert.deepEqual(newPackages(d, 'add-x', ['apps/package.json']), ["couldn't read apps/package.json"]);
+});

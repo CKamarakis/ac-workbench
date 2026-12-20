@@ -6,7 +6,7 @@ Gives the explore stage a record (the notes read, the decisions made, the questi
 ## Requirements
 
 ### Requirement: Explore record file
-An explore SHALL be recorded in `<knowledge>/explore/<slug>.md` with a title, `sources` (the notes it read, as paths under the knowledge folder; one note MAY be in several records), decisions (one line each), open questions (each with an ID `Q1`, `Q2` ... never reused within the record), and the PRD it fed, once there is one. The state SHALL be derived from the record and never stored: open questions -> `exploring`; no open questions and no PRD -> `ready-for-prd`; a PRD -> `in-prd`. A source that is not an existing note SHALL be refused.
+An explore SHALL be recorded in `<knowledge>/explore/<slug>.md` with a title, `sources`, decisions, open questions, and the PRD it fed, once there is one. The state SHALL be derived from the record and never stored, and a source that is not an existing note SHALL be refused.
 
 #### Scenario: New record
 - **GIVEN** notes `notes/a.md`, `notes/b.md` and `notes/c.md`
@@ -16,6 +16,28 @@ An explore SHALL be recorded in `<knowledge>/explore/<slug>.md` with a title, `s
 #### Scenario: Unknown source refused
 - **WHEN** a record is saved with the source `notes/missing.md`
 - **THEN** nothing is written and the error names the missing note
+
+#### Scenario: Sources are note paths
+- **WHEN** a record lists its `sources`
+- **THEN** they are the notes the explore read, as paths under the knowledge folder
+- **AND** one note may be a source in several records
+
+#### Scenario: Decisions and question IDs
+- **WHEN** a record is saved
+- **THEN** each decision is one line
+- **AND** each open question has an ID (`Q1`, `Q2` ...) that is never reused within the record
+
+#### Scenario: State from open questions
+- **WHEN** a record has open questions
+- **THEN** its state is `exploring`
+
+#### Scenario: Ready for a PRD
+- **WHEN** a record has no open questions and no PRD
+- **THEN** its state is `ready-for-prd`
+
+#### Scenario: In a PRD
+- **WHEN** a record names the PRD it fed
+- **THEN** its state is `in-prd`
 
 ### Requirement: Record updated, never rewritten
 Saving an existing record SHALL add new decisions and questions, and SHALL close answered questions by turning each into a decision that names the question it answers; it SHALL NOT remove decisions or questions. The record SHALL be written only through the kit's explore script (by the `/kit:explore-record` skill or `/kit:prd`). Once a record is `in-prd`, it SHALL refuse further saves and point to the PRD.

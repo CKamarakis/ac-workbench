@@ -19,12 +19,7 @@ The living docs SHALL be opt-in per project. A project uses them once `/kit:docs
 - **THEN** it drafts notes for the existing specs and builds the page
 
 ### Requirement: Curated docs notes
-A project's living docs SHALL keep the content that specs don't hold in committed Markdown files:
-- a **capability note** at `knowledge/docs/<capability-path>.md` with an optional `## How it works, roughly` section and a `## Why` section, a list of entries each starting with the name of the requirement it explains;
-- a **tools inventory** at `knowledge/docs/tools.md`, grouped by purpose, where each tool lists its packages, what it's for, the features that use it, the change that added it, and whether it is dev-only;
-- **foundation cards** at `knowledge/foundations/<slug>.md` (app-wide) or `knowledge/foundations/<product>/<slug>.md` (one product), each with a title, a status (`current` or `replaced`) and the sections In short, Why (evidence), Gives you, Limits you, Revisit if, Affects and History. A replaced card SHALL stay, naming what replaced it and why.
-
-A "why" entry SHALL be written only for a decision with depth (it trades something, shapes more than one behavior, or would surprise someone later). An empty "why" is valid.
+A project's living docs SHALL keep the content that specs don't hold in committed Markdown files: capability notes, a tools inventory and foundation cards. A replaced card SHALL stay, and a "why" entry SHALL be written only for a decision with depth. An empty "why" is valid.
 
 #### Scenario: Card replaced
 - **GIVEN** the card "Canvas draws on a canvas" is replaced by a later choice
@@ -36,15 +31,27 @@ A "why" entry SHALL be written only for a decision with depth (it trades somethi
 - **WHEN** `/kit:docs` drafts its capability note
 - **THEN** no "why" entry is drafted for that requirement
 
-### Requirement: Docs scan
-`docs.mjs scan` SHALL report, for the project:
-- each spec found, with its folder path and requirement count;
-- capability notes that are missing, and notes that are stale (last changed before the newest archived change that touched that capability);
-- tools in `package.json` dependencies or devDependencies that the inventory doesn't cover, and inventory tools no longer in `package.json`;
-- foundation cards found;
-- whether the page is older than the newest archived change.
+#### Scenario: Capability note layout
+- **WHEN** a capability note is written
+- **THEN** it is at `knowledge/docs/<capability-path>.md` with an optional `## How it works, roughly` section and a `## Why` section
+- **AND** the Why section is a list of entries, each starting with the name of the requirement it explains
 
-A missing source SHALL be reported, never treated as an error.
+#### Scenario: Tools inventory layout
+- **WHEN** the tools inventory is written
+- **THEN** it is at `knowledge/docs/tools.md`, grouped by purpose
+- **AND** each tool lists its packages, what it's for, the features that use it, the change that added it, and whether it is dev-only
+
+#### Scenario: Foundation card layout
+- **WHEN** a foundation card is written
+- **THEN** it is at `knowledge/foundations/<slug>.md` (app-wide) or `knowledge/foundations/<product>/<slug>.md` (one product)
+- **AND** it has a title, a status (`current` or `replaced`) and the sections In short, Why (evidence), Gives you, Limits you, Revisit if, Affects and History
+
+#### Scenario: Decision with depth gets a why
+- **WHEN** a decision trades something, shapes more than one behavior, or would surprise someone later
+- **THEN** it counts as a decision with depth, the only kind that gets a "why" entry
+
+### Requirement: Docs scan
+`docs.mjs scan` SHALL report the project's specs, missing and stale capability notes, tools the inventory and `package.json` disagree on, foundation cards, and whether the page is out of date. A missing source SHALL be reported, never treated as an error.
 
 #### Scenario: Stale note
 - **GIVEN** `knowledge/docs/canvas/stickies.md` was last committed on 2026-10-10 and a change touching `canvas/stickies` was archived on 2026-10-12
@@ -56,8 +63,27 @@ A missing source SHALL be reported, never treated as an error.
 - **WHEN** the scan runs
 - **THEN** `fake-indexeddb` is listed as not in the inventory
 
+#### Scenario: Specs listed
+- **WHEN** the scan runs
+- **THEN** each spec found is listed with its folder path and requirement count
+
+#### Scenario: Missing and stale notes
+- **WHEN** the scan runs
+- **THEN** capability notes that are missing are listed
+- **AND** a note last changed before the newest archived change that touched its capability is listed as stale
+
+#### Scenario: Tools checked both ways
+- **WHEN** the scan runs
+- **THEN** tools in `package.json` dependencies or devDependencies that the inventory doesn't cover are listed
+- **AND** inventory tools no longer in `package.json` are listed
+
+#### Scenario: Cards and page age
+- **WHEN** the scan runs
+- **THEN** the foundation cards found are listed
+- **AND** the scan says whether the page is older than the newest archived change
+
 ### Requirement: Draft notes on a yes
-`/kit:docs` SHALL run the scan, then draft only the missing or stale capability notes, inventory entries and foundation cards. It SHALL show each draft in full in its message, numbered, with where it will be written, then ask the user per item in one batch (yes / change / skip), naming each draft by its number, and write only what the user says yes to. It SHALL NOT put draft text in a question's option preview. It SHALL then build the page. It SHALL NOT edit specs, archived changes or `decisions.md`, and SHALL NOT commit.
+`/kit:docs` SHALL run the scan, draft only the missing or stale capability notes, inventory entries and foundation cards, write only what the user says yes to, and then build the page. It SHALL NOT edit specs, archived changes or `decisions.md`, and SHALL NOT commit.
 
 #### Scenario: Nothing missing
 - **GIVEN** the scan finds no missing or stale notes and no unlisted tools
@@ -72,6 +98,13 @@ A missing source SHALL be reported, never treated as an error.
 - **GIVEN** three drafted notes, one of them 12 lines long
 - **WHEN** /kit:docs asks which to write
 - **THEN** every draft is shown in full in the message, numbered, and the questions name them by number; no draft text sits in an option preview
+
+#### Scenario: Drafts asked about in one batch
+- **GIVEN** `/kit:docs` has drafts to offer
+- **WHEN** it asks the user about them
+- **THEN** each draft is shown in full in its message, numbered, with where it will be written
+- **AND** the user is asked per item in one batch (yes, change or skip), with each draft named by its number
+- **AND** no draft text is put in a question's option preview
 
 ### Requirement: Docs page build
 `docs.mjs build` SHALL write one self-contained HTML file at `knowledge/docs/index.html` that works offline (no network requests), with the tree, sub-feature pages, history and sort described in the requirements below. The build SHALL read requirement names from `spec.md` itself. It SHALL produce the same file for the same sources. Every piece of source text SHALL be HTML-escaped.

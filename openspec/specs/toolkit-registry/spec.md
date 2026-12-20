@@ -51,12 +51,7 @@ Entries MAY declare the workflow phases they own, for each owned phase the skill
 - **THEN** validation passes
 
 ### Requirement: Entries declare how to check and install
-Each entry with status `adopted` or `trial` SHALL declare:
-- a scope: `machine` (installed once per machine: command-line tools, the kit plugin, plugin marketplaces) or `project` (enabled per project by the starter)
-- a check that tells whether the tool is present
-- install instructions for each supported platform: Windows (`win32`), macOS (`darwin`) and Linux (`linux`). A platform key gives that platform's command; an `all` key gives one command for every platform that has no key of its own.
-
-Validation SHALL fail when an adopted or trial entry lacks any of these, has no install instructions for one of the three platforms, or has a scope value other than `machine` or `project`. Install keys other than `win32`, `darwin`, `linux` and `all` SHALL fail validation.
+Each entry with status `adopted` or `trial` SHALL declare a scope, a check that tells whether the tool is present, and install instructions for Windows (`win32`), macOS (`darwin`) and Linux (`linux`). Validation SHALL fail when an adopted or trial entry lacks any of these.
 
 #### Scenario: Missing install data
 - **WHEN** an adopted entry has no check or no install instructions
@@ -80,6 +75,16 @@ Validation SHALL fail when an adopted or trial entry lacks any of these, has no 
 - **GIVEN** an entry with an install key `mac`
 - **WHEN** the registry is validated
 - **THEN** validation fails and names `install.mac` as unknown
+
+#### Scenario: Scope values
+- **WHEN** an entry declares its scope
+- **THEN** the scope is `machine` (installed once per machine: command-line tools, the kit plugin, plugin marketplaces) or `project` (enabled per project by the starter)
+- **AND** any other scope value fails validation
+
+#### Scenario: Platform keys and the all key
+- **WHEN** an entry gives install instructions
+- **THEN** a platform key gives that platform's command, and an `all` key gives one command for every platform that has no key of its own
+- **AND** install keys other than `win32`, `darwin`, `linux` and `all` fail validation
 
 ### Requirement: Registry is human-readable and hand-editable
 The registry SHALL be a single plain-text file in the kit repository that a person can read and edit in any text editor, and SHALL be validated by one command that exits non-zero on any error.

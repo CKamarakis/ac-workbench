@@ -6,12 +6,7 @@ Sets up a new or empty project with the kit's basics in minutes instead of half 
 ## Requirements
 
 ### Requirement: Tools are applied by tier
-The starter SHALL ask for the project type (or accept it as an argument). Among registry entries with scope `project` and status `adopted` or `trial`, it SHALL select tools by tier:
-- `global`: applied to every project the kit sets up
-- `project`: not asked about and not applied at setup; listed in the summary as available on demand, and applied only when the user explicitly asks for it (for example when a change needs it)
-- `project-type:<type>`: applied only when that type is selected
-
-Entries with status `dropped` or `later` SHALL NOT be applied or offered. The summary SHALL list each selected tool and why (its tier).
+The starter SHALL ask for the project type (or accept it as an argument) and select tools by tier from the registry entries with scope `project` and status `adopted` or `trial`. Entries with status `dropped` or `later` SHALL NOT be applied or offered, and the summary SHALL list each selected tool and why (its tier).
 
 #### Scenario: Web UI project
 - **WHEN** the user selects project type `web-ui`
@@ -24,6 +19,19 @@ Entries with status `dropped` or `later` SHALL NOT be applied or offered. The su
 #### Scenario: Dropped tool excluded
 - **WHEN** a registry entry for the selected type has status `dropped`
 - **THEN** the starter neither applies nor offers it
+
+#### Scenario: Global tier
+- **WHEN** a selected tool's tier is `global`
+- **THEN** it is applied to every project the kit sets up
+
+#### Scenario: Project-type tier
+- **WHEN** a selected tool's tier is `project-type:<type>`
+- **THEN** it is applied only when that type is selected
+
+#### Scenario: Opt-in tool needed by a change
+- **GIVEN** a `project`-tier tool that wasn't applied at setup
+- **WHEN** the user explicitly asks for it, for example because a change needs it
+- **THEN** the starter applies it
 
 ### Requirement: Machine tools are checked first
 Before changing the project, the starter SHALL run the machine tool setup check. If machine-scope tools are missing, it SHALL offer to install them through tool setup, and SHALL continue with the project only when the required ones are present.
@@ -102,13 +110,7 @@ The routing rules the starter writes SHALL tell the agent where the knowledge fo
 - **THEN** the routing block change is shown as a `CHANGE` diff, and is written only on a yes
 
 ### Requirement: Setup asks one question
-The starter SHALL ask only one setup question: the project type. Filling the project context doc after a fresh setup is an offer about the project, not a setup question, and can be skipped. Each type option SHALL show the tools it adds. When the project's files make a type likely, that type SHALL be recommended first, with the reason. Otherwise `web-ui` SHALL be offered first without a recommendation. "none" SHALL be offered last.
-
-The starter SHALL NOT ask about opt-in (`project`-tier) tools. It SHALL list them once in its summary as "available on demand", each with its one-line description. They are added later, when a change needs them.
-
-Global and type tools SHALL be installed without further questions. Steps that need the user (for example a sign-in) SHALL be listed as the user's steps, as before.
-
-Changes to existing files SHALL be shown with their diff, a one-line description and a recommendation, and confirmed together with one yes. The user MAY exclude any of them, and nothing SHALL be applied without that yes.
+The starter SHALL ask only one setup question: the project type. Global and type tools SHALL be installed without further questions, and changes to existing files SHALL be confirmed together with one yes.
 
 #### Scenario: Next.js project
 - **WHEN** the starter runs in a folder with a `next.config.*` file
@@ -130,6 +132,31 @@ Changes to existing files SHALL be shown with their diff, a one-line description
 - **GIVEN** an empty folder, so no file makes a type likely
 - **WHEN** the starter asks for the project type
 - **THEN** `web-ui` is the first option, not marked "Recommended", and "none" is the last
+
+#### Scenario: Context doc offer is not a setup question
+- **WHEN** a fresh setup offers to fill the project context doc
+- **THEN** that counts as an offer about the project, not a setup question, and the user can skip it
+
+#### Scenario: Type options
+- **WHEN** the starter asks for the project type
+- **THEN** each type option shows the tools it adds
+- **AND** when the project's files make a type likely, that type is recommended first, with the reason
+- **AND** otherwise `web-ui` is offered first without a recommendation
+- **AND** "none" is offered last
+
+#### Scenario: Opt-in tools listed once
+- **WHEN** the registry has opt-in (`project`-tier) tools
+- **THEN** the starter doesn't ask about them, and lists them once in its summary as "available on demand", each with its one-line description
+- **AND** they are added later, when a change needs them
+
+#### Scenario: Steps that need the user
+- **WHEN** a global or type tool's install has a step that needs the user (for example a sign-in)
+- **THEN** that step is listed as the user's step, as before
+
+#### Scenario: File change details
+- **WHEN** the plan changes existing files
+- **THEN** each change is shown with its diff, a one-line description and a recommendation
+- **AND** the user may exclude any of them, and nothing is applied without the one yes
 
 ### Requirement: Setup summary in three parts
 The starter's summary SHALL have three parts:
@@ -236,7 +263,7 @@ The starter SHALL NOT ask about a roadmap; the project type stays its only quest
 - **THEN** the summary doesn't mention `/kit:roadmap`
 
 ### Requirement: Project context filled at setup
-Right after a fresh setup creates `docs/project-context.md`, the starter SHALL offer to fill it as its own step. When files describe the project, it SHALL name them and ask whether to draft from them, ask the questions instead, or leave it for later; with nothing or too little describing it, it goes to the questions. Files this run just wrote are not sources. A draft SHALL be in the message in full, each section with its source and guesses marked, before the user is asked whether it is right. It SHALL write only on a yes.
+Right after a fresh setup creates `docs/project-context.md`, the starter SHALL offer to fill it as its own step, drafting from the project's files or asking questions. It SHALL show any draft in full before asking whether it is right, and SHALL write only on a yes.
 
 #### Scenario: Source first
 - **GIVEN** a fresh setup in a project whose README and AGENTS.md describe the app
@@ -269,6 +296,24 @@ Right after a fresh setup creates `docs/project-context.md`, the starter SHALL o
 #### Scenario: Where more context goes
 - **WHEN** the context step ends, written or left for later
 - **THEN** the starter says that specs, briefs or notes can go in `docs/` (or ideas through `/kit:capture`), and that the user can ask to update the context doc from them
+
+#### Scenario: Files describe the project
+- **GIVEN** files describe the project
+- **WHEN** the context step starts
+- **THEN** the starter names them and asks whether to draft from them, ask the questions instead, or leave it for later
+
+#### Scenario: Too little describes the project
+- **GIVEN** nothing, or too little, describes the project
+- **WHEN** the context step starts
+- **THEN** the starter goes to the questions
+
+#### Scenario: Files from this run don't count
+- **WHEN** the starter looks for files that describe the project
+- **THEN** files this run just wrote are not sources
+
+#### Scenario: Draft sections show where they came from
+- **WHEN** the starter shows a draft
+- **THEN** the full draft is in the message, each section with its source and guesses marked, before the user is asked whether it is right
 
 ### Requirement: First step after setup
 The starter's summary SHALL end with one next step. On a project with no notes, PRDs or changes yet, it SHALL name two first steps: `/kit:capture` to save ideas and notes, or `/openspec-explore` to explore an idea the user already has. Otherwise it SHALL name `/kit:next`.

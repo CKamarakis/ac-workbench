@@ -6,7 +6,7 @@ Gives any Claude Code user a read-only check-up of a project's agent setup: a ma
 ## Requirements
 
 ### Requirement: Setup scan
-A scan SHALL list the current project's Claude Code setup without AI and without reading memory text: instruction files (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/rules/`) with their sizes; skills, subagents and commands at project and user level with name, description and size; hooks per event (project, local and user settings); permission rules; MCP servers; enabled plugins, each with the hooks and skills it turns on when its install folder is found (else marked "not inspected"); it SHALL NOT judge a plugin's own code; and the project's auto-memory files with their `type` and size. Each item SHALL name its file. A missing or unreadable file SHALL be reported, not fail the scan.
+A scan SHALL list the current project's Claude Code setup without AI and without reading memory text, and each item SHALL name its file. A missing or unreadable file SHALL be reported, not fail the scan.
 
 #### Scenario: Plain Claude Code project
 - **GIVEN** a project with a `CLAUDE.md`, two skills in `.claude/skills/` and no kit
@@ -27,6 +27,32 @@ A scan SHALL list the current project's Claude Code setup without AI and without
 - **GIVEN** a project whose memory folder name would be over 200 characters
 - **WHEN** the scan runs
 - **THEN** it reports the memory folder as not found with the reason, and doesn't guess a folder
+
+#### Scenario: Instruction files listed
+- **WHEN** the scan runs
+- **THEN** it lists the instruction files (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/rules/`) with their sizes
+
+#### Scenario: Skills, subagents and commands listed
+- **WHEN** the scan runs
+- **THEN** it lists skills, subagents and commands at project and user level, each with name, description and size
+
+#### Scenario: Hooks, permissions and MCP servers listed
+- **WHEN** the scan runs
+- **THEN** it lists hooks per event from the project, local and user settings
+- **AND** it lists the permission rules and the MCP servers
+
+#### Scenario: Enabled plugins listed
+- **WHEN** the scan finds an enabled plugin and its install folder
+- **THEN** it lists the hooks and skills the plugin turns on
+- **AND** it doesn't judge the plugin's own code
+
+#### Scenario: Plugin folder not found
+- **WHEN** the scan can't find an enabled plugin's install folder
+- **THEN** it marks the plugin "not inspected"
+
+#### Scenario: Auto-memory files listed
+- **WHEN** the scan runs
+- **THEN** it lists the project's auto-memory files with their `type` and size, without reading their text
 
 ### Requirement: Review starts with a map
 The review SHALL begin with a plain-ASCII diagram of the setup built from the scan: the instruction files, skills, hooks, MCP servers, plugins and memory, and how they connect to a session, before rating any layer.

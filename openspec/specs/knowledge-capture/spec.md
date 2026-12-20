@@ -81,9 +81,7 @@ The kit SHALL move or archive notes only when the user asks. Archived files SHAL
 - **THEN** every file that existed before still exists somewhere under the knowledge folder
 
 ### Requirement: Import a transcript file as a note
-The capture skill SHALL import an existing `.txt` or `.md` file as a note when the user points to it. It SHALL propose a title (and tags, when the content clearly suggests them) and SHALL write only after the user confirms. The note SHALL get the standard name and frontmatter, with `source` recording where the file came from. The text SHALL be kept unchanged: no rewording, no summarising.
-
-When the file already sits under `notes/`, the imported note SHALL replace it: same text, new name and frontmatter, and nothing else left behind. When the file is outside the knowledge folder, the original SHALL be left where it is. An existing frontmatter title or date in a `.md` file SHALL be kept unless the user changes it.
+The capture skill SHALL import an existing `.txt` or `.md` file as a note when the user points to it, and SHALL write only after the user confirms. The text SHALL be kept unchanged: no rewording, no summarising.
 
 #### Scenario: Transcript dropped into notes
 - **WHEN** the user drops `knowledge/notes/call with anna.txt` and asks to import it, confirming the title "Call with Anna about gift cards"
@@ -96,6 +94,28 @@ When the file already sits under `notes/`, the imported note SHALL replace it: s
 #### Scenario: Text kept as is
 - **WHEN** any file is imported
 - **THEN** the note body, apart from line endings, is byte-identical to the file's text (minus any frontmatter it already had)
+
+#### Scenario: Title and tags proposed
+- **WHEN** the user points to a file to import
+- **THEN** the capture skill proposes a title, and tags when the content clearly suggests them
+- **AND** it writes the note only after the user confirms
+
+#### Scenario: Standard name and frontmatter
+- **WHEN** a file is imported
+- **THEN** the note gets the standard name and frontmatter, with `source` recording where the file came from
+
+#### Scenario: File already under notes
+- **WHEN** the imported file already sits under `notes/`
+- **THEN** the imported note replaces it, with the same text and a new name and frontmatter
+- **AND** nothing else is left behind
+
+#### Scenario: Original outside the knowledge folder kept
+- **WHEN** the imported file is outside the knowledge folder
+- **THEN** the original is left where it is
+
+#### Scenario: Existing title and date kept
+- **WHEN** an imported `.md` file already has a title or date in its frontmatter
+- **THEN** the note keeps them unless the user changes them
 
 ### Requirement: Unimported files are reported
 Listing the knowledge folder SHALL report `.txt` files under `notes/` (excluding `archive/`) as not imported yet. They are not notes until they are imported. When there are any, the capture skill SHALL offer to import them.

@@ -1,7 +1,7 @@
 # repo-release Specification
 
 ## Purpose
-TBD - created by archiving change release-basics. Update Purpose after archive.
+Makes the repo ready for people outside it: an open-source license, issue forms, honest descriptions, a README a stranger can follow, and a changelog that matches the plugin version.
 
 ## Requirements
 

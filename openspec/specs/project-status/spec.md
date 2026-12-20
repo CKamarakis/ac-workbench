@@ -43,14 +43,7 @@ The status skill SHALL open with what the project is, from `PRODUCT.md`, `docs/p
 - **THEN** the overview says none was found and suggests `/kit:start`
 
 ### Requirement: Facts from their owners
-Each section SHALL be filled from the source that owns its facts:
-- Now: active OpenSpec changes (with their tasks left and the last commit), open explore records (`exploring`, with their open questions, or `ready-for-prd`), and, when a roadmap exists, its tracks: every active milestone and each paused one with a done task or a resume note (see Tracks in Now);
-- Next: the roadmap order when a roadmap exists; otherwise `Ready` PRDs with no change; notes are never rows: with or without a roadmap, one plain count line after Next gives how many notes there are, with no call to action;
-- We said we'd do: the roadmap's Waiting on you, PRD open questions, open decisions in active changes, and open decisions in archived changes;
-- Loose ends: the open items of the loose ends file: as rows, the ones marked important and the ones blocking the current milestone or an active change, important first; every other open item, except `accepted` ones, as one count line per kind;
-- After: the roadmap's remaining open milestones after Next.
-
-Every row SHALL name its source. The skill SHALL use only the facts the script reports and SHALL NOT add items, counts or states of its own.
+Each section SHALL be filled from the source that owns its facts, and every row SHALL name its source. The skill SHALL use only the facts the script reports and SHALL NOT add items, counts or states of its own.
 
 #### Scenario: Waiting items with sources
 - **GIVEN** a roadmap decision waiting on the user and a Draft PRD `sidebar` with 2 open questions
@@ -93,6 +86,33 @@ Every row SHALL name its source. The skill SHALL use only the facts the script r
 - **WHEN** the user runs `/kit:status`
 - **THEN** Next shows the Ready PRD as a row and one line "5 notes", with no suggestion to read them
 
+#### Scenario: Where Now comes from
+- **WHEN** Now is filled
+- **THEN** it lists the active OpenSpec changes, with their tasks left and the last commit
+- **AND** the open explore records (`exploring`, with their open questions, or `ready-for-prd`)
+- **AND** when a roadmap exists, its tracks: every active milestone and each paused one with a done task or a resume note (see Tracks in Now)
+
+#### Scenario: Where Next comes from
+- **WHEN** Next is filled
+- **THEN** it follows the roadmap order when a roadmap exists, and otherwise lists `Ready` PRDs with no change
+
+#### Scenario: Notes are never rows
+- **WHEN** the project has notes, with or without a roadmap
+- **THEN** no note is a row, and one plain count line after Next gives how many notes there are, with no call to action
+
+#### Scenario: Where We said we'd do comes from
+- **WHEN** We said we'd do is filled
+- **THEN** it lists the roadmap's Waiting on you, PRD open questions, open decisions in active changes, and open decisions in archived changes
+
+#### Scenario: Where Loose ends comes from
+- **WHEN** Loose ends is filled from the open items of the loose ends file
+- **THEN** the rows are the items marked important and the ones blocking the current milestone or an active change, important first
+- **AND** every other open item, except `accepted` ones, is counted in one line per kind
+
+#### Scenario: Where After comes from
+- **WHEN** After is filled
+- **THEN** it lists the roadmap's remaining open milestones after Next
+
 ### Requirement: Status without a roadmap
 When the project has no roadmap, status SHALL still show the overview, Now from active changes and Next from Ready PRDs, with the notes as one plain count line, and SHALL add one line saying `/kit:roadmap` can set the order. It SHALL NOT create a roadmap.
 
@@ -111,13 +131,7 @@ When more than one OpenSpec change is active, Now SHALL list every active change
 - **THEN** Now lists both, each with its open tasks and its source folder
 
 ### Requirement: Mismatches shown, never resolved
-When a copy disagrees with its owner, status SHALL show a "Doesn't match" list with each mismatch, the sources involved and the fix, and SHALL NOT choose one source over the other. Mismatches SHALL include at least:
-- the roadmap has an active milestone with open tasks while no OpenSpec change is active and no milestone branch exists;
-- a `Building` PRD whose change is archived;
-- the roadmap check's "Now may be stale" and unplanned-work findings;
-- an open loose end that blocks a milestone that is done or dropped, a change that is archived, or a loose end that is done or dropped.
-
-When there are no mismatches, the list SHALL NOT appear.
+When a copy disagrees with its owner, status SHALL show a "Doesn't match" list with each mismatch, the sources involved and the fix, and SHALL NOT choose one source over the other. When there are no mismatches, the list SHALL NOT appear.
 
 #### Scenario: Now with nothing under way
 - **GIVEN** the roadmap's current milestone M12a is active with T2 open, and no change is active and no branch is linked to it
@@ -137,6 +151,13 @@ When there are no mismatches, the list SHALL NOT appear.
 - **GIVEN** the open loose end `L4` blocks `M12`, and `M12` is done
 - **WHEN** the user runs `/kit:status`
 - **THEN** "Doesn't match" lists "L4 blocks M12, but M12 is done", naming `loose-ends.md` and the milestone file, with the fix "mark L4 done, drop it, or point it at what it blocks now (`/kit:loose-ends`)"
+
+#### Scenario: Mismatches checked at least
+- **WHEN** status looks for mismatches
+- **THEN** it checks at least for a roadmap with an active milestone with open tasks while no OpenSpec change is active and no milestone branch exists
+- **AND** a `Building` PRD whose change is archived
+- **AND** the roadmap check's "Now may be stale" and unplanned-work findings
+- **AND** an open loose end that blocks a milestone that is done or dropped, a change that is archived, or a loose end that is done or dropped
 
 ### Requirement: Status is read-only
 Status SHALL NOT create, change or delete any file, and SHALL NOT keep its own record; every run SHALL compute the report fresh. When a source can't be read (OpenSpec or git missing), status SHALL say which source was skipped and still show the rest.

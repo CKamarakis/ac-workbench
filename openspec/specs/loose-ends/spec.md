@@ -6,7 +6,7 @@ Gives the things left behind while building (checks, friction, debt, kept findin
 ## Requirements
 
 ### Requirement: Loose ends file
-A project's loose ends SHALL live in `<knowledge>/loose-ends.md`. Each item SHALL have an ID (`L1`, `L2`, ... never changed or reused), a one-line text, a kind (`check`, `friction`, `debt`, `idea`, `cleanup` or `accepted`), an origin (`chat`, `build`, `review`, `verify` or `note`), optional free tags, an important marker, an optional `blocks` target (a milestone ID, a change name or a loose end ID), the date it was added, a source (a path or "chat"), and a state (`open`, `done` or `dropped`, with the date and a reason for done and dropped). Items SHALL NOT have a rank, a due date or any other time field. The file SHALL be optional: with no file, every reader treats the project as having no loose ends.
+A project's loose ends SHALL live in `<knowledge>/loose-ends.md`, each item with a fixed set of fields and no rank, due date or other time field. The file SHALL be optional: with no file, every reader treats the project as having no loose ends.
 
 #### Scenario: Add an item
 - **GIVEN** a project with no loose ends file
@@ -22,6 +22,16 @@ A project's loose ends SHALL live in `<knowledge>/loose-ends.md`. Each item SHAL
 - **WHEN** an item is added with kind `urgent`
 - **THEN** nothing is written and the error names the allowed kinds
 
+#### Scenario: Fields of an item
+- **WHEN** an item is stored
+- **THEN** it has an ID (`L1`, `L2`, ...) that is never changed or reused, a one-line text, a kind (`check`, `friction`, `debt`, `idea`, `cleanup` or `accepted`) and an origin (`chat`, `build`, `review`, `verify` or `note`)
+- **AND** it has optional free tags, an important marker, an optional `blocks` target (a milestone ID, a change name or a loose end ID), the date it was added and a source (a path or "chat")
+- **AND** it has a state (`open`, `done` or `dropped`), with the date and a reason for done and dropped
+
+#### Scenario: No time fields
+- **WHEN** an item is stored
+- **THEN** it has no rank, no due date and no other time field
+
 ### Requirement: Writes only through the script, on a yes
 Every write to the loose ends file SHALL go through the kit's loose ends script, and the agent SHALL write only after the user's yes: nothing is added, marked important, given a blocker, done or dropped without it. An unreadable file (merge conflict, hand edit) SHALL NOT be replaced: the script SHALL stop and say how to fix it.
 
@@ -31,7 +41,7 @@ Every write to the loose ends file SHALL go through the kit's loose ends script,
 - **THEN** it stops with an error saying to fix the file from git, and the file is unchanged
 
 ### Requirement: One batch at the end of a step
-During a step (apply, verify, archive, or a long chat) the agent SHALL collect the things it puts aside, and at the end of the step SHALL show them in one numbered list, each with a proposed kind, origin and, when it applies, a proposed important mark with its reason, and SHALL ask once which to add. An item that belongs to an existing owner (a change's decision record, a PRD's open questions, the roadmap's Waiting on you) SHALL be pointed to that owner instead of listed. With nothing put aside, the agent SHALL NOT ask.
+During a step (apply, verify, archive, or a long chat) the agent SHALL collect the things it puts aside, and at the end of the step SHALL show them in one numbered list and ask once which to add. With nothing put aside, the agent SHALL NOT ask.
 
 #### Scenario: Three loose ends after verify
 - **GIVEN** a verify step that left a kept review finding, a check that belongs to another project and a cleanup
@@ -52,6 +62,16 @@ During a step (apply, verify, archive, or a long chat) the agent SHALL collect t
 #### Scenario: Nothing put aside
 - **WHEN** a step ends with nothing put aside
 - **THEN** no loose ends question is asked
+
+#### Scenario: What each listed item shows
+- **WHEN** the end-of-step list is shown
+- **THEN** each item has a proposed kind and origin
+- **AND** when it applies, a proposed important mark with its reason
+
+#### Scenario: Item with an existing owner
+- **GIVEN** something put aside belongs to an existing owner (a change's decision record, a PRD's open questions, the roadmap's Waiting on you)
+- **WHEN** the step ends
+- **THEN** it is pointed to that owner instead of listed
 
 ### Requirement: Importance
 The user or the agent MAY mark an item important. When the agent proposes the mark, it SHALL give a one-line reason, and the mark SHALL be written only on the user's yes. Each mark SHALL record who set it (`user` or `agent`) and the reason, if any. The user SHALL be able to remove a mark.

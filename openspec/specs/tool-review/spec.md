@@ -6,14 +6,7 @@ Keeps the kit's tools known to be current and working: a regular review shows wh
 ## Requirements
 
 ### Requirement: Tool review
-`/kit:tool-review` SHALL check every registry entry with status `adopted` or `trial` and show, per tool:
-- whether its source still exists;
-- the latest version available, next to its `reviewed_version`, and whether that is a major version change;
-- for a major version change, the release notes, read before any update is proposed;
-- what is new that the kit could use (new skills, commands or options that fit a lane), as a short list;
-- a recommendation: **update**, **hold** or **drop**, with the reason.
-
-A tool whose latest version can't be found SHALL be shown as "unknown", with the reason, never as up to date.
+`/kit:tool-review` SHALL check every registry entry with status `adopted` or `trial` and show, per tool, what has changed and a recommendation: **update**, **hold** or **drop**, with the reason.
 
 #### Scenario: One tool behind
 - **GIVEN** a tool's `reviewed_version` is 6.4.2 and its latest release is 7.0.0
@@ -27,6 +20,20 @@ A tool whose latest version can't be found SHALL be shown as "unknown", with the
 #### Scenario: Version not found
 - **WHEN** the latest version can't be read (no network, rate limit)
 - **THEN** the tool is listed as "unknown" with the reason, and the other tools are still checked
+
+#### Scenario: What each tool shows
+- **WHEN** a tool is checked
+- **THEN** the review shows whether its source still exists
+- **AND** it shows the latest version available next to its `reviewed_version`, and whether that is a major version change
+- **AND** it shows what is new that the kit could use (new skills, commands or options that fit a lane), as a short list
+
+#### Scenario: Release notes before a major update
+- **WHEN** the latest version is a major version change
+- **THEN** its release notes are read before any update is proposed
+
+#### Scenario: Unknown is never up to date
+- **WHEN** a tool's latest version can't be found
+- **THEN** the tool is shown as "unknown", with the reason, never as up to date
 
 ### Requirement: The user decides each update
 Nothing SHALL be installed, updated or dropped without the user's yes per tool. On **update**, the review SHALL follow the project's tool-update steps: update the tool, run the smoke test, and only when it passes set `reviewed_version` and `reviewed_on`. On **hold**, it SHALL set only `reviewed_on`, so the reminder counts from this review. On **drop**, it SHALL record a `dropped` verdict with the reason, and SHALL offer uninstalling the tool as a separate question.

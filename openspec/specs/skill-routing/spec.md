@@ -6,12 +6,7 @@ Makes it predictable which tool or skill handles each phase of work, so overlapp
 ## Requirements
 
 ### Requirement: Lane map derived from registry
-The kit SHALL produce a lane map (each workflow phase to exactly one owning tool) from the registry's phase ownership data, among entries with status `adopted` or `trial`. For each phase it SHALL show the skill or command to use, when the registry records one. Phases without an owner SHALL be listed as unowned.
-
-The owner SHALL be chosen as follows:
-1. A tool that lists another claimant of the phase under `overlaps` defers to it, and is shown as an alternative for that phase.
-2. Among the remaining claimants, an `adopted` tool wins over a `trial` tool.
-3. If more than one claimant still remains, the phase SHALL be shown as a conflict naming those tools. No owner is guessed.
+The kit SHALL produce a lane map (each workflow phase to exactly one owning tool) from the registry's phase ownership data, among entries with status `adopted` or `trial`. For each phase it SHALL show the skill or command to use, when the registry records one.
 
 #### Scenario: Complete lane map
 - **WHEN** the lane map is generated from a valid registry
@@ -24,6 +19,20 @@ The owner SHALL be chosen as follows:
 #### Scenario: Tie reported as conflict
 - **WHEN** two adopted tools claim the same phase and neither lists the other under `overlaps`
 - **THEN** the lane map shows that phase as a conflict naming both tools, with no owner
+
+#### Scenario: Unowned phase
+- **WHEN** no tool claims a phase
+- **THEN** the lane map lists that phase as unowned
+
+#### Scenario: How the owner is chosen
+- **WHEN** more than one tool claims a phase
+- **THEN** a tool that lists another claimant of the phase under `overlaps` defers to it, and is shown as an alternative for that phase
+- **AND** among the remaining claimants, an `adopted` tool wins over a `trial` tool
+- **AND** if more than one claimant still remains, the phase is shown as a conflict naming those tools, and no owner is guessed
+
+#### Scenario: Adopted wins over trial
+- **WHEN** an adopted tool and a trial tool claim the same phase and neither lists the other under `overlaps`
+- **THEN** the adopted tool owns the phase
 
 ### Requirement: Projects receive routing rules
 When a project is bootstrapped or re-synced, the kit SHALL write routing rules derived from the lane map into the project's agent instructions. The rules state which skill to use for each phase and which overlapping skills not to use. User-written instructions SHALL be preserved.
@@ -524,7 +533,7 @@ While exploring, writing a PRD or planning a change, the routing block SHALL tel
 - **THEN** no mockup is offered
 
 ### Requirement: Next answers for the session's track
-`/kit:next` SHALL answer for the session's track when one is found: on a milestone track it works only on active changes linked to that milestone, otherwise names the track's first open task prefixed "For <ID>:", says when it is the last one, and when none is left says so, lists the other tracks and asks the user what to pick. With no track found and two or more active milestones (and no change named), it SHALL ask once which track the session is on. With one active milestone it SHALL behave as before.
+`/kit:next` SHALL answer for the session's track when one is found. With no track found, two or more active milestones and no change named, it SHALL ask once which track the session is on.
 
 #### Scenario: Stays on the track
 - **WHEN** the session's track is M28 with T2 and T3 open, M21 is also active, and the user asks for next
@@ -541,6 +550,18 @@ While exploring, writing a PRD or planning a change, the routing block SHALL tel
 #### Scenario: Track unknown
 - **WHEN** no track is found, M28 and M21 are active, and no change is named
 - **THEN** next asks which track this session is on, listing M28 and M21, and the skill remembers the answer with `roadmap.mjs track --set`
+
+#### Scenario: Only the track's changes
+- **WHEN** the session is on a milestone track and there are active changes linked to that milestone
+- **THEN** next works only on those changes
+
+#### Scenario: First open task of the track
+- **WHEN** the session is on a milestone track and no active change is linked to it
+- **THEN** next names the track's first open task prefixed "For <ID>:"
+
+#### Scenario: One active milestone
+- **WHEN** no track is found and only one milestone is active
+- **THEN** next behaves as before
 
 ### Requirement: The user's word wins over the track
 The routing block SHALL tell the agent to stay on the session's track, to follow the user's instruction at once when it differs (a switch, or an off-track fix), and to record off-track work afterwards with one `roadmap.mjs note` line instead of stopping for a drift entry.

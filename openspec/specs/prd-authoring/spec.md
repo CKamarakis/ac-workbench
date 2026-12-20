@@ -6,17 +6,7 @@ Turns a project's notes into a PRD that the user owns and edits freely, and hand
 ## Requirements
 
 ### Requirement: PRD format and status
-Each PRD SHALL be one Markdown file in `prds/`, named `<slug>.md`, or a part of one (see "PRD parts"). Its frontmatter SHALL include:
-- `title`
-- `status`: one of `Draft`, `Review`, `Ready`, `Building`, `Shipped`, `Dropped`
-- `sources`: a list of note paths relative to the knowledge folder (may be empty)
-- `change`: the name of the OpenSpec change that uses it, once one exists
-
-`Dropped` marks a PRD or part that won't be built; it needs no `change` and never leads to a next-step suggestion.
-
-The body SHALL follow the kit's PRD template, written in the kit's own words. Licensed PM-OS text SHALL NOT be copied into it. The template's requirements section SHALL ask for user stories in Given/When/Then form (a starting state, an action, an expected outcome), grouped by flow or screen. The PRD skill SHALL draft requirements in that form, and SHALL keep a short plain statement where a requirement has no meaningful starting state or action.
-
-When a draft or an update leaves items under Open questions, the PRD skill SHALL keep them out of its end report and SHALL ask, as a separate step, whether to go through them now or later. **Now:** it SHALL ask each question with concrete options, its recommendation first, and a Later option, and SHALL write each answer into the PRD. **Later:** it SHALL write nothing, and the questions SHALL stay in the Open questions section.
+Each PRD SHALL be one Markdown file in `prds/`, named `<slug>.md`, or a part of one (see "PRD parts"), with the frontmatter fields `title`, `status`, `sources` and `change`. Its body SHALL follow the kit's PRD template, written in the kit's own words, and open questions SHALL be handled as a separate step after a draft or update.
 
 #### Scenario: New PRD
 - **WHEN** a PRD is first drafted
@@ -41,8 +31,48 @@ When a draft or an update leaves items under Open questions, the PRD skill SHALL
 - **WHEN** `prd-check` runs
 - **THEN** the PRD is valid, and `/kit:next` makes no suggestion about it
 
+#### Scenario: Frontmatter fields
+- **WHEN** a PRD's frontmatter is written
+- **THEN** it has `title`
+- **AND** `status`, one of `Draft`, `Review`, `Ready`, `Building`, `Shipped`, `Dropped`
+- **AND** `sources`, a list of note paths relative to the knowledge folder (it may be empty)
+- **AND** `change`, the name of the OpenSpec change that uses it, once one exists
+
+#### Scenario: What Dropped means
+- **WHEN** a PRD or part won't be built
+- **THEN** its status is `Dropped`, it needs no `change`, and it never leads to a next-step suggestion
+
+#### Scenario: No licensed text
+- **WHEN** a PRD body is written
+- **THEN** no licensed PM-OS text is copied into it
+
+#### Scenario: Template asks for stories
+- **WHEN** the template's requirements section is filled in
+- **THEN** it asks for user stories in Given/When/Then form (a starting state, an action, an expected outcome), grouped by flow or screen
+- **AND** the PRD skill drafts requirements in that form
+
+#### Scenario: Requirement with no starting state
+- **WHEN** a requirement has no meaningful starting state or action
+- **THEN** the PRD skill keeps a short plain statement for it
+
+#### Scenario: Open questions asked as their own step
+- **WHEN** a draft or an update leaves items under Open questions
+- **THEN** the PRD skill keeps them out of its end report
+- **AND** asks, as a separate step, whether to go through them now or later
+
+#### Scenario: Open questions answered now
+- **GIVEN** the user picks Now for the open questions
+- **WHEN** the PRD skill goes through them
+- **THEN** it asks each question with concrete options, its recommendation first, and a Later option
+- **AND** it writes each answer into the PRD
+
+#### Scenario: Open questions left for later
+- **GIVEN** the user picks Later for the open questions
+- **WHEN** the step ends
+- **THEN** the PRD skill writes nothing, and the questions stay in the Open questions section
+
 ### Requirement: Draft a PRD from chosen notes
-The PRD skill SHALL take an idea (a sentence or a title) and SHALL show a shortlist of relevant notes (excluding `archive/`), each with a one-line reason. It SHALL draft the PRD only from the notes the user picks, and SHALL cite each one in `sources`. Information that is not in the picked notes or the user's prompt SHALL be marked as an assumption or an open question, never stated as fact. When an explore record is `ready-for-prd`, the skill SHALL offer it first: the draft then uses the record's decisions and its notes (all cited in `sources`), and the record is linked to the PRD once the file is created.
+The PRD skill SHALL take an idea (a sentence or a title), show a shortlist of relevant notes, and draft the PRD only from the notes the user picks, citing each one in `sources`. Information that is not in the picked notes or the user's prompt SHALL be marked as an assumption or an open question, never stated as fact.
 
 #### Scenario: Shortlist and pick
 - **WHEN** the user runs the PRD skill with "gift cards" and the project has notes about checkout and onboarding
@@ -61,6 +91,16 @@ The PRD skill SHALL take an idea (a sentence or a title) and SHALL show a shortl
 - **WHEN** the user runs the PRD skill
 - **THEN** the skill offers the record first; on a yes the draft uses its decisions, cites both notes in `sources`, and the record is linked to the new PRD
 
+#### Scenario: What the shortlist holds
+- **WHEN** the skill shows its shortlist
+- **THEN** notes in `archive/` are left out, and each note has a one-line reason
+
+#### Scenario: Explore record ready for a PRD
+- **GIVEN** an explore record is `ready-for-prd`
+- **WHEN** the user runs the PRD skill
+- **THEN** the skill offers that record first
+- **AND** the draft then uses the record's decisions and its notes, all cited in `sources`, and the record is linked to the PRD once the file is created
+
 ### Requirement: Update a PRD per section
 When the PRD skill runs on an existing PRD, it SHALL propose changes one section at a time and SHALL write a section only after the user approves that section. It SHALL re-read the file right before writing, and SHALL NOT overwrite text the user changed since the proposal was made.
 
@@ -73,7 +113,7 @@ When the PRD skill runs on an existing PRD, it SHALL propose changes one section
 - **THEN** the skill does not write "Scope", and shows the conflict for the user to resolve
 
 ### Requirement: Ready PRD hands off to planning
-The project's routing rules SHALL direct the proposal step to take one PRD as its main input. With one candidate PRD, it uses that one. With several, it takes the most recently updated one, names it, and lists the others so the user can switch; when the user's words point to none of them, it asks. A PRD that isn't `Ready` SHALL get a one-line note, never a stop. The resulting proposal SHALL record the PRD's path and the commit it was read at. The PRD's `change` field SHALL be set to the new change's name, and its status SHALL move to `Building` only after the user confirms.
+The project's routing rules SHALL direct the proposal step to take one PRD as its main input, and the resulting proposal SHALL record the PRD's path and the commit it was read at. A PRD that isn't `Ready` SHALL get a one-line note, never a stop.
 
 #### Scenario: Proposal from Ready PRD
 - **WHEN** the user runs `/openspec-propose` in a project with a Ready PRD `prds/gift-cards.md`
@@ -91,6 +131,25 @@ The project's routing rules SHALL direct the proposal step to take one PRD as it
 #### Scenario: Draft PRD
 - **WHEN** the user proposes from a PRD whose status is `Draft`
 - **THEN** the proposal step notes in one line that it isn't Ready and goes on
+
+#### Scenario: One candidate PRD
+- **GIVEN** one candidate PRD
+- **WHEN** the proposal step runs
+- **THEN** it uses that one
+
+#### Scenario: Several PRDs and the newest is taken
+- **GIVEN** several candidate PRDs
+- **WHEN** the proposal step runs
+- **THEN** it takes the most recently updated one, names it, and lists the others so the user can switch
+
+#### Scenario: User's words point to none
+- **GIVEN** several candidate PRDs
+- **WHEN** the user's words point to none of them
+- **THEN** the proposal step asks which one to use
+
+#### Scenario: PRD fields set only after a yes
+- **WHEN** the proposal is created
+- **THEN** the PRD's `change` field is set to the new change's name and its status moves to `Building` only after the user confirms
 
 ### Requirement: Status changes need the user
 The kit SHALL NOT change a PRD's status, or any other content, without the user's confirmation. A suggested status change, for example `Shipped` after the change is archived, SHALL be offered and applied only on a yes.
@@ -120,7 +179,7 @@ Ties are broken by slug.
 - **THEN** PRDs are ordered by file modification time, newest first
 
 ### Requirement: Shape offered for screens
-When a PRD is drafted or updated in a web-ui project (build-readiness "Web-ui project") and it touches a screen, the kit SHALL offer `/impeccable shape` once for that PRD. On a yes, the confirmed brief SHALL be proposed for the PRD's "UX notes and assets" section and written only on the user's yes, like any section update. The kit SHALL NOT run `shape` without the user's yes, and SHALL NOT offer it again for the same PRD after a no. The answer SHALL be kept in the PRD's frontmatter as `shape: done` or `shape: declined`, set through the helper like the other fields.
+When a PRD is drafted or updated in a web-ui project (build-readiness "Web-ui project") and it touches a screen, the kit SHALL offer `/impeccable shape` once for that PRD. The kit SHALL NOT run `shape` without the user's yes, and SHALL NOT offer it again for the same PRD after a no.
 
 #### Scenario: Screen in a web-ui project
 - **GIVEN** a web-ui project, and a PRD whose requirements describe a board screen
@@ -136,6 +195,15 @@ When a PRD is drafted or updated in a web-ui project (build-readiness "Web-ui pr
 - **GIVEN** I said no to the `shape` offer for a PRD
 - **WHEN** I update that PRD later
 - **THEN** the offer isn't repeated
+
+#### Scenario: Brief written like a section update
+- **GIVEN** the user said yes to `shape`
+- **WHEN** the brief is confirmed
+- **THEN** it is proposed for the PRD's "UX notes and assets" section and written only on the user's yes, like any section update
+
+#### Scenario: Answer kept in the frontmatter
+- **WHEN** the user answers the `shape` offer
+- **THEN** the answer is kept in the PRD's frontmatter as `shape: done` or `shape: declined`, set through the helper like the other fields
 
 ### Requirement: PRD parts
 A PRD SHALL be able to have parts: a parent `prds/<slug>.md` and part files `prds/<slug>/<part>.md`, each with frontmatter `part-of: <slug>` plus the usual PRD fields. A part SHALL be named `<slug>/<part>` in every kit output. Each part SHALL have its own status and `change`. A PRD with no parts SHALL behave exactly as before.

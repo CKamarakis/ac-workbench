@@ -6,20 +6,7 @@ Checks a change before it is closed, sized to the project: hard failures (failin
 ## Requirements
 
 ### Requirement: Verify a change
-The verify step SHALL run for one OpenSpec change and SHALL produce a report at `<change folder>/verify.md`. The report SHALL include:
-- the date and the commit it ran at;
-- the test commands it ran and their result;
-- the findings recorded from `/security-review` and `/code-review` on the change's files;
-- the scenario-to-test check: the change's scenarios without a matching test;
-- when the change's safeguards include it, the review against the spec and its findings;
-- a docs-sync section: when the docs were last updated and the code commits since, the items proposed, written, declined or left out, and unplanned dependencies;
-- the number of open decisions in the change's decision record, and the date of the oldest;
-- every result marked **HARD** or **ADVISORY**;
-- an overall result: `pass`, `fail` or `overridden`.
-
-The test commands come from the project type's test policy (see the toolkit-registry requirement). The security and code reviews are run by the agent in the session, and their findings are recorded through the verify script, never typed into the report by hand. The docs-sync section and open decisions SHALL be ADVISORY.
-
-If the change already has a `verify.md` the kit didn't write, verify SHALL keep it as `verify-earlier.md` instead of overwriting it, and SHALL list it as an ADVISORY item.
+The verify step SHALL run for one OpenSpec change and SHALL write a report at `<change folder>/verify.md` that marks every result **HARD** or **ADVISORY** and gives an overall result: `pass`, `fail` or `overridden`.
 
 #### Scenario: All green
 - **WHEN** the policy's tests pass and the reviews record no high-severity finding
@@ -39,8 +26,31 @@ If the change already has a `verify.md` the kit didn't write, verify SHALL keep 
 - **WHEN** verify runs
 - **THEN** that file is renamed to `verify-earlier.md` unchanged, and the report lists it as an advisory item to read
 
+#### Scenario: What the report holds
+- **WHEN** verify writes `verify.md`
+- **THEN** the report includes the date and the commit it ran at, and the test commands it ran and their result
+- **AND** it includes the findings recorded from `/security-review` and `/code-review` on the change's files
+- **AND** it includes the scenario-to-test check: the change's scenarios without a matching test
+- **AND** when the change's safeguards include it, it includes the review against the spec and its findings
+- **AND** it includes a docs-sync section: when the docs were last updated and the code commits since, the items proposed, written, declined or left out, and unplanned dependencies
+- **AND** it includes the number of open decisions in the change's decision record, and the date of the oldest
+
+#### Scenario: Where the tests and reviews come from
+- **WHEN** verify runs
+- **THEN** the test commands come from the project type's test policy (see the toolkit-registry requirement)
+- **AND** the security and code reviews are run by the agent in the session, and their findings are recorded through the verify script, never typed into the report by hand
+
+#### Scenario: Docs sync and open decisions are advisory
+- **WHEN** the report lists the docs-sync section and the open decisions
+- **THEN** both are ADVISORY
+
+#### Scenario: Earlier report kept, never overwritten
+- **GIVEN** the change already has a `verify.md` the kit didn't write
+- **WHEN** verify runs
+- **THEN** verify keeps it as `verify-earlier.md` instead of overwriting it, and lists it as an ADVISORY item
+
 ### Requirement: Hard failures and overrides
-A failing required test command, a required test command that is missing (where the policy requires one), and a high-severity security finding SHALL be HARD. When the change's Safeguards choose medium security findings blocking (recommended when a dimension is rated high), a medium-severity security finding SHALL also be HARD. Everything else (changed files without tests, scenarios without tests, review comments, spec-review findings, lower-severity findings, browser checks) SHALL be ADVISORY. A HARD item SHALL block until it is fixed and verify passes on a re-run, or until the user overrides it. A fixed review finding SHALL be marked resolved with a note (for example the commit), so the re-run no longer counts it. An override SHALL record the user's reason and the date in the report, and SHALL set the result to `overridden`. The agent SHALL NOT override on its own.
+A failing required test command, a required test command that is missing (where the policy requires one), and a high-severity security finding SHALL be HARD, and everything else SHALL be ADVISORY. A HARD item SHALL block until it is fixed and verify passes on a re-run, or until the user overrides it.
 
 #### Scenario: Override with a reason
 - **WHEN** a high-severity finding is a known false positive and the user says to override it, with a reason
@@ -60,6 +70,24 @@ A failing required test command, a required test command that is missing (where 
 - **WHEN** the security review records a medium-severity finding
 - **THEN** the finding is HARD and the result is `fail` until it is fixed or overridden
 
+#### Scenario: What counts as advisory
+- **WHEN** the items are changed files without tests, scenarios without tests, review comments, spec-review findings, lower-severity findings or browser checks
+- **THEN** each of them is ADVISORY
+
+#### Scenario: When medium findings block
+- **WHEN** a dimension of the change is rated high
+- **THEN** choosing medium security findings blocking in the change's Safeguards is recommended
+- **AND** only when the Safeguards choose it does a medium-severity security finding become HARD
+
+#### Scenario: Fixed review finding no longer counts
+- **WHEN** a review finding is fixed
+- **THEN** it is marked resolved with a note (for example the commit), so the re-run no longer counts it
+
+#### Scenario: Only the user overrides
+- **WHEN** a HARD item is open and the user hasn't said to override it
+- **THEN** the agent doesn't override it on its own
+- **AND** any override records the user's reason and the date in the report, and sets the result to `overridden`
+
 ### Requirement: Changed files without tests (advisory)
 The verify step SHALL list source files changed by the change (against the commit the change started from, or the main branch) that have no matching test file by name, and that no test file changed in the same change names (an import or a path). This SHALL be advisory, and SHALL NOT require a coverage tool.
 
@@ -73,7 +101,7 @@ The verify step SHALL list source files changed by the change (against the commi
 - **THEN** the report lists `src/lib/third.ts` under advisory, and not `src/lib/other.ts`
 
 ### Requirement: Archive gate
-In a kit project (one with `.claude/kit.json`), archiving a change with `openspec archive` SHALL be blocked when the change has no `verify.md`, or its result is `fail`, and the block SHALL tell the agent why and what to run. A result of `pass` or `overridden` SHALL let the archive go ahead. When the archive goes ahead and the change has open decisions, the gate SHALL tell the agent how many are open and since when, so it can tell the user, and SHALL NOT block for them. Outside kit projects, the gate SHALL do nothing.
+In a kit project (one with `.claude/kit.json`), archiving a change with `openspec archive` SHALL be blocked when the change has no `verify.md` or its result is `fail`, and SHALL go ahead when the result is `pass` or `overridden`.
 
 #### Scenario: Archive without verify
 - **WHEN** the agent runs `openspec archive add-x` and `openspec/changes/add-x/verify.md` does not exist
@@ -91,6 +119,19 @@ In a kit project (one with `.claude/kit.json`), archiving a change with `openspe
 #### Scenario: Not a kit project
 - **WHEN** the project has no `.claude/kit.json`
 - **THEN** the gate lets every command through
+
+#### Scenario: Archive after a failed verify
+- **WHEN** `verify.md` has result `fail` and the agent runs `openspec archive`
+- **THEN** the command is blocked, and the block tells the agent why and what to run
+
+#### Scenario: Archive after an override
+- **WHEN** `verify.md` has result `overridden`
+- **THEN** the archive runs normally
+
+#### Scenario: Open decisions never block
+- **WHEN** the archive goes ahead and the change has open decisions
+- **THEN** the gate tells the agent how many are open and since when, so it can tell the user
+- **AND** the gate doesn't block for them
 
 ### Requirement: Opt-in pre-push tests
 The verify skill SHALL offer, only when the user asks, to install a git pre-push hook in the project that runs the policy's required test command and stops the push when it fails. It SHALL NOT install it by default, and SHALL NOT overwrite an existing pre-push hook.
@@ -118,7 +159,7 @@ For each of the security review and the code review, the report SHALL record how
 - **THEN** the report lists "security review not recorded (did it run?)" under advisory
 
 ### Requirement: On-demand browser check
-The verify step SHALL run a browser check only when the user asks for one. In a web-ui project, when the change adds a page or route file or new input handling (pointer, touch, key, wheel, gesture, paste, mouse, drag or drop handlers), and no browser check is recorded at the current commit, the report SHALL include one ADVISORY item recommending one and naming what it found; otherwise a default verify SHALL list no browser-check item. When the user asks, the agent SHALL drive the running app with the browser tool (Playwright CLI) through the flows the change touches, including pages behind login, and SHALL record the outcome in the report: one result (`pass` or `issues`), each issue found as an ADVISORY item, the screenshot paths, and the date. A browser check SHALL never make an item HARD.
+The verify step SHALL run a browser check only when the user asks for one, and a browser check SHALL never make an item HARD.
 
 #### Scenario: Default verify
 - **WHEN** `/kit:verify` runs, the user did not ask for a browser check, and the change adds no page and no input handling
@@ -141,6 +182,20 @@ The verify step SHALL run a browser check only when the user asks for one. In a 
 #### Scenario: Issues never block
 - **WHEN** the browser check finds an overlapping close button
 - **THEN** the item is ADVISORY, and the verify result is unchanged by it
+
+#### Scenario: When a browser check is worth recommending
+- **GIVEN** a web-ui project
+- **WHEN** the change adds a page or route file or new input handling (pointer, touch, key, wheel, gesture, paste, mouse, drag or drop handlers), and no browser check is recorded at the current commit
+- **THEN** the report includes one ADVISORY item recommending a browser check and naming what it found
+
+#### Scenario: Nothing to recommend
+- **WHEN** none of those cases applies
+- **THEN** a default verify lists no browser-check item
+
+#### Scenario: User asks for a browser check
+- **WHEN** the user asks for a browser check
+- **THEN** the agent drives the running app with the browser tool (Playwright CLI) through the flows the change touches, including pages behind login
+- **AND** it records the outcome in the report: one result (`pass` or `issues`), each issue found as an ADVISORY item, the screenshot paths, and the date
 
 ### Requirement: Docs page rebuild at archive
 In a kit project, when the archive gate lets an archive go ahead, it SHALL also tell the agent to suggest `/kit:close` after the spec sync, which rebuilds the docs page when the project has a `knowledge/docs/` folder. When the project's `openspec/config.yaml` holds the kit's close action, the message SHALL say to suggest it only if OpenSpec's archive workflow didn't already offer it (a plain `openspec archive` runs no actions). It SHALL NOT block for this.
@@ -201,7 +256,7 @@ For every change, verify SHALL list each scenario in the change's delta specs an
 - **THEN** the scenario counts as tested by that file
 
 ### Requirement: Review against the spec
-When the change's Safeguards include the review against the spec, verify SHALL run a read-only reviewer in a fresh context that receives the change's delta specs, tasks and diff, and reports where the built logic doesn't do what a requirement or scenario says. Each finding SHALL name the scenario or requirement and the file. Findings SHALL be ADVISORY. The reviewer SHALL NOT edit files. When the Safeguards choose edge-case probes, the same reviewer SHALL also propose them (inputs the scenarios don't name, such as empty, limits and bad input), listed as ADVISORY.
+When the change's Safeguards include the review against the spec, verify SHALL run a read-only reviewer in a fresh context that reports where the built logic doesn't do what a requirement or scenario says, and its findings SHALL be ADVISORY.
 
 #### Scenario: Logic differs from a scenario
 - **GIVEN** a scenario says the reminder fires after 30 days, and the code compares with 3 days
@@ -212,6 +267,16 @@ When the change's Safeguards include the review against the spec, verify SHALL r
 - **WHEN** the change's Safeguards don't include the review against the spec
 - **THEN** verify doesn't run it, and the report says it wasn't chosen
 
+#### Scenario: What the reviewer gets and gives
+- **WHEN** the review against the spec runs
+- **THEN** the reviewer receives the change's delta specs, tasks and diff
+- **AND** each finding names the scenario or requirement and the file
+- **AND** the reviewer doesn't edit files
+
+#### Scenario: Edge-case probes
+- **WHEN** the change's Safeguards choose edge-case probes
+- **THEN** the same reviewer also proposes them (inputs the scenarios don't name, such as empty, limits and bad input), listed as ADVISORY
+
 ### Requirement: User's OK before merge on high-risk changes
 When the change's Safeguards choose it (recommended when a dimension is rated high), the report SHALL include an item "your OK before merge", which stays open until the user gives it and verify records it with the date. It SHALL NOT block the archive; it SHALL be shown at archive like an open decision.
 
@@ -221,7 +286,7 @@ When the change's Safeguards choose it (recommended when a dimension is rated hi
 - **THEN** the report shows the OK with its date
 
 ### Requirement: UI review at verify
-When the change's Safeguards include `ui-review`, verify SHALL run `/impeccable critique` and `/impeccable audit` on the UI the change touches, and record each finding in `verify.md` as ADVISORY, with a link to Impeccable's own report under `.impeccable/critique/` when one was written. The report SHALL record how the UI review ran (`ran`, `substitute` or `skipped` with a note), and a chosen UI review that isn't recorded SHALL appear as an advisory item. When the project has no `PRODUCT.md` or no `DESIGN.md`, verify SHALL offer `/impeccable init` or `/impeccable document` before the review and list the missing file as advisory. When `ui-review` isn't chosen, the report SHALL say so.
+When the change's Safeguards include `ui-review`, verify SHALL run `/impeccable critique` and `/impeccable audit` on the UI the change touches, and record each finding in `verify.md` as ADVISORY.
 
 #### Scenario: Chosen and run
 - **GIVEN** the Safeguards include `ui-review`
@@ -251,6 +316,19 @@ When the change's Safeguards include `ui-review`, verify SHALL run `/impeccable 
 #### Scenario: UI review not chosen
 - **WHEN** the Safeguards don't include `ui-review`
 - **THEN** verify doesn't run it, and the report says it wasn't chosen
+
+#### Scenario: Link to Impeccable's report
+- **WHEN** Impeccable wrote its own report under `.impeccable/critique/`
+- **THEN** the findings in `verify.md` link to it
+
+#### Scenario: How the UI review ran
+- **WHEN** verify records the UI review
+- **THEN** the report records how it ran (`ran`, `substitute` or `skipped` with a note)
+
+#### Scenario: Product or design context missing
+- **GIVEN** the Safeguards include `ui-review`, and the project has no `PRODUCT.md` or no `DESIGN.md`
+- **WHEN** verify runs
+- **THEN** verify offers `/impeccable init` or `/impeccable document` before the review, and lists the missing file as advisory
 
 ### Requirement: Test command time limit
 Verify SHALL stop a test command that runs longer than 15 minutes. A stopped command SHALL be reported as having run out of time, never as failed, with a message that says it is not a test failure and names the file to edit to raise the limit. It keeps the level a failure would have: HARD when the policy requires the command, ADVISORY when it is optional.

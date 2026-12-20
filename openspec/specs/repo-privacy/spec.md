@@ -1,7 +1,7 @@
 # repo-privacy Specification
 
 ## Purpose
-TBD - created by archiving change public-repo-scrub. Update Purpose after archive.
+Keeps real projects private in a public repo: real names, features and paths are blocked at commit, in files, images and worktrees, and test projects are called "Acme".
 
 ## Requirements
 

@@ -6,13 +6,7 @@ A dependable, optional project roadmap: a fixed layout of one file per milestone
 ## Requirements
 
 ### Requirement: Roadmap layout
-A project's roadmap SHALL live in `<knowledge>/roadmaps/`:
-- `roadmap.md`: north star, principles, the milestone order as a list of IDs, Now, and Waiting on you;
-- `milestones/<id>-<slug>.md`: one file per planned, active or paused milestone, with frontmatter `id`, `title` and `status` (and an optional `checkpoint`), a one-line goal, a task list where each task is a line `- [ ] T<n> <text>`, `- [x] T<n> <text>` or `- [x] T<n> <text> (done <YYYY-MM-DD>)` or, for a dropped task, `- [-] T<n> <text> (dropped <YYYY-MM-DD>: <reason>)`, links to its notes, PRD and change, and at most one `Resume:` line under its Notes;
-- `done/`: milestone files whose status is `done` or `dropped`, kept whole;
-- `drift-log.md`: drift entries, each with date, what, why, on-plan alternative, impact and decided by; entries are only ever added.
-
-Status SHALL be one of `planned`, `active`, `paused`, `done`, `dropped`. IDs SHALL never change and SHALL never be reused. The order SHALL be kept only in `roadmap.md`, separate from the IDs.
+A project's roadmap SHALL live in `<knowledge>/roadmaps/` as `roadmap.md`, one file per milestone under `milestones/`, a `done/` folder and `drift-log.md`. Milestone IDs SHALL never change and SHALL never be reused, and the order SHALL be kept only in `roadmap.md`, separate from the IDs.
 
 #### Scenario: Milestone file shape
 - **GIVEN** a milestone "Acme proof" with ID `M12`
@@ -23,6 +17,32 @@ Status SHALL be one of `planned`, `active`, `paused`, `done`, `dropped`. IDs SHA
 - **GIVEN** the order `M12, M13`
 - **WHEN** the user moves `M13` before `M12`
 - **THEN** only the order list in `roadmap.md` changes, and both IDs and file names stay the same
+
+#### Scenario: What roadmap.md holds
+- **WHEN** `roadmap.md` is written
+- **THEN** it holds the north star, principles, the milestone order as a list of IDs, Now, and Waiting on you
+
+#### Scenario: What a milestone file holds
+- **WHEN** a milestone is planned, active or paused
+- **THEN** it has a file `milestones/<id>-<slug>.md` with frontmatter `id`, `title` and `status` (and an optional `checkpoint`), a one-line goal, a task list, links to its notes, PRD and change, and at most one `Resume:` line under its Notes
+
+#### Scenario: Task line shapes
+- **WHEN** a task is written in a milestone file
+- **THEN** it is a line `- [ ] T<n> <text>`, `- [x] T<n> <text>` or `- [x] T<n> <text> (done <YYYY-MM-DD>)`
+- **AND** a dropped task is a line `- [-] T<n> <text> (dropped <YYYY-MM-DD>: <reason>)`
+
+#### Scenario: Allowed statuses
+- **WHEN** a milestone's status is set
+- **THEN** it is one of `planned`, `active`, `paused`, `done`, `dropped`
+
+#### Scenario: Finished milestones kept whole
+- **WHEN** a milestone's status is `done` or `dropped`
+- **THEN** its file goes in `done/`, kept whole
+
+#### Scenario: Drift log entries
+- **WHEN** a drift entry is recorded
+- **THEN** `drift-log.md` gains an entry with date, what, why, on-plan alternative, impact and decided by
+- **AND** entries are only ever added
 
 ### Requirement: Roadmap is optional
 A project without `<knowledge>/roadmaps/roadmap.md` SHALL work with every kit command as before. No command other than `/kit:roadmap` SHALL ask for or create a roadmap; the starter only mentions it.
@@ -38,11 +58,7 @@ A project without `<knowledge>/roadmaps/roadmap.md` SHALL work with every kit co
 - **THEN** it says there is no roadmap here and that it's optional, and exits without an error
 
 ### Requirement: Roadmap check warns and never blocks
-The roadmap check SHALL report findings in two groups and SHALL NOT block any step, including a release:
-- **broken**, shown first: a missing `##` heading (North star, Principles, Order, Now, Waiting on you); a milestone file missing `id`, `title` or `status`, or with unreadable frontmatter; an unknown status; a duplicate ID; an order line not in the shape `- <ID>`, an ID in the order without a file, or a milestone file missing from the order; a task line in the wrong shape, or a task number used twice; an `active` milestone with no tasks; a Waiting-on-you item not in the shape `- [<ID>|general] <question> (proposed YYYY-MM-DD)`, or naming an unknown milestone;
-- **tidy-up**: `roadmap.md` over 150 lines, or a line in it over 300 characters; Now longer than 5 lines; a `done` or `dropped` milestone still in `milestones/`; a stale Now.
-
-Each finding SHALL name the file (and line where there is one) and the fix. A roadmap with no findings SHALL report that it is in good condition.
+The roadmap check SHALL report findings in two groups, **broken** shown first and then **tidy-up**, and SHALL NOT block any step, including a release. Each finding SHALL name the file (and line where there is one) and the fix.
 
 #### Scenario: Broken milestone
 - **GIVEN** `milestones/m13-release-prep.md` has no `status`
@@ -74,6 +90,34 @@ Each finding SHALL name the file (and line where there is one) and the fix. A ro
 - **WHEN** the check runs
 - **THEN** it reports the line under broken with the fix "move this text out of ## Order (for example under North star); Order holds only milestone IDs", not "write it as `- <ID>`"
 
+#### Scenario: Broken roadmap headings
+- **WHEN** `roadmap.md` is missing a `##` heading (North star, Principles, Order, Now, Waiting on you)
+- **THEN** the check reports it under broken
+
+#### Scenario: Broken milestone files
+- **WHEN** a milestone file is missing `id`, `title` or `status`, has unreadable frontmatter or an unknown status, or two milestones share an ID
+- **THEN** the check reports it under broken
+
+#### Scenario: Broken order
+- **WHEN** an order line isn't in the shape `- <ID>`, an ID in the order has no file, or a milestone file is missing from the order
+- **THEN** the check reports it under broken
+
+#### Scenario: Broken tasks
+- **WHEN** a task line is in the wrong shape, a task number is used twice, or an `active` milestone has no tasks
+- **THEN** the check reports it under broken
+
+#### Scenario: Broken waiting item
+- **WHEN** a Waiting-on-you item isn't in the shape `- [<ID>|general] <question> (proposed YYYY-MM-DD)`, or names an unknown milestone
+- **THEN** the check reports it under broken
+
+#### Scenario: Tidy-up findings
+- **WHEN** `roadmap.md` is over 150 lines or has a line over 300 characters, Now is longer than 5 lines, a `done` or `dropped` milestone is still in `milestones/`, or Now is stale
+- **THEN** the check reports it under tidy-up
+
+#### Scenario: Roadmap in good condition
+- **WHEN** the check finds nothing
+- **THEN** it reports that the roadmap is in good condition
+
 ### Requirement: Stale Now and unplanned work
 The check SHALL report Now as stale only when an OpenSpec change was archived, or a branch was merged into the current branch, after the last commit that changed `roadmap.md`: the moments Now should be updated. Ordinary commits SHALL NOT make Now stale. It SHALL list as unplanned work each active OpenSpec change that no milestone links to. Branches are not checked (decided 2026-10-17; revisit with parallel work).
 
@@ -103,9 +147,7 @@ The check SHALL report Now as stale only when an OpenSpec change was archived, o
 - **THEN** it notes in plain words that it can't check whether Now is out of date until `roadmap.md` is committed
 
 ### Requirement: Waiting on you by relevance
-Each pending decision in `roadmap.md` SHALL name the milestone it belongs to, or `general`, and the date it was proposed. The current milestone SHALL be the first `active` one in the order or, when none is active, the first one in the order that is not `done` or `dropped`. The report SHALL show under **Blocking now** the decisions of the current milestone and of the next not-finished one after it, plus `general` ones; all others SHALL be shown as a count under **Later** and listed in full in the report. Decisions SHALL NOT be flagged or sorted by age.
-
-When the user answers a decision, it SHALL leave `roadmap.md` and a drift-log entry SHALL record the date, the question, the answer and who decided, so no decision is lost.
+Each pending decision in `roadmap.md` SHALL name the milestone it belongs to, or `general`, and the date it was proposed. The report SHALL show the decisions that matter now under **Blocking now** and the rest under **Later**, and SHALL NOT flag or sort decisions by age.
 
 #### Scenario: No active milestone
 - **GIVEN** the order `M12, M13, M14`, all `planned`, and decisions for `M12` and `M14`
@@ -131,6 +173,19 @@ When the user answers a decision, it SHALL leave `roadmap.md` and a drift-log en
 - **GIVEN** a decision proposed 40 days ago for a later milestone
 - **WHEN** the user asks for the report
 - **THEN** it is counted under Later with its date, and nothing marks it as old
+
+#### Scenario: Which milestone is current
+- **WHEN** the report works out the current milestone
+- **THEN** it is the first `active` one in the order or, when none is active, the first one in the order that is not `done` or `dropped`
+
+#### Scenario: What goes under Blocking now and Later
+- **WHEN** the report shows the pending decisions
+- **THEN** Blocking now holds the decisions of the current milestone and of the next not-finished one after it, plus `general` ones
+- **AND** all others are shown as a count under Later and listed in full in the report
+
+#### Scenario: No decision is lost
+- **WHEN** the user answers a decision
+- **THEN** it leaves `roadmap.md`, and a drift-log entry records the date, the question, the answer and who decided
 
 ### Requirement: Roadmap skill writes only on a yes
 `/kit:roadmap` SHALL create a roadmap, add a milestone, add tasks to it, start or pause one, finish or drop one, tick a task, add a drift entry, link notes, a PRD or a change, and update Now. Each write SHALL be shown first and applied only on the user's yes. Only the user SHALL change order or scope. After every write the skill SHALL run the check and show any broken finding with its fix.
@@ -174,7 +229,7 @@ When a PRD or OpenSpec change is made for a milestone, the skill SHALL offer to 
 - **THEN** the skill offers to tick `T1` and update Now
 
 ### Requirement: Roadmap report
-On request, the skill SHALL show a short report: the milestones in order with ID, title, status and the tasks left (or "n of m done"), Now, and Waiting on you. Broken findings, if any, SHALL be listed at the top. After Waiting on you, the report SHALL add one line for tidy-up findings and one for unplanned work when there are any, and SHALL mark the current milestone. When the project has open loose ends, the report SHALL end with one line giving their count and pointing to `/kit:loose-ends`; loose ends SHALL NOT be listed in the roadmap itself.
+On request, the skill SHALL show a short report: the milestones in order with ID, title, status and the tasks left (or "n of m done"), Now, and Waiting on you, with the current milestone marked.
 
 #### Scenario: Report
 - **GIVEN** a roadmap with `M12` planned and 1 of 5 tasks done
@@ -194,6 +249,19 @@ On request, the skill SHALL show a short report: the milestones in order with ID
 #### Scenario: No open loose ends
 - **WHEN** the project has no open loose ends
 - **THEN** the report has no loose ends line
+
+#### Scenario: Broken findings at the top
+- **WHEN** the check has broken findings
+- **THEN** they are listed at the top of the report
+
+#### Scenario: Tidy-up and unplanned work lines
+- **WHEN** there are tidy-up findings or unplanned work
+- **THEN** after Waiting on you the report adds one line for tidy-up findings and one for unplanned work
+
+#### Scenario: Loose ends stay out of the roadmap
+- **WHEN** the project has open loose ends
+- **THEN** the report ends with one line giving their count and pointing to `/kit:loose-ends`
+- **AND** loose ends are not listed in the roadmap itself
 
 ### Requirement: Roadmap writes never lose the user's text
 A roadmap write SHALL NOT drop or replace text the user wrote. Adding a milestone or changing the order SHALL keep every line under `## Order` that isn't a milestone ID, where it was. Answering a waiting decision SHALL require a non-empty answer; without one, the write SHALL fail with an error and change no file.

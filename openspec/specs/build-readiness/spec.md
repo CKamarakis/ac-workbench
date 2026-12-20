@@ -6,13 +6,7 @@ Catches the decisions a change still needs before the build starts, asks the use
 ## Requirements
 
 ### Requirement: Readiness check
-The readiness check SHALL run for one OpenSpec change whose planning artifacts are complete. It SHALL read the change's proposal, specs, design and tasks, and the PRD the proposal links to, if any. It SHALL list:
-- **gaps**: behaviors with no scenario (empty, error, loading, permission and limit cases, UI states and copy, data shape), and vague or unfinished wording (`TBD`, `TODO`, "etc.", "fast", "nice", question marks in requirements);
-- **differences**: places where the PRD, the specs and the design disagree;
-- **points to confirm**: key assumptions and high-impact behaviors that look decided but that the user should check;
-- **new tools**: dependencies the change plans to add (see "New-tool check").
-
-Each item SHALL say where it was found. The check SHALL NOT edit the change's artifacts unless the user picks an answer for that item.
+The readiness check SHALL run for one OpenSpec change whose planning artifacts are complete and list its gaps, differences, points to confirm and new tools, each with where it was found. It SHALL NOT edit the change's artifacts unless the user picks an answer for that item.
 
 #### Scenario: Missing error case
 - **GIVEN** a change whose spec covers uploading an image but has no scenario for a failed upload
@@ -29,8 +23,37 @@ Each item SHALL say where it was found. The check SHALL NOT edit the change's ar
 - **WHEN** the user runs the readiness check
 - **THEN** it says planning isn't complete, names the next artifact, and checks nothing
 
+#### Scenario: What the check reads
+- **WHEN** the readiness check runs
+- **THEN** it reads the change's proposal, specs, design and tasks, and the PRD the proposal links to, if any
+
+#### Scenario: Behavior with no scenario
+- **WHEN** a behavior has no scenario (empty, error, loading, permission and limit cases, UI states and copy, data shape)
+- **THEN** the readiness check lists it as a gap
+
+#### Scenario: Vague wording
+- **WHEN** the wording is vague or unfinished (`TBD`, `TODO`, "etc.", "fast", "nice", question marks in requirements)
+- **THEN** the readiness check lists it as a gap
+
+#### Scenario: Differences listed
+- **WHEN** the PRD, the specs and the design disagree somewhere
+- **THEN** the readiness check lists that place as a difference
+
+#### Scenario: Points to confirm listed
+- **WHEN** a key assumption or a high-impact behavior looks decided but the user should check it
+- **THEN** the readiness check lists it as a point to confirm
+
+#### Scenario: New tools listed
+- **WHEN** the change plans to add a dependency
+- **THEN** the readiness check lists it as a new tool, as described in "New-tool check"
+
+#### Scenario: Each item says where it was found
+- **WHEN** the readiness check lists any item
+- **THEN** the item says where it was found
+- **AND** the change's artifacts stay unedited for that item until the user picks an answer
+
 ### Requirement: Decisions asked in one batch
-The readiness check SHALL show its items before anything else, with their count. Each item SHALL be offered as a question with two to four options, one marked as recommended, and SHALL always allow "Later". The questions SHALL be asked together, not one at a time during the build. When the user picks an answer, the agent SHALL write it into the change: a behavior as a spec scenario, a decision with its reason into `design.md`. When the user picks "Later", nothing in the change SHALL be edited for that item.
+The readiness check SHALL ask all its items together as one batch of questions, not one at a time during the build. When the user picks an answer, the agent SHALL write it into the change, and when the user picks "Later", nothing in the change SHALL be edited for that item.
 
 #### Scenario: Answer written into the spec
 - **GIVEN** a gap item about failed uploads, with the recommended option "Show a broken-image tile"
@@ -41,6 +64,23 @@ The readiness check SHALL show its items before anything else, with their count.
 - **WHEN** the user picks "Later" for an item
 - **THEN** the item is recorded as open with today's date, and no artifact changes
 
+#### Scenario: Items shown first
+- **WHEN** the readiness check has items
+- **THEN** it shows them before anything else, with their count
+
+#### Scenario: Options for each item
+- **WHEN** an item is offered
+- **THEN** it is a question with two to four options, one marked as recommended
+- **AND** "Later" is always one of the choices
+
+#### Scenario: Behavior answer
+- **WHEN** the user's answer is a behavior
+- **THEN** the agent writes it into the change as a spec scenario
+
+#### Scenario: Decision answer
+- **WHEN** the user's answer is a decision
+- **THEN** the agent writes it into `design.md` with its reason
+
 ### Requirement: Readiness never blocks
 The readiness check SHALL only warn. It SHALL end by saying the build can go ahead, and how many decisions are still open. No kit hook or skill SHALL stop `/openspec-apply-change` because of the readiness check or open decisions.
 
@@ -50,16 +90,7 @@ The readiness check SHALL only warn. It SHALL end by saying the build can go ahe
 - **THEN** the apply runs
 
 ### Requirement: Decision record
-Each change SHALL have at most one decision record, `decisions.md` in the change folder, created on first use. Entries SHALL be added and updated only through the kit's script, never by hand. Each entry SHALL have:
-- an id;
-- a kind: `gap`, `difference`, `confirm`, `new-tool`, `unplanned-tool`, `behavior`, or `decision`;
-- the question or finding, and where it came from;
-- the options and the recommended one, when there are options;
-- a status: `open`, `decided` or `later`;
-- the answer and where it was written, once decided;
-- the date of each change of status.
-
-`later` SHALL count as open everywhere open decisions are counted.
+Each change SHALL have at most one decision record, `decisions.md` in the change folder, created on first use, and its entries SHALL be added and updated only through the kit's script, never by hand. `later` SHALL count as open everywhere open decisions are counted.
 
 #### Scenario: Record created
 - **GIVEN** a change with no `decisions.md`
@@ -71,8 +102,22 @@ Each change SHALL have at most one decision record, `decisions.md` in the change
 - **WHEN** the user answers it on 2026-10-14
 - **THEN** the item is `decided`, with the answer, where it was written, and both dates
 
+#### Scenario: What an entry holds
+- **WHEN** an entry is written to `decisions.md`
+- **THEN** it has an id and a kind: `gap`, `difference`, `confirm`, `new-tool`, `unplanned-tool`, `behavior`, or `decision`
+- **AND** it has the question or finding, and where it came from
+- **AND** it has the options and the recommended one, when there are options
+- **AND** it has a status: `open`, `decided` or `later`
+- **AND** once decided, it has the answer and where it was written
+- **AND** it has the date of each change of status
+
+#### Scenario: Later counted as open
+- **GIVEN** a change with one item `open` and one item `later`
+- **WHEN** the kit counts its open decisions
+- **THEN** the count is 2
+
 ### Requirement: New-tool check
-The readiness check SHALL compare the tools the change plans to add (from its design and tasks) with the project's existing dependencies (`package.json` dependencies and devDependencies) and, when the project has one, with the tools inventory (`knowledge/docs/tools.md`), using the inventory's stated purposes. For each planned tool, it SHALL say whether an existing dependency already covers the same purpose, and SHALL offer to reuse it (recommended when one exists) or to add the new one. A tool kept as new SHALL have its reason written into `design.md`. A project without `package.json` SHALL get a one-line note that the tool check was skipped.
+For each tool the change plans to add, the readiness check SHALL say whether an existing dependency already covers the same purpose, and SHALL offer to reuse it (recommended when one exists) or to add the new one. A tool kept as new SHALL have its reason written into `design.md`.
 
 #### Scenario: Overlapping tool
 - **GIVEN** the project already depends on `@dnd-kit/core`
@@ -87,6 +132,16 @@ The readiness check SHALL compare the tools the change plans to add (from its de
 - **GIVEN** `tools.md` lists TipTap under "Rich text" for Stickies
 - **WHEN** a change's design plans to add another rich-text editor
 - **THEN** the `new-tool` item names TipTap, says the inventory already has it for rich text, and recommends reusing it
+
+#### Scenario: What the tool check compares
+- **WHEN** the readiness check looks at the change's design and tasks for the tools it plans to add
+- **THEN** it compares them with the project's `package.json` dependencies and devDependencies
+- **AND** when the project has a tools inventory (`knowledge/docs/tools.md`), it also compares them with the inventory, using the inventory's stated purposes
+
+#### Scenario: No package.json
+- **GIVEN** a project without `package.json`
+- **WHEN** the readiness check runs
+- **THEN** it gives a one-line note that the tool check was skipped
 
 ### Requirement: Open decisions resurface
 While a change has open decisions, the next-step suggestion, the verify report and the archive step SHALL each mention how many are open and the date of the oldest one. None of them SHALL block on it.
@@ -143,7 +198,7 @@ The readiness check SHALL rate the change on three dimensions (reach, undo and s
 - **THEN** it reads which files import that module, and the reason says so
 
 ### Requirement: Web-ui project
-The kit SHALL treat a project as web-ui when its `.claude/kit.json` has `project_type: web-ui`. A type in `kit.json` SHALL win: any other type (for example `cli` or `none`) means not web-ui, whatever files exist. Only when `kit.json` names no type (or doesn't exist) SHALL files decide: Impeccable installed (`.claude/skills/impeccable`), or a web app's config file at the root (the same list `/kit:start` uses: `next`, `vite`, `astro`, `svelte`, `nuxt`). The same rule SHALL decide the `shape` offer, the `ui-review` safeguard and the UI gap check.
+The kit SHALL treat a project as web-ui when its `.claude/kit.json` has `project_type: web-ui`, and a type in `kit.json` SHALL always win over files. Only when `kit.json` names no type SHALL files decide. The same rule SHALL decide the `shape` offer, the `ui-review` safeguard and the UI gap check.
 
 #### Scenario: Type in kit.json
 - **GIVEN** `.claude/kit.json` says `project_type: web-ui`
@@ -163,6 +218,25 @@ The kit SHALL treat a project as web-ui when its `.claude/kit.json` has `project
 #### Scenario: Neither
 - **WHEN** the project has no type in `kit.json`, no Impeccable and no web app config file
 - **THEN** it is not web-ui
+
+#### Scenario: Any other type
+- **GIVEN** `.claude/kit.json` names a type other than `web-ui`, for example `cli` or `none`
+- **WHEN** the kit checks the project
+- **THEN** it is not web-ui, whatever files exist
+
+#### Scenario: No kit.json
+- **GIVEN** there is no `.claude/kit.json`
+- **WHEN** the kit checks the project
+- **THEN** files decide, the same as when `kit.json` names no type
+
+#### Scenario: Web app config file, no type
+- **GIVEN** there's no `.claude/kit.json` type, and a web app's config file sits at the root (the same list `/kit:start` uses: `next`, `vite`, `astro`, `svelte`, `nuxt`)
+- **WHEN** the kit checks the project
+- **THEN** it is web-ui
+
+#### Scenario: Same rule everywhere
+- **WHEN** the kit decides the `shape` offer, the `ui-review` safeguard or the UI gap check
+- **THEN** it uses this same web-ui rule
 
 ### Requirement: UI review safeguard
 In a web-ui project, the readiness check SHALL recommend the `ui-review` safeguard when the change's `design.md` or `tasks.md` names UI files (pages, components, styles, or code that generates pages users see), with the files as the reason. A word in the text (for example "button" or "screen") SHALL NOT add it on its own. The user SHALL be able to drop it like any other safeguard, and the choice SHALL be written into the Safeguards section.

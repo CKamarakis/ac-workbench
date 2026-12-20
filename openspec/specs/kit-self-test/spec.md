@@ -54,7 +54,7 @@ After a pass, the smoke test SHALL record the current commit, the date and the o
 - **THEN** its output says the last pass was on Windows
 
 ### Requirement: Smoke-test judge
-`npm run smoke:check` SHALL list the kit files whose content differs from what the last passing smoke run saw as it started, committed or not, added or removed files included. It SHALL say "smoke test recommended" with the count, or "not needed". Kit files are the plugin's scripts, hooks, skills, templates, data and `plugin.json`, the marketplace manifest and `toolkit.yaml`. With no recorded pass it SHALL recommend a run. It SHALL exit 0 when no run is needed and non-zero when one is recommended. It SHALL use no AI.
+`npm run smoke:check` SHALL list the kit files whose content differs from what the last passing smoke run saw as it started, and say "smoke test recommended" with the count, or "not needed". It SHALL use no AI.
 
 #### Scenario: Script changed since last pass
 - **GIVEN** the last pass was at commit `abc1234` and `plugins/kit/scripts/verify.mjs` changed since
@@ -81,6 +81,23 @@ After a pass, the smoke test SHALL record the current commit, the date and the o
 - **WHEN** the user runs `npm run smoke:check`
 - **THEN** it lists `plugins/kit/scripts/verify.mjs`, as before
 - **AND** a recorded commit git no longer knows makes it recommend a run and say why
+
+#### Scenario: Which files are kit files
+- **WHEN** `npm run smoke:check` compares files
+- **THEN** it counts as kit files the plugin's scripts, hooks, skills, templates, data and `plugin.json`, the marketplace manifest and `toolkit.yaml`
+
+#### Scenario: Committed or not
+- **WHEN** a kit file differs from what the last passing run saw, whether committed or not
+- **THEN** `npm run smoke:check` lists it
+
+#### Scenario: Added or removed files
+- **WHEN** a kit file was added or removed since the last passing run
+- **THEN** `npm run smoke:check` lists it
+
+#### Scenario: Exit codes
+- **WHEN** `npm run smoke:check` finds no run is needed
+- **THEN** it exits 0
+- **AND** when it recommends a run, it exits non-zero
 
 ### Requirement: Agent checks the smoke judge on kit changes
 This repo's `CLAUDE.md` SHALL tell the agent to run `npm run smoke:check` when verifying a change that touches kit files, to tell the user what it says, and to run the smoke test before a release.

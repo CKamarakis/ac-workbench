@@ -135,6 +135,7 @@ The main flow above is all you need to build something. These skills help when y
 
 | Skill | What it does |
 |---|---|
+| `/kit:explore-record` | Save what an `/openspec-explore` decided and left open, so the PRD and the plan can build on it |
 | `/kit:report` | A short or detailed report of one change, active or archived, drafted in the chat first. Saved only if you say keep |
 | `/kit:docs` | The project's docs page, in two tabs: Capabilities (what's built, why, what's undecided, and how it looks in the pictures kept at close) and Reports. Each tab has its own search |
 
@@ -200,28 +201,6 @@ Run it once in the project folder, and again only to re-sync after a kit update.
 - It sets up git, OpenSpec, the `CLAUDE.md` workflow rules, a project context doc, the `knowledge/` folder, and the tools for that type, all for this project only.
 - Changes to files you already have are shown as diffs and need your yes.
 - Heavier tools (Superpowers) are listed as **available on demand**. They're added when a change needs them, not up front.
-
-## Skills
-
-### The main flow: from an idea to shipped
-
-This is all you need to build something. Run them in order, or start at any step. Not sure where you are? Ask `/kit:next`.
-
-| Step | Skill | What it does |
-|---|---|---|
-| 1 | `/kit:capture` | Save an idea, dictation, link or screenshot as a note |
-| 2 | `/openspec-explore` | Think it through with Claude. `/kit:explore-record` saves what you decided and left open (optional) |
-| 3 | `/kit:prd` | Draft a PRD from your notes, update it without overwriting your edits, mark it Ready. Before Ready it can get a fresh review: a new agent that hasn't seen your chat looks for holes, and you pick which findings to keep. Say "challenge this PRD" to ask for one at any time (optional) |
-| 4 | `/openspec-propose` | The plan: proposal, specs, design and tasks |
-| 5 | `/kit:ready` | Before the build: ask the open decisions in one batch, pick the build safeguards. For a web app's screens, it first shows the components you already have that fit. Never blocks |
-| 6 | `/openspec-apply-change` | Claude builds it: code and tests |
-| 7 | `/kit:verify` | Before archive: tests, security and code review, scenarios without a test, docs sync |
-| 8 | `/openspec-archive-change` | Done: the specs are updated |
-| 9 | `/kit:close` | Roadmap, docs page, report and one commit, then one question before merging back, pushing and removing the worktree. After the push, it shows the CI result |
-
-The `/openspec-*` skills come from [OpenSpec](https://github.com/Fission-AI/OpenSpec), which the kit installs and sets up.
-
-The other skills, for when you need them, are in [What else it can do](#what-else-it-can-do).
 
 ## Quality gates
 

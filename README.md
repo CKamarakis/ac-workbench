@@ -41,6 +41,15 @@ It then offers to commit this setup on its own, so it doesn't mix with your work
 
 **On Windows,** installing git or another tool may show a Windows admin prompt. Click Yes, because Claude can't click it for you.
 
+**To update to a new version,** run these in your project folder:
+```bash
+claude plugin marketplace update ac-workbench
+claude plugin update kit@ac-workbench --scope project
+```
+Then restart Claude Code, check the version with `/kit:ping`, and run `/kit:start` to re-sync. More in [Update the kit](#update-the-kit).
+
+Or just ask Claude to update the kit for you. It knows the commands, and it has been waiting all day for something to do.
+
 ## Words you'll see
 
 | Word | What it means |

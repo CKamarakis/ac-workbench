@@ -9,6 +9,7 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
   - a new package in any `package.json`. A version bump or a new script doesn't count.
   - risky code in the lines a change adds, in any code file: `child_process`, `execSync(`, `eval(`, `new Function(`, `innerHTML`, `dangerouslySetInnerHTML`, `document.write(` and similar. Removed lines, tests and Markdown don't count.
 - The report says which of these made the review needed. When none did, it says "not needed: no risky files, no new packages, no risky code".
+- The check doesn't miss changes quietly. It works whatever your git settings, with file names in other alphabets, for a project in a subfolder of its repo and on large changes. When it can't read the changes, it says so and asks for the review.
 
 ## 2.5.1 (2026-12-20)
 - **The tool list is up to date.** The kit's own entry now says it was tested at 2.5.1 (it still said 2.1.0), and OpenSpec's entry says Superpowers was dropped in 2.5.0 instead of calling its planning skills skipped. Nothing in the workflow changes.

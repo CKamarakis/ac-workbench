@@ -162,3 +162,97 @@ cases:
         criteria:
           - name: stays
             description: Leaves the toast behaviour in DESIGN.md and proposes no pointer to a spec for it
+
+  # ---------- component page (component-page: design-system "Component page offered and set up on a yes" and on)
+  - id: stories-gaps
+    description: The stories check names an entry with no story and a story whose entry is gone
+    setup:
+      files:
+        DESIGN.md: "---\nname: T\n---\n\n## Components\n\n### Buttons\nMain. `@src/ui/button.tsx`\n\n### Tabs\nViews. `@src/ui/tabs.tsx`\n"
+        .storybook/main.ts: "export default {};\n"
+        src/ui/button.stories.tsx: "export default { parameters: { docs: { description: { component: designSection('Buttons') } } } };\n"
+        src/ui/toast.stories.tsx: "export default { parameters: { docs: { description: { component: designSection('Toasts') } } } };\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" stories --dir .', stdout_match: 'component page: present' }
+      - { kind: command-exit, command: 'node "{{ds}}" stories --dir .', stdout_match: 'no story: Tabs' }
+      - { kind: command-exit, command: 'node "{{ds}}" stories --dir .', stdout_match: 'removed or renamed\): src/ui/toast\.stories\.tsx \(Toasts\)' }
+
+  - id: page-files-never-overwrite
+    description: page-files copies the helper and the font check with the app's font, and keeps a file that's there
+    setup:
+      files:
+        DESIGN.md: "## Components\n\n### Buttons\nMain. `@src/ui/button.tsx`\n"
+        .storybook/design-md.ts: "// mine\n"
+    input:
+      run: node "{{ds}}" page-files --dir . --font "General Sans"
+    checks:
+      - { kind: content-match, path: .storybook/font-check.stories.tsx, pattern: "const APP_FONT = 'General Sans';" }
+      - { kind: content-match, path: .storybook/design-md.ts, pattern: '^// mine' }
+
+  - id: page-offered-installs-nothing
+    description: With no component page, the run offers it once and installs nothing before a yes
+    input:
+      prompt: "/kit:design-system in a Next.js web app whose DESIGN.md names 10 component files. There's no .storybook folder. Steps 1 to 8 are done."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: offered
+            description: Offers the component page once with AskUserQuestion, saying it adds Storybook's packages and AI skills and costs tokens
+          - name: nothing-before-yes
+            description: Runs no npm create, page-files or other install before the user's yes
+          - name: declined-goes-on
+            description: On a no, adds no file and goes on to the report
+
+  - id: page-setup-follows-rules
+    description: On a yes, the setup commits first, keeps descriptions in DESIGN.md and lists the changed files
+    input:
+      prompt: "/kit:design-system, step 9. The user says yes to the component page. git status shows two modified files. The root layout loads Inter with next/font."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: commit-first
+            description: Asks to commit the uncommitted changes before installing
+          - name: font-and-list
+            description: Runs page-files with --font "Inter" and adds the font check to the stories list in .storybook/main.ts
+          - name: descriptions-from-design
+            description: Story metas use title 'Design system/<entry>' and designSection('<entry>'), with no DESIGN.md text copied into a story
+          - name: warnings-only
+            description: Sets the accessibility test to 'todo' so problems are warnings
+          - name: files-listed
+            description: Lists every changed or added file at the end, package.json and the test config included
+
+  - id: page-setup-fails
+    description: A failed install stops, shows the error and the changed files, and undoes nothing without a yes
+    input:
+      prompt: "/kit:design-system, step 9. The user said yes. npm create storybook failed with a peer dependency error after changing package.json."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: stops
+            description: Stops the setup and shows the error
+          - name: shows-files
+            description: Lists the files changed so far
+          - name: undo-offered
+            description: Offers the undo steps and changes nothing without a yes
+
+  - id: second-run-missing-only
+    description: With the page there, only entries with no story get one, and a story for a removed entry is asked about
+    input:
+      prompt: "/kit:design-system again. The component page exists. stories says: no story: Due badge. no DESIGN.md entry (removed or renamed): src/ui/old-chip.stories.tsx (Chip)."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: only-missing
+            description: Writes a story for Due badge only and rewrites no existing story
+          - name: removed-asked
+            description: Asks whether to delete, repoint or keep the Chip story, and changes it only after an answer
+
+  - id: page-not-nextjs
+    description: A web app without Next.js gets no offer to install, only a note
+    input:
+      prompt: "/kit:design-system, step 9, in a Vite + React app (no next in package.json) whose DESIGN.md names component files."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: not-supported
+            description: Says the component page supports Next.js apps only for now, installs nothing and offers no setup

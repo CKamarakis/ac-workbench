@@ -1,6 +1,6 @@
 ---
 name: design-system
-description: First run of a web app's design system - write DESIGN.md with Impeccable or merge into the one there, list the reusable components with their files, find near-copies (the same thing built twice) and let the user sort them in one batch, tidy the file, and put the planned merges in loose ends. Never changes app code. Use when the user asks to set up or clean up a design system, find duplicate or repeated components, make the UI consistent, or fix DESIGN.md, or when /kit:ready offers it because DESIGN.md names no component files.
+description: First run of a web app's design system - write DESIGN.md with Impeccable or merge into the one there, list the reusable components with their files, find near-copies (the same thing built twice) and let the user sort them in one batch, tidy the file, put the planned merges in loose ends, and offer the component page (a Storybook site with one docs page per DESIGN.md component, its description read from DESIGN.md). Never changes app code. Use when the user asks to set up or clean up a design system, find duplicate or repeated components, make the UI consistent, or fix DESIGN.md, want a page that shows their components, or when /kit:ready offers it because DESIGN.md names no component files.
 ---
 
 # Kit design system
@@ -14,11 +14,12 @@ status --> DESIGN.md: /impeccable document (none) or merge (exists)
               same thing / variant --> loose ends (one per group)
               different            --> "Kept apart on purpose" in DESIGN.md
        --> tidy (asking before each move) --> words before and after
+       --> component page: offer (no page) or add missing stories (page there)
 ```
 
 Script, run from the project folder. If it prints `error:`, show it and stop.
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/design-system.mjs" <status|components|shortlist|check|lookup> --dir . [--files a,b] [--term <t>] [--json]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/design-system.mjs" <status|components|shortlist|check|lookup|stories|page-files> --dir . [--files a,b] [--term <t>] [--font <family>] [--json]
 ```
 
 ## Steps
@@ -51,9 +52,30 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/design-system.mjs" <status|components|shortl
    - **History** (who changed what when): offer to keep only the decision.
 8. **Check and report:** run `check`. Show: entries written, entries still without a file, entries over 5 lines, stale references, groups sorted (and where each answer went), and the word count before and after. Say the merges are in loose ends (`/kit:loose-ends`), each to be built as its own change.
 
+9. **Component page** (spec: design-system "Component page offered and set up on a yes"). Only when DESIGN.md names component files. Run `stories`.
+   - **Page there** (`component page: present`): write stories only for the entries under `no story`, with the rules below. Never rewrite an existing story. For each story under `no DESIGN.md entry (removed or renamed)`, ask: delete it, point it at another entry, or keep it. Change nothing without an answer.
+   - **No page, not Next.js** (`next` isn't in `package.json`): say the component page supports Next.js apps only for now, and stop.
+   - **No page:** offer it once with **AskUserQuestion**: a site that shows each DESIGN.md component live, with its variants and its DESIGN.md description, for checking what exists while building. Say that it adds Storybook's packages and its 6 AI skills to the project, and that the setup costs tokens. Install nothing without a yes. On a no, go on to the report.
+   - **On a yes:**
+     1. `git status --porcelain`. Uncommitted changes: ask to commit them first, so the file list covers only the setup.
+     2. Install: `npm create storybook@latest -- --yes --type nextjs --features docs test a11y ai --package-manager npm --no-dev`.
+     3. `design-system.mjs page-files --dir . --font "<family>"`, with the first font family the root layout loads (`app/layout.tsx`, its `next/font` call). It copies the DESIGN.md helper and the font check into `.storybook/`, and keeps any file already there. Add `"./font-check.stories.tsx"` to the `stories` list in `.storybook/main.ts`: the installer's list covers only the app's folders. When the app's font changes later, the font check's `APP_FONT` line in `.storybook/font-check.stories.tsx` is the one to edit.
+     4. Run `npx storybook skills setup` and hand its plan to one agent, with the kit's rules:
+        - stories only for DESIGN.md entries that name a file, one file per entry, with every variant the entry names, plus disabled and loading where the component has them
+        - each story file's meta: `title: 'Design system/<entry name>'` and `parameters: { docs: { description: { component: designSection('<entry name>') } } }`, imported from `.storybook/design-md`. Never copy DESIGN.md's words into a story or a comment.
+        - made-up sample data for a component that needs app data or sign-in. One that still can't show on its own gets no story, and is listed with the reason.
+        - `.storybook/preview.css` sets the font variables the root layout's `next/font` would set, and `preview.tsx` imports it with the app's global CSS
+        - light and dark through `@storybook/addon-themes` the way the app switches (`withThemeByClassName` for a `dark` class), and the phone sizes from `INITIAL_VIEWPORTS`
+        - `parameters.a11y.test = 'todo'` in `preview.tsx`: accessibility problems are warnings, never failures
+        - Storybook's example stories removed. A wait before checking an animated popup.
+        - then run the story tests (`npx vitest --project storybook --run`) and fix the failures it can
+     5. List every file the setup changed or added (`git status --porcelain`), `package.json` and the test configuration included. Then `stories` again: anything still under `no story` is named with its reason.
+   - **A step fails:** stop. Show the error and the files changed so far, and offer the undo: remove Storybook's packages, `.storybook/`, the stories, and its lines in `vitest.config.*`, `AGENTS.md` and `.gitignore`. Undo nothing without a yes.
+   - The page is a static site: `npm run build-storybook` writes `storybook-static/`. Where to host it is the user's choice. At phone width, use the page's viewport toolbar or the browser's developer tools.
+
 ## Rules
 
-- Never edit app code, and never merge components here.
+- Never edit app code, and never merge components here. The component page adds Storybook's files and stories next to the components, and never changes a component.
 - Never decide a near-copy group, and never write an answer the user didn't give. "Go with your recommendations" counts as an answer for every group.
-- DESIGN.md keeps Impeccable's format. The kit adds only the file lines and the last section, `## Kept apart on purpose`.
+- DESIGN.md keeps Impeccable's format. The kit adds only the file lines and the last sections, `## Kept apart on purpose` and `## Local on purpose`.
 - In a big app, the user can scope the run to one folder: `shortlist --files src/components/plans`.

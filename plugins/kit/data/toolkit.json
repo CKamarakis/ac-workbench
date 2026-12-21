@@ -1031,6 +1031,39 @@
       ]
     },
     {
+      "name": "storybook",
+      "source": "npm:storybook",
+      "tier": "project",
+      "reason": "The design system's component page - one docs page per DESIGN.md component with live examples, a props table, light and dark, and phone widths (M30 component page part)",
+      "cost": "free",
+      "status": "trial",
+      "scope": "project",
+      "check": "node -e \"process.exitCode = Number(!require('fs').existsSync('.storybook'))\"",
+      "recommend": "no",
+      "recommend_why": "/kit:design-system sets it up with the component page, on your yes. Don't add it here",
+      "install": "none",
+      "install_note": "Installed by /kit:design-system on the user's yes (the component page), never by /kit:start. The trial ran npm create storybook@latest --yes --type nextjs --features docs test a11y ai, then npx storybook skills setup",
+      "rubric": {
+        "problem_fit": "Strong. It's the standard tool for a component page, and its autodocs page matches what leading design systems publish",
+        "overlap": "Impeccable's Design System Panel shows hand-written copies, not the real components. Ladle has no autodocs page",
+        "context_cost": "Its 6 AI skills load only when used. The stories live in the project",
+        "run_cost": "Free. The first setup plus 10 components took 114,168 tokens",
+        "trust": "The main tool in its field, active (11.0.7, December 2026)",
+        "reversibility": "Remove its packages, .storybook/, the stories and its lines in vitest.config.mts, AGENTS.md and .gitignore",
+        "license": "MIT"
+      },
+      "reviewed_version": "11.0.7",
+      "reviewed_on": "2026-12-21",
+      "verdicts": [
+        {
+          "date": "2026-12-21",
+          "status": "trial",
+          "rationale": "Trial on the Acme copy - 10 components and 29 stories pass, descriptions read from DESIGN.md, dark mode and phone widths work, existing tests still pass. Becomes a default only after the built skill passes its own trial",
+          "evidence": "evals/trials/storybook-trial.md"
+        }
+      ]
+    },
+    {
       "name": "jscpd",
       "source": "npm:jscpd",
       "tier": "project",

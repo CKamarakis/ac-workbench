@@ -41,7 +41,7 @@ People building a web app with the kit, starting with the kit's owner. They aren
 **Out (and why):**
 - Merging code during the first run. Each merge is its own small change, with tests and a visual check (user, 2026-12-18).
 - A style shared across projects. That's M31. shadcn registries, which install your own components into a new project, are noted there.
-- Storybook and its MCP server. It needs stories for every component, which is too heavy for one person right now. DESIGN.md plus `design-lookup` gives the agent the same list of components.
+- Storybook's MCP server. Storybook itself is now in, as the component page part (user, 2026-12-21, `explore/design-system-page.md`). Claude writes the stories with Storybook's own skills.
 - Paid usage trackers such as Omlet. Not needed at this size.
 - Impeccable's own flow (shape, new-work, finish review). The kit calls single commands at its own steps (`impeccable-in-flow` explore).
 - A component lookup of our own. Impeccable's `design-lookup` already returns entries once they name a file (trial).
@@ -100,6 +100,7 @@ Only when this PRD is built in parts, one change each (`new-prd --part-of <slug>
 
 | Part | Title |
 |---|---|
+| design-system-for-consistent-ui/component-page | Component page |
 
 ## Open questions
 

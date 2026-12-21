@@ -9,6 +9,7 @@ prd:
   - prds/design-system-for-consistent-ui/component-page.md
 changes:
   - design-system
+  - component-page
 ---
 
 One project's UI stays consistent: one component per job, shared tokens, and no new copies

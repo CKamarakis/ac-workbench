@@ -1,0 +1,62 @@
+# Design
+
+## Context
+
+- See proposal.md for why. Evidence: `evals/trials/storybook-trial.md`, `knowledge/explore/design-system-page.md`.
+- `/kit:design-system` (skill) judges and asks. `design-system.mjs` (zero-dependency script) gives the facts: `components`, `shortlist`, `check`, `reuse`, `lookup`, `merges`. Components entries name files as `` `@<path>` ``.
+- `/kit:ready` reuse first writes the change's Reuse section with `design-system.mjs reuse`, one line per component: `` - <name> `@<file>`: use|extend ``.
+- `/kit:verify`'s design check runs with the UI review: `shortlist --files <UI files the change added or changed>` and `check`.
+- Storybook 11 facts from its docs and the trial:
+  - `npm create storybook@latest --yes --type nextjs --features docs test a11y ai` installs `@storybook/nextjs-vite`, the docs, accessibility and Vitest addons, and Storybook's AI skills. It edits `package.json`, `vitest.config.mts`, `AGENTS.md`, `.gitignore`, and writes `.storybook/` and example stories.
+  - `npx storybook skills setup` prints a fixed plan for an agent (about 12 files read, up to 10 stories, one batched test run, example stories removed).
+  - A docs description comes from `parameters.docs.description.component` and renders as Markdown. Vite's `?raw` import of DESIGN.md worked in the trial. It needs a `declare module '*?raw'` file.
+  - `@storybook/addon-themes` `withThemeByClassName` switches the app's `dark` class. The viewport toolbar takes `INITIAL_VIEWPORTS`.
+  - The accessibility addon's `parameters.a11y.test`: `'todo'` reports without failing, `'error'` fails.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Facts in the script with tests: which entries have stories, which components a change added or changed, and whether each is registered or local.
+- Storybook's own installer and AI skills do the Storybook work. The kit adds only its rules and three small files.
+
+**Non-Goals:**
+- Hosting, visual comparison over time (Chromatic), and Storybook's MCP server.
+- Frameworks other than Next.js with React. The setup refuses others for now and says so.
+- Merging components (loose ends, as before).
+
+## Decisions
+
+- **D1 Storybook's installer, then its setup plan with the kit's rules.** On the user's yes, the skill runs the create command above, then hands `npx storybook skills setup`'s plan to one agent, adding the kit's rules: stories only for DESIGN.md entries, descriptions through the helper (D2), the font check (D4), themes and viewports, the accessibility setting (D5), example stories removed. Then it lists the changed files (`git status --short` before and after).
+  - Alternative: the kit writes Storybook's config itself. Rejected: Storybook's own setup knows its versions, and is kept current by Storybook.
+  - Only when the project uses Next.js (`next` in `package.json`). Other web apps get "not supported yet".
+- **D2 A shipped helper for descriptions.** `plugins/kit/templates/storybook/design-md.ts` (copied to `.storybook/design-md.ts`) imports DESIGN.md with `?raw`, and `designSection(name)` returns the text of one `### <name>` section. A missing section returns the note "No DESIGN.md section named <name>." instead of throwing, so the build goes on (spec: "Heading renamed"). `raw.d.ts` comes with it.
+  - Each story file's meta: `title: 'Design system/<entry name>'` and `parameters.docs.description.component: designSection('<entry name>')`.
+  - Alternative: JSDoc on the components. Rejected: it copies DESIGN.md's words into the code.
+- **D3 `design-system.mjs stories`.** Reads DESIGN.md's Components entries and every `*.stories.tsx` (not `node_modules`, not `.storybook`). A story file belongs to the entry it passes to `designSection('<name>')`. It reports:
+  - `missing`: entries naming a file with no story
+  - `unknown`: stories asking for a section DESIGN.md doesn't have
+  - `gone`: stories whose entry left DESIGN.md (same as `unknown`, reported once, listed for the user)
+  - `present`: whether the project has the component page (`.storybook/main.*`).
+  The second run (spec: "Second run adds only missing stories") writes stories only for `missing`.
+- **D4 Font check story.** The setup copies `plugins/kit/templates/storybook/font-check.stories.tsx`: a play test that reads the computed `font-family` of a sample text and fails when its first family isn't the one the app's root layout loads. The setup agent fills in the expected family from the layout (`next/font` variable names), and writes `.storybook/preview.css` to set the font variables Storybook doesn't get from the layout (trial finding).
+- **D5 Accessibility as warnings.** `parameters.a11y.test = 'todo'` in `preview.tsx`. Results show in the story panel and the test output, never as failures (spec: "Accessibility checks warn").
+- **D6 Registered or local, from DESIGN.md and the Reuse section.**
+  - Ready (spec: build-readiness "New components named at ready"): the skill names planned new component files that look reusable. The Reuse section gets new answer words: `` - <name> `@<file>`: register `` or `` : local ``. `design-system.mjs reuse` accepts them.
+  - `design-system.mjs registered --dir . --files <UI files the change added or changed>` returns, per exported component in those files: `registered` (a DESIGN.md entry names the file), `local` (a `## Local on purpose` line in DESIGN.md names it), or `new`. It also returns `register` answers from the change's Reuse section that still have no entry.
+  - Verify asks about each `new` in one batch. Register: the skill writes the DESIGN.md entry (and the story when `stories` says the page is present). Local: one line under `## Local on purpose`, a new last section next to "Kept apart on purpose", so later runs skip it. Google's DESIGN.md format keeps unknown sections (as for "Kept apart on purpose").
+  - Alternative: keep local answers in a kit file. Rejected: DESIGN.md is already where the design answers live, and the agent reads it.
+- **D7 Phone.** After `build-storybook`, the skill says how to open it on a phone: `npx http-server storybook-static -a 0.0.0.0 -p 6006` and the computer's home-network address (from `ipconfig` or `ifconfig`). Unverified: whether the Windows firewall prompts on first use.
+- **D8 Kit 2.6.0.** A new feature in a skill. `toolkit.yaml` keeps Storybook on trial until the built skill passes its trial on a fresh Acme copy (M30 T8).
+
+## Risks / Trade-offs
+
+- [Storybook's installer or setup plan changes between versions] → `reviewed_version` in `toolkit.yaml`, the monthly tool review, and the trial on Acme before it becomes a default.
+- [The setup agent costs tokens] → recorded in the trial, no limit (user, 2026-12-21). The second run writes only missing stories.
+- [`?raw` stops working with a future Vite] → the helper is one file, and `stories` still reports gaps without building.
+- [DESIGN.md grows a "Local on purpose" section] → one line each, like "Kept apart on purpose".
+- [Story tests are slow] → verify runs only the project's test scripts by its policy. Story tests run when the project's scripts include them.
+
+## Migration Plan
+
+- Nothing changes in a project until the user says yes to the component page. Projects without DESIGN.md or not on Next.js see no offer.
+- Rollback: revert the kit commits. In a project, remove Storybook's packages, `.storybook/`, the stories and its lines in `vitest.config.mts`, `AGENTS.md` and `.gitignore`.

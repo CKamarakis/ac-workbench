@@ -405,3 +405,95 @@ test('design-system: Shared props - a Vue and a Svelte near-copy are grouped, an
   const g = shortlist({ dir: d }).groups.filter(x => x.signal === 'shared props');
   assert.deepEqual(g.map(x => x.members.map(m => m.name).sort()), [['ColorGrid', 'TonePicker']]);
 });
+
+// ---------- component-page (spec: design-system "Stories matched with DESIGN.md", "Second run adds only missing stories";
+// quality-gates "Components registered at verify"; build-readiness "New components named at ready")
+import { stories, registered, reuseAnswers, localOnPurpose, LOCAL_HEADING } from '../../plugins/kit/scripts/design-system.mjs';
+
+const ENTRIES = '### Buttons\nMain actions.\n`@src/components/ui/button.tsx`\n\n### Tabs\nSwitch views.\n`@src/components/ui/tabs.tsx`\n';
+const story = name => `import { designSection } from '../../../.storybook/design-md';\nexport default { title: 'Design system/${name}', parameters: { docs: { description: { component: designSection('${name}') } } } };\n`;
+
+test('design-system: Stories matched with DESIGN.md - Gaps listed (missing entry, story asking for a missing section)', () => {
+  const d = project({ design: DESIGN(ENTRIES), files: {
+    '.storybook/main.ts': 'export default {};\n',
+    'src/components/ui/button.stories.tsx': story('Buttons'),
+    'src/components/ui/toast.stories.tsx': story('Toasts'),
+    'node_modules/x/y.stories.tsx': story('Ignored'),
+  } });
+  const s = stories({ dir: d });
+  assert.equal(s.present, true);
+  assert.deepEqual(s.missing, ['Tabs']);
+  assert.deepEqual(s.unknown, [{ file: 'src/components/ui/toast.stories.tsx', name: 'Toasts' }]);
+  assert.deepEqual(s.entries.find(e => e.heading === 'Buttons').stories, ['src/components/ui/button.stories.tsx']);
+});
+
+test('design-system: Second run - New entry is missing, Entry removed shows as unknown, no page means present false', () => {
+  const d = project({ design: DESIGN(ENTRIES + '\n### Due badge\nDates.\n`@src/components/due.tsx`\n'), files: {
+    'src/components/ui/button.stories.tsx': story('Buttons'),
+    'src/components/ui/tabs.stories.tsx': story('tabs'),
+  } });
+  const s = stories({ dir: d });
+  assert.equal(s.present, false, 'no .storybook/main.*');
+  assert.deepEqual(s.missing, ['Due badge'], 'heading match ignores case');
+  fs.writeFileSync(path.join(d, 'DESIGN.md'), DESIGN('### Buttons\nMain actions.\n`@src/components/ui/button.tsx`\n'));
+  assert.deepEqual(stories({ dir: d }).unknown, [{ file: 'src/components/ui/tabs.stories.tsx', name: 'tabs' }]);
+});
+
+const CHIP = 'export function Chip({ label }: { label: string }) { return null; }\n';
+const SEG = 'export function SegmentedControl({ value }: { value: string }) { return null; }\n';
+const BUTTON = 'export function Button({ variant }: { variant: string }) { return null; }\n';
+
+function changeProject(reuseText = null, local = '') {
+  const design = DESIGN(ENTRIES) + (local ? `\n## ${'Local on purpose'}\n\n${local}\n` : '');
+  const d = project({ design, files: { 'src/components/ui/button.tsx': BUTTON, 'src/components/ui/chip.tsx': CHIP, 'src/components/ui/segmented-control.tsx': SEG, 'src/components/plans/plan-row.tsx': 'export function PlanRow() { return null; }\n' } });
+  w(d, 'openspec/changes/add-chip/proposal.md', '# P\n');
+  w(d, 'openspec/changes/add-chip/design.md', '# Design\n\n## Decisions\n\n- x\n');
+  if (reuseText) reuse({ dir: d, change: 'add-chip', text: reuseText });
+  return d;
+}
+
+test('quality-gates: Components registered at verify - Unplanned new component is new, a registered one is registered', () => {
+  const d = changeProject();
+  const r = registered({ dir: d, change: 'add-chip', files: ['src/components/ui/chip.tsx', 'src/components/ui/button.tsx', 'src/lib/util.ts'] });
+  assert.deepEqual(r.components.map(c => [c.name, c.state]), [['Chip', 'new'], ['Button', 'registered']]);
+  assert.equal(r.components.find(c => c.name === 'Button').entry, 'Buttons');
+  assert.deepEqual(r.pending, []);
+});
+
+test('quality-gates: Components registered at verify - Kept local is not asked again', () => {
+  const d = changeProject(null, '- **Plan row** (`src/components/plans/plan-row.tsx`): one screen only (user, 2026-12-21).');
+  const r = registered({ dir: d, change: 'add-chip', files: ['src/components/plans/plan-row.tsx'] });
+  assert.deepEqual(r.components.map(c => [c.name, c.state]), [['PlanRow', 'local']]);
+  assert.deepEqual(localOnPurpose(fs.readFileSync(path.join(d, 'DESIGN.md'), 'utf8')).map(l => l.files), [['src/components/plans/plan-row.tsx']]);
+  assert.equal(check({ dir: d }).local.length, 1, 'check reads the Local on purpose section');
+  assert.equal(LOCAL_HEADING, 'Local on purpose');
+});
+
+test('quality-gates: Components registered at verify - Confirmed at ready but not registered is pending', () => {
+  const d = changeProject('- Segmented control `@src/components/ui/segmented-control.tsx`: register\n- Plan row `@src/components/plans/plan-row.tsx`: local\n- Buttons `@src/components/ui/button.tsx`: use');
+  const r = registered({ dir: d, change: 'add-chip', files: [] });
+  assert.deepEqual(r.pending, [{ name: 'Segmented control', file: 'src/components/ui/segmented-control.tsx' }]);
+  const local = registered({ dir: d, change: 'add-chip', files: ['src/components/plans/plan-row.tsx'] });
+  assert.equal(local.components[0].state, 'local', 'a local answer at ready counts as local');
+});
+
+test('build-readiness: New components named at ready - New component confirmed and One-off screen part are written and read back', () => {
+  const d = changeProject('- Segmented control `@src/components/ui/segmented-control.tsx`: register\n- Plan row `@src/components/plans/plan-row.tsx`: local');
+  const text = reuseState({ dir: d, change: 'add-chip' }).text;
+  assert.deepEqual(reuseAnswers(text), [
+    { name: 'Segmented control', file: 'src/components/ui/segmented-control.tsx', answer: 'register' },
+    { name: 'Plan row', file: 'src/components/plans/plan-row.tsx', answer: 'local' },
+  ]);
+  assert.deepEqual(reuseAnswers('- Accepted near-copy: `a.tsx` next to `b.tsx`, a different job (user)'), [], 'near-copy lines are not answers');
+});
+
+test('design-system: stories and registered on the CLI', () => {
+  const d = changeProject();
+  const s = cli('stories', '--dir', d);
+  assert.equal(s.status, 0, s.stderr);
+  assert.match(s.stdout, /no component page/);
+  assert.match(s.stdout, /no story: Buttons, Tabs/);
+  const r = cli('registered', '--dir', d, '--change', 'add-chip', '--files', 'src/components/ui/chip.tsx');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Chip\s+src\/components\/ui\/chip\.tsx\s+new/);
+});

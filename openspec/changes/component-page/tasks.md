@@ -2,9 +2,9 @@
 
 ## 1. Script facts
 
-- [ ] 1.1 `design-system.mjs stories`: DESIGN.md entries vs `*.stories.tsx` files that call `designSection('<name>')`, reporting missing, unknown and gone, and whether the page is present (D3). Verify with tests in `tests/kit/design-system.test.mjs` for spec design-system "Stories matched with DESIGN.md" (Gaps listed) and the second-run cases (New entry, Entry removed)
-- [ ] 1.2 `design-system.mjs registered --files`: per exported component in the files, registered, local (`## Local on purpose`) or new, plus `register` answers from the Reuse section that still have no entry (D6). Verify with tests for quality-gates "Components registered at verify" (Unplanned new component, Kept local, Confirmed at ready but not registered)
-- [ ] 1.3 `design-system.mjs reuse` accepts `register` and `local` answer words, and `check` reads `## Local on purpose` as a known section (D6). Verify with tests for build-readiness "New components named at ready" (New component confirmed, One-off screen part)
+- [x] 1.1 `design-system.mjs stories`: DESIGN.md entries vs `*.stories.tsx` files that call `designSection('<name>')`, reporting missing, unknown and gone, and whether the page is present (D3). Verify with tests in `tests/kit/design-system.test.mjs` for spec design-system "Stories matched with DESIGN.md" (Gaps listed) and the second-run cases (New entry, Entry removed)
+- [x] 1.2 `design-system.mjs registered --files`: per exported component in the files, registered, local (`## Local on purpose`) or new, plus `register` answers from the Reuse section that still have no entry (D6). Verify with tests for quality-gates "Components registered at verify" (Unplanned new component, Kept local, Confirmed at ready but not registered)
+- [x] 1.3 `design-system.mjs reuse` accepts `register` and `local` answer words, and `check` reads `## Local on purpose` as a known section (D6). Verify with tests for build-readiness "New components named at ready" (New component confirmed, One-off screen part)
 
 ## 2. Storybook templates
 

@@ -10,6 +10,8 @@
 //   reuse --change <name> (--text-file <f> | --declined)   write or replace the change's ## Reuse section (D7)
 //   reuse-state --change <name>             is there a Reuse section, and was the first run declined?
 //   lookup --term <t>                       Impeccable's design-lookup, through the project's launcher (D1)
+//   stories                                 DESIGN.md entries vs story files: missing, unknown, page present? (component-page D3)
+//   registered --change <name> --files a,b  each component in the files: registered, local or new, plus ready's register answers still pending (component-page D6)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -24,6 +26,7 @@ export const MAX_ENTRY_LINES = 5;
 export const MIN_SHARED_PROPS = 3;
 export const MAX_GROUPS_SHOWN = 10;
 export const KEPT_HEADING = 'Kept apart on purpose';
+export const LOCAL_HEADING = 'Local on purpose';
 export const IMPECCABLE_INSTALL = 'npx -y impeccable install --providers=claude --scope=project';
 /** Props nearly every component takes: sharing them says nothing (D2). */
 const COMMON_PROPS = new Set(['children', 'className', 'style', 'id', 'onClick', 'ref', 'key', 'title', 'props', 'rest']);
@@ -177,15 +180,20 @@ const sections = text => {
   return out;
 };
 
-/** The "Kept apart on purpose" lines: each line's file names (code spans). */
-export function keptApart(designText) {
-  const s = sections(designText ?? '').find(x => x.title.toLowerCase() === KEPT_HEADING.toLowerCase());
+/** The lines of one DESIGN.md section, each with the file names in its code spans. */
+const fileLines = (designText, heading) => {
+  const s = sections(designText ?? '').find(x => x.title.toLowerCase() === heading.toLowerCase());
   if (!s) return [];
   return s.text.split('\n').filter(l => /^\s*[-*] /.test(l)).map(l => ({
     line: l.trim().replace(/^[-*]\s+/, ''),
     files: [...l.matchAll(/`@?([^`]+)`/g)].map(m => m[1].trim()).filter(f => /[\w-]+\/|\.\w+$/.test(f) || /^[\w.-]+$/.test(f)),
   }));
-}
+};
+
+/** The "Kept apart on purpose" lines: each line's file names (code spans). */
+export const keptApart = designText => fileLines(designText, KEPT_HEADING);
+/** The "Local on purpose" lines (component-page D6): components kept out of the library, never asked about again. */
+export const localOnPurpose = designText => fileLines(designText, LOCAL_HEADING);
 
 /** Does a file named in a kept-apart line mean this component file? Matches on the path's end, with or without extension. */
 const sameFile = (file, named) => {
@@ -283,7 +291,7 @@ function linterBin(dir) {
 export function check({ dir, run = spawnSync }) {
   const file = path.join(dir, 'DESIGN.md');
   const text = read(file);
-  if (text === null) return { exists: false, entries: [], noFile: [], long: [], stale: [], kept: [], words: 0, linter: null };
+  if (text === null) return { exists: false, entries: [], noFile: [], long: [], stale: [], kept: [], local: [], words: 0, linter: null };
   const comp = sections(text).find(s => s.title.toLowerCase() === 'components');
   const entries = [];
   if (comp) {
@@ -321,6 +329,7 @@ export function check({ dir, run = spawnSync }) {
     long: entries.filter(e => e.lines > MAX_ENTRY_LINES).map(e => ({ heading: e.heading, lines: e.lines })),
     stale,
     kept: keptApart(text),
+    local: localOnPurpose(text),
     words: body.split(/\s+/).filter(Boolean).length,
     linter,
   };
@@ -382,6 +391,58 @@ export function reuseState({ dir, change }) {
   const end = after.search(/^## /m);
   const body = (end >= 0 ? after.slice(0, end) : after).trim();
   return { change: c.change, section: true, declined: body.startsWith(DECLINED), text: body };
+}
+
+// ---------- reuse answers (component-page D6)
+
+/** The answer lines of a Reuse section: `- <name> `@<file>`: use|extend|register|local`. Other lines (near-copies) are skipped. */
+export function reuseAnswers(text) {
+  return String(text ?? '').split(/\r?\n/).map(l => /^\s*[-*]\s+(.+?)\s+`@?([^`]+)`\s*:\s*(use|extend|register|local)\b/i.exec(l))
+    .filter(Boolean).map(m => ({ name: m[1].trim(), file: posix(m[2].trim()), answer: m[3].toLowerCase() }));
+}
+
+// ---------- stories (component-page D3)
+
+const STORY_FILE = /\.stories\.(tsx|jsx|ts|js|mdx)$/;
+const ASKS = /designSection\(\s*(['"`])([^'"`]+)\1\s*\)/g;
+const norm = s => s.trim().toLowerCase();
+
+/** DESIGN.md Components entries matched with story files by the section each story asks for (designSection('<name>')).
+ *  missing: entries naming a file with no story. unknown: stories asking for a section DESIGN.md doesn't have. */
+export function stories({ dir }) {
+  const c = check({ dir, run: () => ({ stdout: '{}' }) });
+  const present = ['main.ts', 'main.js', 'main.mjs', 'main.cjs', 'main.tsx'].some(f => fs.existsSync(path.join(dir, '.storybook', f)));
+  const files = walk(dir).filter(f => STORY_FILE.test(f) && !f.startsWith('.storybook/'));
+  const asks = files.flatMap(f => [...(read(path.join(dir, f)) ?? '').matchAll(ASKS)].map(m => ({ file: f, name: m[2] })));
+  const entries = c.entries.map(e => ({ heading: e.heading, refs: e.refs, stories: [...new Set(asks.filter(a => norm(a.name) === norm(e.heading)).map(a => a.file))] }));
+  const known = new Set(c.entries.map(e => norm(e.heading)));
+  return {
+    present,
+    designMd: c.exists,
+    entries,
+    missing: entries.filter(e => e.refs.length && !e.stories.length).map(e => e.heading),
+    unknown: asks.filter(a => !known.has(norm(a.name))),
+  };
+}
+
+// ---------- registered (component-page D6)
+
+/** Each exported component in the given files: registered (a DESIGN.md entry names its file), local (a Local on purpose
+ *  line or a local answer at ready names it) or new. pending: register answers from ready whose file no entry names yet. */
+export function registered({ dir, change, files }) {
+  const c = check({ dir, run: () => ({ stdout: '{}' }) });
+  const local = c.local.flatMap(l => l.files);
+  let answers = [];
+  if (change) { const s = reuseState({ dir, change }); if (s.section && !s.declined) answers = reuseAnswers(s.text); }
+  const named = f => c.entries.find(e => e.refs.some(r => sameFile(f, r)));
+  const isLocal = f => local.some(x => sameFile(f, x)) || answers.some(a => a.answer === 'local' && sameFile(f, a.file));
+  const comps = (files ?? []).map(posix).filter(f => !TEST.test(f) && COMPONENT_FILE.test(f) && fs.existsSync(path.join(dir, f)))
+    .flatMap(f => componentsIn(f, read(path.join(dir, f)) ?? '')).map(k => {
+      const e = named(k.file);
+      return { name: k.name, file: k.file, state: e ? 'registered' : isLocal(k.file) ? 'local' : 'new', entry: e?.heading ?? null };
+    });
+  const pending = answers.filter(a => a.answer === 'register' && !named(a.file)).map(a => ({ name: a.name, file: a.file }));
+  return { components: comps, pending };
 }
 
 // ---------- lookup (D1)
@@ -465,6 +526,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const f = opt('--text-file');
       const r = reuse({ dir, change, declined: args.includes('--declined'), text: f ? read(path.resolve(f)) : null });
       say(r, `${r.declined ? 'first run declined, written' : 'Reuse section written'} to ${r.file}`);
+    } else if (cmd === 'stories') {
+      const s = stories({ dir });
+      say(s, !s.designMd ? 'no DESIGN.md' : [
+        s.present ? 'component page: present' : 'no component page (.storybook/main.* not found)',
+        s.missing.length ? `no story: ${s.missing.join(', ')}` : 'every entry with a file has a story',
+        s.unknown.length ? `asking for a missing section: ${s.unknown.map(u => `${u.file} (${u.name})`).join(', ')}` : 'no story asks for a missing section',
+      ].join('\n'));
+    } else if (cmd === 'registered') {
+      const r = registered({ dir, change, files: opt('--files')?.split(',').map(x => x.trim()).filter(Boolean) ?? [] });
+      say(r, [
+        ...(r.components.length ? r.components.map(k => `${k.name}  ${k.file}  ${k.state}${k.entry ? ` (${k.entry})` : ''}`) : ['no components in those files']),
+        ...(r.pending.length ? [`confirmed at ready, not registered yet: ${r.pending.map(p => `${p.name} (${p.file})`).join(', ')}`] : []),
+      ].join('\n'));
     } else if (cmd === 'reuse-state') {
       const r = reuseState({ dir, change });
       say(r, r.noDesign ? 'no design.md yet, so no Reuse section' : !r.section ? 'no Reuse section' : r.declined ? 'first run declined for this change' : `Reuse section:\n${r.text}`);

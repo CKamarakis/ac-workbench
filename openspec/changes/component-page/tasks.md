@@ -16,7 +16,7 @@
 - [x] 3.2 `/kit:ready` reuse first: name planned new components that look reusable, ask register or local in the same batch, write them with `reuse` (D6). Verify with an eval in `evals/ready/cases.yaml`
 - [x] 3.3 `/kit:verify` design check: run `registered` on the added and changed UI files, ask register or keep local in one batch, write the DESIGN.md entry (and the story when the page is present) or the local line, report changed registered components against their entry and story, report `stories` gaps, and run the story tests when the page exists and UI files changed, all advisory (D6, D9). Verify with an eval in `evals/verify/cases.yaml`
 
-- [ ] 3.4 Routing block: the registration-while-building line in `lanes.mjs` (D10). Verify with a test in `tests/kit/lanes.test.mjs` for skill-routing "Registration while building" (Rule in the routing block)
+- [x] 3.4 Routing block: the registration-while-building line in `lanes.mjs` (D10). Verify with a test in `tests/kit/lanes.test.mjs` for skill-routing "Registration while building" (Rule in the routing block)
 
 ## 4. Release and trial
 

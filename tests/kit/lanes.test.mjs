@@ -267,3 +267,8 @@ test('faster-verify 5.2: group review steps in the Safeguards rule; no Superpowe
   assert.match(block, /An older change whose Safeguards chose subagents: build without subagents or Superpowers/);
   assert.doesNotMatch(block, /subagent-driven-development|Subagents chosen/);
 });
+
+test('skill-routing: Registration while building - Rule in the routing block (component-page 3.4)', () => {
+  const gates = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true }).split('### Quality gates')[1];
+  assert.match(gates, /Registration while building: during `\/openspec-apply-change`, a component the change's `## Reuse` section marks `register` gets its DESIGN\.md entry naming its file, and its story when the project has the component page \(`design-system\.mjs stories`\), in the same change/);
+});

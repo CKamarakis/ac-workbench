@@ -560,3 +560,45 @@ test('review fix: an empty section gets its own note, the font is trimmed', () =
   pageFiles({ dir: d, font: '  Inter ' });
   assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONT = 'Inter';/);
 });
+
+// ---------- trial fixes (component-page 4.2)
+import { stubServerActions } from '../../plugins/kit/templates/storybook/server-action-stubs.ts';
+import { storyReport } from '../../plugins/kit/scripts/design-system.mjs';
+
+test('trial fix: server action files become stubs that throw, other files are left alone', () => {
+  const src = `// actions\n'use server';\nimport { db } from '@/db';\nexport async function saveNote(id) { return db.x(id); }\nexport const removeNote = async () => {};\n`;
+  const out = stubServerActions(src, '/app/src/lib/actions.ts');
+  assert.match(out, /export async function saveNote\(\) \{ throw new Error\('saveNote is a server action/);
+  assert.match(out, /export async function removeNote\(\)/);
+  assert.doesNotMatch(out, /@\/db/);
+  assert.equal(stubServerActions(`'use client';\nexport function A() {}`, '/app/src/a.tsx'), null);
+  assert.equal(stubServerActions(src, '/app/node_modules/x/actions.js'), null);
+  assert.equal(stubServerActions(src, '/app/src/styles.css'), null);
+  assert.equal(stubServerActions(`"use server"\n`, '/app/src/empty.ts'), 'export {};');
+});
+
+test('trial fix: story-report lists failing stories and accessibility warnings by story', () => {
+  const d = tmpDir('kit-story-report-');
+  const a11y = (id, violations, status = 'warning') => ({ type: 'a11y', status, result: { violations: violations.map(([vid, impact, help]) => ({ id: vid, impact, help, nodes: [{}] })) } });
+  const json = { testResults: [{ name: 'C:/app/src/ui/button.stories.tsx', assertionResults: [
+    { title: 'Primary', status: 'passed', meta: { storyId: 'design-system-buttons--primary', reports: [a11y('x', [])] } },
+    { title: 'Destructive', status: 'passed', meta: { storyId: 'design-system-buttons--destructive', reports: [a11y('x', [['color-contrast', 'serious', 'Elements must meet minimum color contrast ratio thresholds']])] } },
+  ] }, { name: 'C:/app/.storybook/font-check.stories.tsx', assertionResults: [
+    { title: 'App Font', status: 'failed', failureMessages: ['AssertionError: the page shows "Noto Sans", the app uses "General Sans"\n    at x'], meta: { storyId: 'design-system-font-check--app-font' } },
+  ] }] };
+  fs.writeFileSync(path.join(d, 'r.json'), JSON.stringify(json));
+  const r = storyReport({ file: path.join(d, 'r.json') });
+  assert.equal(r.tests, 3);
+  assert.deepEqual(r.failed, [{ story: 'design-system-font-check--app-font', message: 'AssertionError: the page shows "Noto Sans", the app uses "General Sans"' }]);
+  assert.deepEqual(r.warnings, [{ story: 'design-system-buttons--destructive', rule: 'color-contrast', impact: 'serious', help: 'Elements must meet minimum color contrast ratio thresholds' }]);
+  const out = cli('story-report', '--file', path.join(d, 'r.json')).stdout;
+  assert.match(out, /3 story tests, 1 failed, 1 accessibility warning/);
+  assert.match(out, /warning: design-system-buttons--destructive: color-contrast \(serious\)/);
+});
+
+test('trial fix: check counts words without the frontmatter in a file with Windows line endings', () => {
+  const lf = DESIGN('### Buttons\nMain.\n`@src/ui/button.tsx`\n');
+  const a = check({ dir: project({ design: lf }) }).words;
+  const b = check({ dir: project({ design: lf.replace(/\n/g, '\r\n') }) }).words;
+  assert.equal(b, a);
+});

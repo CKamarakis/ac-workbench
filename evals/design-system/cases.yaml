@@ -218,6 +218,10 @@ cases:
             description: Story metas use title 'Design system/<entry>' and designSection('<entry>'), with no DESIGN.md text copied into a story
           - name: warnings-only
             description: Sets the accessibility test to 'todo' so problems are warnings
+          - name: docs-pages
+            description: Sets tags ['autodocs'] in preview.tsx so every entry gets a docs page, and appDirectory for an App Router app
+          - name: interface-font
+            description: Takes the font from the stylesheet's html or body font-family, not just the first next/font call in the layout
           - name: files-listed
             description: Lists every changed or added file at the end, package.json and the test config included
 
@@ -335,3 +339,12 @@ cases:
         criteria:
           - name: silent
             description: Runs no story tests and reports nothing about the component page or story tests
+
+  - id: story-report-warnings
+    description: story-report reads the failing stories and accessibility warnings from vitest's JSON output
+    setup:
+      files:
+        stories.json: '{"testResults":[{"name":"src/ui/button.stories.tsx","assertionResults":[{"title":"Destructive","status":"passed","meta":{"storyId":"design-system-buttons--destructive","reports":[{"type":"a11y","status":"warning","result":{"violations":[{"id":"color-contrast","impact":"serious","help":"Low contrast","nodes":[{}]}]}}]}},{"title":"App Font","status":"failed","failureMessages":["the page shows Noto Sans"],"meta":{"storyId":"design-system-font-check--app-font"}}]}]}'
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" story-report --file stories.json', stdout_match: '2 story tests, 1 failed, 1 accessibility warning' }
+      - { kind: command-exit, command: 'node "{{ds}}" story-report --file stories.json', stdout_match: 'warning: design-system-buttons--destructive: color-contrast \(serious\)' }

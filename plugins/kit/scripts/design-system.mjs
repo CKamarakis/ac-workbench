@@ -12,6 +12,7 @@
 //   lookup --term <t>                       Impeccable's design-lookup, through the project's launcher (D1)
 //   stories                                 DESIGN.md entries vs story files: missing, unknown, page present? (component-page D3)
 //   page-files --font <family>              copy the component page's helper and font check into .storybook/, never overwriting (component-page D2, D4)
+//   story-report --file <vitest json>        story tests that failed and accessibility warnings by story, from `--reporter=json` output
 //   registered --change <name> --files a,b  each component in the files: registered, local or new, plus ready's register answers still pending (component-page D6)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -322,7 +323,7 @@ export function check({ dir, run = spawnSync }) {
       }
     } catch { linter = { ran: false, why: 'the linter gave no JSON' }; }
   }
-  const body = text.replace(/^---\n[\s\S]*?\n---\n?/, '');
+  const body = text.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n?/, '');
   return {
     exists: true,
     entries,
@@ -431,7 +432,7 @@ export function stories({ dir }) {
 
 // ---------- page files (component-page D2, D4)
 
-export const PAGE_FILES = ['design-md.ts', 'design-md-section.ts', 'raw.d.ts', 'font-check.stories.tsx'];
+export const PAGE_FILES = ['design-md.ts', 'design-md-section.ts', 'raw.d.ts', 'font-check.stories.tsx', 'server-action-stubs.ts'];
 const PAGE_TEMPLATES = fileURLToPath(new URL('../templates/storybook/', import.meta.url));
 const SAFE_FONT = /^[\w .-]+$/;
 
@@ -452,6 +453,22 @@ export function pageFiles({ dir, font }) {
     written.push(`.storybook/${f}`);
   }
   return { written, kept };
+}
+
+// ---------- story report (component-page trial: accessibility warnings never reach the terminal)
+
+/** Failed story tests and accessibility warnings by story, from Vitest's `--reporter=json` output. Storybook's a11y
+ *  addon puts its axe results under each test's meta.reports, and with a11y.test 'todo' nothing about them is printed. */
+export function storyReport({ file }) {
+  const text = read(path.resolve(file));
+  if (text === null) throw new Error(`can't read ${file}: run the story tests with --reporter=json --outputFile=<file> first`);
+  let json;
+  try { json = JSON.parse(text); } catch { throw new Error(`${file} isn't JSON from vitest --reporter=json`); }
+  const all = (json.testResults ?? []).flatMap(f => (f.assertionResults ?? []).map(a => ({ ...a, story: a.meta?.storyId ?? `${posix(f.name ?? '')} > ${a.title}` })));
+  const failed = all.filter(a => a.status === 'failed').map(a => ({ story: a.story, message: String(a.failureMessages?.[0] ?? '').split('\n')[0].trim() }));
+  const warnings = all.flatMap(a => (a.meta?.reports ?? []).filter(r => r.type === 'a11y').flatMap(r => (r.result?.violations ?? [])
+    .map(v => ({ story: a.story, rule: v.id, impact: v.impact ?? null, help: v.help ?? '' }))));
+  return { tests: all.length, failed, warnings };
 }
 
 // ---------- registered (component-page D6)
@@ -569,6 +586,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } else if (cmd === 'page-files') {
       const r = pageFiles({ dir, font: opt('--font') });
       say(r, [...r.written.map(f => `written: ${f}`), ...r.kept.map(f => `kept (already there): ${f}`)].join('\n'));
+    } else if (cmd === 'story-report') {
+      const r = storyReport({ file: opt('--file') ?? '' });
+      say(r, [`${r.tests} story tests, ${r.failed.length} failed, ${r.warnings.length} accessibility warning${r.warnings.length === 1 ? '' : 's'}`,
+        ...r.failed.map(f => `failed: ${f.story}: ${f.message}`),
+        ...r.warnings.map(w => `warning: ${w.story}: ${w.rule}${w.impact ? ` (${w.impact})` : ''}, ${w.help}`)].join('\n'));
     } else if (cmd === 'registered') {
       const r = registered({ dir, change, files: opt('--files')?.split(',').map(x => x.trim()).filter(Boolean) ?? [] });
       say(r, [

@@ -8,7 +8,7 @@
 
 ## 2. Storybook templates
 
-- [ ] 2.1 `plugins/kit/templates/storybook/`: `design-md.ts` (missing section returns a note, never throws), `raw.d.ts`, `font-check.stories.tsx` (D2, D4). Verify with a test that runs `designSection` on a sample DESIGN.md: found, edited and renamed headings (spec: Description shown, DESIGN.md edited, Heading renamed)
+- [x] 2.1 `plugins/kit/templates/storybook/`: `design-md.ts` (missing section returns a note, never throws), `raw.d.ts`, `font-check.stories.tsx` (D2, D4). Verify with a test that runs `designSection` on a sample DESIGN.md: found, edited and renamed headings (spec: Description shown, DESIGN.md edited, Heading renamed)
 
 ## 3. Skills
 

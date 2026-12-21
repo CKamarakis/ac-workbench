@@ -11,6 +11,7 @@
 //   reuse-state --change <name>             is there a Reuse section, and was the first run declined?
 //   lookup --term <t>                       Impeccable's design-lookup, through the project's launcher (D1)
 //   stories                                 DESIGN.md entries vs story files: missing, unknown, page present? (component-page D3)
+//   page-files --font <family>              copy the component page's helper and font check into .storybook/, never overwriting (component-page D2, D4)
 //   registered --change <name> --files a,b  each component in the files: registered, local or new, plus ready's register answers still pending (component-page D6)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -425,6 +426,30 @@ export function stories({ dir }) {
   };
 }
 
+// ---------- page files (component-page D2, D4)
+
+export const PAGE_FILES = ['design-md.ts', 'design-md-section.ts', 'raw.d.ts', 'font-check.stories.tsx'];
+const PAGE_TEMPLATES = fileURLToPath(new URL('../templates/storybook/', import.meta.url));
+const SAFE_FONT = /^[\w .-]+$/;
+
+/** Copy the kit's Storybook files into the project's .storybook/: the DESIGN.md helper, its type declaration and the
+ *  font check, with the app's font filled in. A file that's already there is kept as it is. */
+export function pageFiles({ dir, font }) {
+  if (!font || !SAFE_FONT.test(String(font))) throw new Error('--font is required: the first font family the app loads (letters, digits, spaces, . -)');
+  const out = path.join(dir, '.storybook');
+  fs.mkdirSync(out, { recursive: true });
+  const written = [], kept = [];
+  for (const f of PAGE_FILES) {
+    const to = path.join(out, f);
+    if (fs.existsSync(to)) { kept.push(`.storybook/${f}`); continue; }
+    let text = fs.readFileSync(path.join(PAGE_TEMPLATES, f), 'utf8');
+    if (f === 'font-check.stories.tsx') text = text.replace("'__APP_FONT__'", () => `'${font}'`);
+    fs.writeFileSync(to, text);
+    written.push(`.storybook/${f}`);
+  }
+  return { written, kept };
+}
+
 // ---------- registered (component-page D6)
 
 /** Each exported component in the given files: registered (a DESIGN.md entry names its file), local (a Local on purpose
@@ -533,6 +558,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         s.missing.length ? `no story: ${s.missing.join(', ')}` : 'every entry with a file has a story',
         s.unknown.length ? `asking for a missing section: ${s.unknown.map(u => `${u.file} (${u.name})`).join(', ')}` : 'no story asks for a missing section',
       ].join('\n'));
+    } else if (cmd === 'page-files') {
+      const r = pageFiles({ dir, font: opt('--font') });
+      say(r, [...r.written.map(f => `written: ${f}`), ...r.kept.map(f => `kept (already there): ${f}`)].join('\n'));
     } else if (cmd === 'registered') {
       const r = registered({ dir, change, files: opt('--files')?.split(',').map(x => x.trim()).filter(Boolean) ?? [] });
       say(r, [

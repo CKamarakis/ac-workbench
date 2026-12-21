@@ -497,3 +497,33 @@ test('design-system: stories and registered on the CLI', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Chip\s+src\/components\/ui\/chip\.tsx\s+new/);
 });
+
+// ---------- component-page templates (design D2, D4; spec: design-system "Descriptions read from DESIGN.md")
+import { sectionOf, missingNote } from '../../plugins/kit/templates/storybook/design-md-section.ts';
+import { pageFiles, PAGE_FILES } from '../../plugins/kit/scripts/design-system.mjs';
+
+const MD = '---\nname: T\n---\n\n## Colors\n\n### Primary\nYellow.\n\n## Components\n\n### Buttons\nCompact and confident.\n`@src/components/ui/button.tsx`\n- **Primary:** yellow\n\n### Tabs\nSwitch views.\n\n## Do\'s and Don\'ts\n\nx\n';
+
+test('design-system: Descriptions read from DESIGN.md - Description shown, DESIGN.md edited, Heading renamed', () => {
+  assert.equal(sectionOf(MD, 'Buttons'), 'Compact and confident.\n`@src/components/ui/button.tsx`\n- **Primary:** yellow');
+  assert.equal(sectionOf(MD, 'tabs'), 'Switch views.', 'case ignored, stops at the next ## heading');
+  assert.equal(sectionOf(MD.replace(/\n/g, '\r\n'), 'Tabs'), 'Switch views.', 'CRLF files');
+  assert.equal(sectionOf(MD.replace('Compact and confident.', 'Small and sure.'), 'Buttons').split('\n')[0], 'Small and sure.');
+  assert.equal(sectionOf(MD.replace('### Buttons', '### Actions'), 'Buttons'), missingNote('Buttons'), 'renamed: a note, no throw');
+  assert.equal(sectionOf(MD, 'Primary'), missingNote('Primary'), 'only entries under ## Components count');
+  assert.equal(sectionOf('# nothing\n', 'Buttons'), missingNote('Buttons'));
+});
+
+test('design-system: page-files copies the templates into .storybook, fills the font, never overwrites', () => {
+  const d = project({ design: MD });
+  const r = pageFiles({ dir: d, font: 'General Sans' });
+  assert.deepEqual(r.written.sort(), PAGE_FILES.map(f => `.storybook/${f}`).sort());
+  assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONT = 'General Sans';/);
+  assert.match(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), /\.\.\/DESIGN\.md\?raw/);
+  fs.writeFileSync(path.join(d, '.storybook/design-md.ts'), '// mine\n');
+  const again = pageFiles({ dir: d, font: 'Other' });
+  assert.deepEqual(again.written, []);
+  assert.equal(again.kept.length, PAGE_FILES.length);
+  assert.equal(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), '// mine\n');
+  assert.throws(() => pageFiles({ dir: project(), font: "a'b" }), /font/);
+});

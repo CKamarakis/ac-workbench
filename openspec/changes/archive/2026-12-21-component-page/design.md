@@ -35,6 +35,7 @@
 - **D2 A shipped helper for descriptions.** `plugins/kit/templates/storybook/design-md.ts` (copied to `.storybook/design-md.ts`) imports DESIGN.md with `?raw`, and `designSection(name)` returns the text of one `### <name>` section. A missing section returns the note "No DESIGN.md section named <name>." instead of throwing, so the build goes on (spec: "Heading renamed"). `raw.d.ts` comes with it.
   - Each story file's meta: `title: 'Design system/<entry name>'` and `parameters.docs.description.component: designSection('<entry name>')`.
   - Alternative: JSDoc on the components. Rejected: it copies DESIGN.md's words into the code.
+  - Titles keep the DESIGN.md entry name in full, notes in brackets included (user, 2026-12-21). Only a `/` becomes ` - `, since Storybook reads it as a folder. `preview.tsx` sets `tags: ['autodocs']`: without it no docs page is built, so no description shows (Acme trial).
 - **D3 `design-system.mjs stories`.** Reads DESIGN.md's Components entries and every `*.stories.tsx` (not `node_modules`, not `.storybook`). A story file belongs to the entry it passes to `designSection('<name>')`. It reports:
   - `missing`: entries naming a file with no story
   - `unknown`: stories asking for a section DESIGN.md doesn't have
@@ -51,6 +52,8 @@
 - **D7 Phone, no server.** The phone view is Storybook's viewport toolbar on the desktop page, and the browser's own developer tools. The kit adds no server to reach the page from a phone (user, 2026-12-21: "do not over engineer this"). Storybook's own layout already works at phone size (checked at 390 px in the trial).
 - **D9 Verify uses the stories check and the story tests.** When `stories` says the page is present, the design check reports `missing` and `unknown` as advisory, and, when the change touched UI files, runs the story tests (`npx vitest --project storybook --run`, or the project's own script for them) and records failures and accessibility warnings as advisory (user, 2026-12-21).
 - **D10 Registration while building.** One routing line: during apply, a component the Reuse section marks `register` gets its DESIGN.md entry, and its story when the page exists, in the same change. Verify (D6) catches what slips through (user, 2026-12-21).
+- **D11 Server action stubs ship with the kit.** `page-files` copies `server-action-stubs.ts`, a Vite plugin added to `main.ts`, which turns each `"use server"` file into stubs that fail when a story calls them. Without it, any story whose component reaches a server action pulls the app's database code into the browser and fails to load (4 of 22 stories in the Acme trial).
+  - Alternative: mock each module per project. Rejected: in the trial, mocking one module only moved the error to the next.
 - **D8 Kit 2.6.0.** A new feature in a skill. `toolkit.yaml` keeps Storybook on trial until the built skill passes its trial on a fresh Acme copy (M30 T8).
 
 ## Risks / Trade-offs

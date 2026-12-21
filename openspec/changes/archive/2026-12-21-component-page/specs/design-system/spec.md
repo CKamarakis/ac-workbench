@@ -121,6 +121,11 @@ The accessibility check SHALL run on every story and report problems as warnings
 - **WHEN** the story tests run
 - **THEN** the problem is reported for that story, and the tests still pass
 
+#### Scenario: Warning names the element
+- **GIVEN** a story whose button text has a contrast of 4.0:1
+- **WHEN** the story tests run and their results are read with `design-system.mjs story-report`
+- **THEN** the warning names the story, the element and the contrast it found, and the tests still pass
+
 ### Requirement: Stories matched with DESIGN.md
 The kit SHALL be able to list, without running the page, the DESIGN.md entries with no story, the stories that ask for a section DESIGN.md doesn't have, and the stories for components no longer in DESIGN.md.
 

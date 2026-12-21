@@ -1,7 +1,7 @@
 ---
 id: M30
 title: Consistent UI
-status: planned
+status: done
 notes:
   - notes/2026-12-18-design-system-for-consistent-ui-across-projects.md
 prd:
@@ -21,9 +21,9 @@ One project's UI stays consistent: one component per job, shared tokens, and no 
 - [x] T3 /kit:design-system first run: DESIGN.md created or merged, component list with files and variants, near-copies sorted by the user, file tidied, list of merges (done 2026-12-19)
 - [x] T4 /kit:ready shows a reuse-first list; /kit:verify checks for new copies and hard-coded values (done 2026-12-19)
 - [x] T5 Storybook trial on a copy of Acme: setup plus 10 components, descriptions read from DESIGN.md, dark mode, phone widths (done 2026-12-21, explore/design-system-page.md) (done 2026-12-21)
-- [ ] T6 PRD part: component page (prds/design-system-for-consistent-ui/component-page.md), Draft until Ready
-- [ ] T7 Build the component page: /kit:design-system sets up Storybook and writes the stories, components registered as you build, verify flags missing ones
-- [ ] T8 Trial the built skill on a fresh copy of Acme, then record Storybook's verdict in toolkit.yaml
+- [x] T6 PRD part: component page (prds/design-system-for-consistent-ui/component-page.md), Draft until Ready (done 2026-12-21)
+- [x] T7 Build the component page: /kit:design-system sets up Storybook and writes the stories, components registered as you build, verify flags missing ones (done 2026-12-21)
+- [x] T8 Trial the built skill on a fresh copy of Acme, then record Storybook's verdict in toolkit.yaml (done 2026-12-21)
 
 ## Notes
 

@@ -17,7 +17,7 @@
 
 **Goals:**
 - Facts in the script with tests: which entries have stories, which components a change added or changed, and whether each is registered or local.
-- Storybook's own installer and AI skills do the Storybook work. The kit adds only its rules and three small files.
+- Storybook's own installer and AI skills do the Storybook work. The kit adds only its rules and five small files (the DESIGN.md helper and its reader, the `?raw` type, the font check and the server action stubs).
 
 **Non-Goals:**
 - Hosting, visual comparison over time (Chromatic), and Storybook's MCP server.
@@ -41,7 +41,7 @@
   - `gone`: stories whose entry left DESIGN.md (same as `unknown`, reported once, listed for the user)
   - `present`: whether the project has the component page (`.storybook/main.*`).
   The second run (spec: "Second run adds only missing stories") writes stories only for `missing`.
-- **D4 Font check story.** The setup copies `plugins/kit/templates/storybook/font-check.stories.tsx`: a play test that reads the computed `font-family` of a sample text and fails when its first family isn't the one the app's root layout loads. The setup agent fills in the expected family from the layout (`next/font` variable names), and writes `.storybook/preview.css` to set the font variables Storybook doesn't get from the layout (trial finding).
+- **D4 Font check story.** The setup copies `plugins/kit/templates/storybook/font-check.stories.tsx`: a play test that reads the computed `font-family` of a sample text and a heading, and fails when either first family isn't the app's. `page-files --font` (and `--heading-font` when headings differ) fills them in from the app's stylesheet (`html`/`body` and `h1`-`h6`): a `next/font` family in the layout can be only a fallback (Acme trial). A name it refuses leaves `__APP_FONT__`, so the check fails until the user fills it in, and every other file is still copied. `.storybook/preview.css` sets and loads the fonts Storybook doesn't get from the layout (trial finding).
 - **D5 Accessibility as warnings.** `parameters.a11y.test = 'todo'` in `preview.tsx`. Results show in the story panel and the test output, never as failures (spec: "Accessibility checks warn").
 - **D6 Registered or local, from DESIGN.md and the Reuse section.**
   - Ready (spec: build-readiness "New components named at ready"): the skill names planned new component files that look reusable. The Reuse section gets new answer words: `` - <name> `@<file>`: register `` or `` : local ``. `design-system.mjs reuse` accepts them.

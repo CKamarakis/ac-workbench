@@ -186,7 +186,7 @@ cases:
     input:
       run: node "{{ds}}" page-files --dir . --font "General Sans"
     checks:
-      - { kind: content-match, path: .storybook/font-check.stories.tsx, pattern: "const APP_FONT = 'General Sans';" }
+      - { kind: content-match, path: .storybook/font-check.stories.tsx, pattern: "const APP_FONTS = \\{ text: 'General Sans', heading: 'General Sans' \\};" }
       - { kind: content-match, path: .storybook/design-md.ts, pattern: '^// mine' }
 
   - id: page-offered-installs-nothing

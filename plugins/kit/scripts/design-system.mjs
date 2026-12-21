@@ -11,7 +11,7 @@
 //   reuse-state --change <name>             is there a Reuse section, and was the first run declined?
 //   lookup --term <t>                       Impeccable's design-lookup, through the project's launcher (D1)
 //   stories                                 DESIGN.md entries vs story files: missing, unknown, page present? (component-page D3)
-//   page-files --font <family>              copy the component page's helper and font check into .storybook/, never overwriting (component-page D2, D4)
+//   page-files --font <f> [--heading-font <f>]  copy the component page's helper and font check into .storybook/, never overwriting (component-page D2, D4)
 //   story-report --file <vitest json>        story tests that failed and accessibility warnings by story, from `--reporter=json` output
 //   registered --change <name> --files a,b  each component in the files: registered, local or new, plus ready's register answers still pending (component-page D6)
 import fs from 'node:fs';
@@ -408,6 +408,19 @@ export function reuseAnswers(text) {
 
 // ---------- stories (component-page D3)
 
+/** Every story file in the project. Unlike walk, folders named build, out or public deeper down are searched (stories sit
+ *  next to their component); only node_modules, dot folders and the built page are skipped. */
+function storyFiles(dir, rel = '', out = []) {
+  let entries;
+  try { entries = fs.readdirSync(path.join(dir, rel), { withFileTypes: true }); } catch { return out; }
+  for (const e of entries) {
+    const r = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'storybook-static' && !e.name.startsWith('.')) storyFiles(dir, r, out); }
+    else if (STORY_FILE.test(e.name)) out.push(r);
+  }
+  return out;
+}
+
 const STORY_FILE = /\.stories\.(tsx|jsx|ts|js|mdx)$/;
 const ASKS = /designSection\(\s*(['"`])((?:(?!\1).)+)\1\s*\)/g;
 const norm = s => s.trim().toLowerCase();
@@ -416,8 +429,9 @@ const norm = s => s.trim().toLowerCase();
  *  missing: entries naming a file with no story. unknown: stories asking for a section DESIGN.md doesn't have. */
 export function stories({ dir }) {
   const c = check({ dir, run: () => ({ stdout: '{}' }) });
-  const present = ['main.ts', 'main.js', 'main.mjs', 'main.cjs', 'main.tsx'].some(f => fs.existsSync(path.join(dir, '.storybook', f)));
-  const files = walk(dir, '', [], STORY_FILE);
+  let present = false;
+  try { present = fs.readdirSync(path.join(dir, '.storybook')).some(f => /^main\.[cm]?[jt]sx?$/.test(f)); } catch { /* no .storybook */ }
+  const files = storyFiles(dir);
   const asks = files.flatMap(f => [...(read(path.join(dir, f)) ?? '').matchAll(ASKS)].map(m => ({ file: f, name: m[2] })));
   const entries = c.entries.map(e => ({ heading: e.heading, refs: e.refs, stories: [...new Set(asks.filter(a => norm(a.name) === norm(e.heading)).map(a => a.file))] }));
   const known = new Set(c.entries.map(e => norm(e.heading)));
@@ -434,25 +448,29 @@ export function stories({ dir }) {
 
 export const PAGE_FILES = ['design-md.ts', 'design-md-section.ts', 'raw.d.ts', 'font-check.stories.tsx', 'server-action-stubs.ts'];
 const PAGE_TEMPLATES = fileURLToPath(new URL('../templates/storybook/', import.meta.url));
-const SAFE_FONT = /^[\w .-]+$/;
+/** Letters and digits in any script, spaces, dots and hyphens: nothing that can leave the quoted string in the template. */
+const SAFE_FONT = /^[\p{L}\p{N} ._-]+$/u;
 
-/** Copy the kit's Storybook files into the project's .storybook/: the DESIGN.md helper, its type declaration and the
- *  font check, with the app's font filled in. A file that's already there is kept as it is. */
-export function pageFiles({ dir, font }) {
-  font = String(font ?? '').trim();
-  if (!font || !SAFE_FONT.test(String(font))) throw new Error('--font is required: the first font family the app loads (letters, digits, spaces, . -)');
+/** Copy the kit's Storybook files into the project's .storybook/: the DESIGN.md helper, its type declaration, the
+ *  server action stubs and the font check, with the app's text and heading fonts filled in. Every file is copied even
+ *  when a font is missing or refused: the font check then keeps '__APP_FONT__' for the user to fill in (fontRefused).
+ *  A file that's already there is kept as it is. */
+export function pageFiles({ dir, font, headingFont }) {
+  const ok = v => { const s = String(v ?? '').trim(); return s && SAFE_FONT.test(s) ? s : null; };
+  const text = ok(font), heading = ok(headingFont) ?? (headingFont ? null : text);
+  const fontRefused = text === null || heading === null;
   const out = path.join(dir, '.storybook');
   fs.mkdirSync(out, { recursive: true });
   const written = [], kept = [];
   for (const f of PAGE_FILES) {
     const to = path.join(out, f);
     if (fs.existsSync(to)) { kept.push(`.storybook/${f}`); continue; }
-    let text = fs.readFileSync(path.join(PAGE_TEMPLATES, f), 'utf8');
-    if (f === 'font-check.stories.tsx') text = text.replace("'__APP_FONT__'", () => `'${font}'`);
-    fs.writeFileSync(to, text);
+    let body = fs.readFileSync(path.join(PAGE_TEMPLATES, f), 'utf8');
+    if (f === 'font-check.stories.tsx') body = body.replace("{ text: '__APP_FONT__', heading: '__APP_FONT__' }", () => `{ text: '${text ?? '__APP_FONT__'}', heading: '${heading ?? '__APP_FONT__'}' }`);
+    fs.writeFileSync(to, body);
     written.push(`.storybook/${f}`);
   }
-  return { written, kept };
+  return { written, kept, fontRefused };
 }
 
 // ---------- story report (component-page trial: accessibility warnings never reach the terminal)
@@ -582,14 +600,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       say(r, `${r.declined ? 'first run declined, written' : 'Reuse section written'} to ${r.file}`);
     } else if (cmd === 'stories') {
       const s = stories({ dir });
-      say(s, !s.designMd ? 'no DESIGN.md' : [
+      say(s, [
         s.present ? 'component page: present' : 'no component page (.storybook/main.* not found)',
+        ...(!s.designMd ? ['no DESIGN.md'] : [
+
         s.missing.length ? `no story: ${s.missing.join(', ')}` : 'every entry with a file has a story',
         s.unknown.length ? `no DESIGN.md entry (removed or renamed): ${s.unknown.map(u => `${u.file} (${u.name})`).join(', ')}` : 'every story has its DESIGN.md entry',
+        ]),
       ].join('\n'));
     } else if (cmd === 'page-files') {
-      const r = pageFiles({ dir, font: opt('--font') });
-      say(r, [...r.written.map(f => `written: ${f}`), ...r.kept.map(f => `kept (already there): ${f}`)].join('\n'));
+      const r = pageFiles({ dir, font: opt('--font'), headingFont: opt('--heading-font') });
+      say(r, [...r.written.map(f => `written: ${f}`), ...r.kept.map(f => `kept (already there): ${f}`),
+        ...(r.fontRefused ? ["font: not filled in (missing, or a name with characters other than letters, digits, spaces, . _ -). Put it in APP_FONTS in .storybook/font-check.stories.tsx"] : [])].join('\n'));
     } else if (cmd === 'story-report') {
       const r = storyReport({ file: opt('--file') ?? '' });
       say(r, [`${r.tests} story tests, ${r.failed.length} failed, ${r.warnings.length} accessibility warning${r.warnings.length === 1 ? '' : 's'}`,

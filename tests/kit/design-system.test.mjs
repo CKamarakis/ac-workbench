@@ -518,14 +518,14 @@ test('design-system: page-files copies the templates into .storybook, fills the 
   const d = project({ design: MD });
   const r = pageFiles({ dir: d, font: 'General Sans' });
   assert.deepEqual(r.written.sort(), PAGE_FILES.map(f => `.storybook/${f}`).sort());
-  assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONT = 'General Sans';/);
+  assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONTS = \{ text: 'General Sans', heading: 'General Sans' \};/);
   assert.match(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), /\.\.\/DESIGN\.md\?raw/);
   fs.writeFileSync(path.join(d, '.storybook/design-md.ts'), '// mine\n');
   const again = pageFiles({ dir: d, font: 'Other' });
   assert.deepEqual(again.written, []);
   assert.equal(again.kept.length, PAGE_FILES.length);
   assert.equal(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), '// mine\n');
-  assert.throws(() => pageFiles({ dir: project(), font: "a'b" }), /font/);
+  assert.equal(pageFiles({ dir: project(), font: "a'b" }).fontRefused, true, 'a quote is refused, the files are still copied');
 });
 
 // ---------- group 1 review fixes (tests first)
@@ -558,7 +558,7 @@ test('review fix: an empty section gets its own note, the font is trimmed', () =
   assert.equal(sectionOf('## Components\n\n### Buttons\n\n### Tabs\nx\n', 'Buttons'), 'DESIGN.md section "Buttons" is empty.');
   const d = project({ design: MD });
   pageFiles({ dir: d, font: '  Inter ' });
-  assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONT = 'Inter';/);
+  assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONTS = \{ text: 'Inter', heading: 'Inter' \};/);
 });
 
 // ---------- trial fixes (component-page 4.2)
@@ -613,4 +613,54 @@ test('trial fix: story-report names the element and the detail of each warning',
   assert.equal(w.detail, 'Element has insufficient color contrast of 4 (foreground color: #d92d20, background color: #f8e6e3). Expected contrast ratio of 4.5:1');
   assert.equal(w.elements, 2);
   assert.match(cli('story-report', '--file', path.join(d, 'r.json')).stdout, /at \.group\\\/button \(2 elements\): Element has insufficient color contrast of 4/);
+});
+
+// ---------- verify fixes (component-page verify round 1)
+test('verify fix C1 V2 X1: page-files copies every file even when the font is refused, and takes Unicode names', () => {
+  const d = project({ design: MD });
+  const r = pageFiles({ dir: d, font: "Kid's \"Sans\"" });
+  assert.equal(r.written.length, PAGE_FILES.length);
+  assert.equal(r.fontRefused, true);
+  assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /text: '__APP_FONT__'/);
+  const e = project({ design: MD });
+  assert.equal(pageFiles({ dir: e, font: 'Söhne' }).fontRefused, false);
+  assert.match(fs.readFileSync(path.join(e, '.storybook/font-check.stories.tsx'), 'utf8'), /text: 'Söhne', heading: 'Söhne'/);
+  const f = project({ design: MD });
+  pageFiles({ dir: f });
+  assert.match(fs.readFileSync(path.join(f, '.storybook/font-check.stories.tsx'), 'utf8'), /text: '__APP_FONT__', heading: '__APP_FONT__'/);
+});
+
+test('verify fix V4: the font check covers the heading font, given or the same as the text font', () => {
+  const d = project({ design: MD });
+  pageFiles({ dir: d, font: 'General Sans', headingFont: 'Cabinet Grotesk' });
+  const t = fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8');
+  assert.match(t, /const APP_FONTS = \{ text: 'General Sans', heading: 'Cabinet Grotesk' \};/);
+  assert.match(t, /<h1 data-testid="heading-sample">/);
+});
+
+test('verify fix C2 X2: stubs cover default exports, export lists with as, and overloads once; types are skipped', () => {
+  const src = `'use server';\nexport function f(a: string): void;\nexport function f(a: number): void;\nexport function f(a: any) {}\nasync function save() {}\nconst drop = 1;\nexport { save, drop as remove };\nexport type T = string;\nexport interface I { a: string }\nexport default async function main() {}\n`;
+  const out = stubServerActions(src, '/app/src/actions.ts');
+  assert.equal((out.match(/export async function f\(/g) ?? []).length, 1);
+  assert.match(out, /export async function save\(\)/);
+  assert.match(out, /export async function remove\(\)/);
+  assert.doesNotMatch(out, /function drop\(|function T\(|function I\(/);
+  assert.match(out, /export default async function \(\) \{ throw new Error\('the default export is a server action/);
+});
+
+test('verify fix C3 C4 X3 V3: main.mts counts, stories in build/ or public/ folders are seen, the page is found without DESIGN.md', () => {
+  const d = project({ design: DESIGN('### Step card\nSteps.\n`@src/components/build/step-card.tsx`\n'), files: {
+    '.storybook/main.mts': 'export default {};\n',
+    'src/components/build/step-card.stories.tsx': story('Step card'),
+    'storybook-static/x.stories.tsx': story('Ignored'),
+  } });
+  const s = stories({ dir: d });
+  assert.equal(s.present, true);
+  assert.deepEqual(s.missing, []);
+  assert.deepEqual(s.unknown, []);
+  fs.rmSync(path.join(d, 'DESIGN.md'));
+  const n = stories({ dir: d });
+  assert.equal(n.present, true);
+  assert.equal(n.designMd, false);
+  assert.match(cli('stories', '--dir', d).stdout, /component page: present\nno DESIGN\.md/);
 });

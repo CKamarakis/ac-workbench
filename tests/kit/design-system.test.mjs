@@ -527,3 +527,29 @@ test('design-system: page-files copies the templates into .storybook, fills the 
   assert.equal(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), '// mine\n');
   assert.throws(() => pageFiles({ dir: project(), font: "a'b" }), /font/);
 });
+
+// ---------- group 1 review fixes (tests first)
+test('review fix: .stories.ts files are read, names with quotes match, gone stories worded as removed or renamed', () => {
+  const d = project({ design: DESIGN("### Buttons\nMain.\n`@src/components/ui/button.tsx`\n\n### Kid's card\nCards.\n`@src/components/kid-card.tsx`\n"), files: {
+    'src/components/ui/button.stories.ts': story('Buttons'),
+    'src/components/kid-card.stories.tsx': `export default { parameters: { docs: { description: { component: designSection("Kid's card") } } } };\n`,
+    'src/stories/old.stories.tsx': story('Due badge'),
+  } });
+  const s = stories({ dir: d });
+  assert.deepEqual(s.missing, []);
+  assert.deepEqual(s.unknown.map(u => u.name), ['Due badge']);
+  const out = cli('stories', '--dir', d).stdout;
+  assert.match(out, /no DESIGN\.md entry \(removed or renamed\): src\/stories\/old\.stories\.tsx \(Due badge\)/);
+});
+
+test('review fix: route files are not library components, local answers from ready are listed to record, nameless and backslash Reuse lines count', () => {
+  const d = changeProject('- `@src/components/ui/segmented-control.tsx`: register\n- Plan row `@src\\components\\plans\\plan-row.tsx`: local');
+  w(d, 'app/page.tsx', 'export default function Page() { return null; }\n');
+  w(d, 'app/layout.tsx', 'export default function RootLayout({ children }) { return children; }\n');
+  const r = registered({ dir: d, change: 'add-chip', files: ['app/page.tsx', 'app/layout.tsx', 'src/components/plans/plan-row.tsx'] });
+  assert.deepEqual(r.components.map(c => [c.name, c.state]), [['PlanRow', 'local']]);
+  assert.deepEqual(r.pending, [{ name: 'segmented-control', file: 'src/components/ui/segmented-control.tsx' }]);
+  assert.deepEqual(r.toRecord, [{ name: 'Plan row', file: 'src/components/plans/plan-row.tsx' }], 'ready local answers not yet in DESIGN.md');
+  fs.appendFileSync(path.join(d, 'DESIGN.md'), '\n## Local on purpose\n\n- **Plan row** (`src/components/plans/plan-row.tsx`): one screen (user, 2026-12-21).\n');
+  assert.deepEqual(registered({ dir: d, change: 'add-chip', files: [] }).toRecord, []);
+});

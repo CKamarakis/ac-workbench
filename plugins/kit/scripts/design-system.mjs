@@ -43,13 +43,13 @@ const posix = p => p.replace(/\\/g, '/');
 
 // ---------- components (D1)
 
-function walk(dir, rel = '', out = []) {
+function walk(dir, rel = '', out = [], keep = COMPONENT_FILE) {
   let entries;
   try { entries = fs.readdirSync(path.join(dir, rel), { withFileTypes: true }); } catch { return out; }
   for (const e of entries) {
     const r = rel ? `${rel}/${e.name}` : e.name;
-    if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) walk(dir, r, out); }
-    else if (COMPONENT_FILE.test(e.name)) out.push(r);
+    if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) walk(dir, r, out, keep); }
+    else if (keep.test(e.name)) out.push(r);
   }
   return out;
 }
@@ -398,14 +398,17 @@ export function reuseState({ dir, change }) {
 
 /** The answer lines of a Reuse section: `- <name> `@<file>`: use|extend|register|local`. Other lines (near-copies) are skipped. */
 export function reuseAnswers(text) {
-  return String(text ?? '').split(/\r?\n/).map(l => /^\s*[-*]\s+(.+?)\s+`@?([^`]+)`\s*:\s*(use|extend|register|local)\b/i.exec(l))
-    .filter(Boolean).map(m => ({ name: m[1].trim(), file: posix(m[2].trim()), answer: m[3].toLowerCase() }));
+  return String(text ?? '').split(/\r?\n/).map(l => /^\s*[-*]\s+(?:(.+?)\s+)?`@?([^`]+)`\s*:\s*(use|extend|register|local)\b/i.exec(l))
+    .filter(Boolean).map(m => {
+      const file = posix(m[2].trim());
+      return { name: m[1]?.trim() || path.posix.basename(file).replace(/\.\w+$/, ''), file, answer: m[3].toLowerCase() };
+    });
 }
 
 // ---------- stories (component-page D3)
 
 const STORY_FILE = /\.stories\.(tsx|jsx|ts|js|mdx)$/;
-const ASKS = /designSection\(\s*(['"`])([^'"`]+)\1\s*\)/g;
+const ASKS = /designSection\(\s*(['"`])((?:(?!\1).)+)\1\s*\)/g;
 const norm = s => s.trim().toLowerCase();
 
 /** DESIGN.md Components entries matched with story files by the section each story asks for (designSection('<name>')).
@@ -413,7 +416,7 @@ const norm = s => s.trim().toLowerCase();
 export function stories({ dir }) {
   const c = check({ dir, run: () => ({ stdout: '{}' }) });
   const present = ['main.ts', 'main.js', 'main.mjs', 'main.cjs', 'main.tsx'].some(f => fs.existsSync(path.join(dir, '.storybook', f)));
-  const files = walk(dir).filter(f => STORY_FILE.test(f) && !f.startsWith('.storybook/'));
+  const files = walk(dir, '', [], STORY_FILE);
   const asks = files.flatMap(f => [...(read(path.join(dir, f)) ?? '').matchAll(ASKS)].map(m => ({ file: f, name: m[2] })));
   const entries = c.entries.map(e => ({ heading: e.heading, refs: e.refs, stories: [...new Set(asks.filter(a => norm(a.name) === norm(e.heading)).map(a => a.file))] }));
   const known = new Set(c.entries.map(e => norm(e.heading)));
@@ -452,8 +455,9 @@ export function pageFiles({ dir, font }) {
 
 // ---------- registered (component-page D6)
 
-/** Each exported component in the given files: registered (a DESIGN.md entry names its file), local (a Local on purpose
- *  line or a local answer at ready names it) or new. pending: register answers from ready whose file no entry names yet. */
+/** Each exported component in the given files (route files left out): registered (a DESIGN.md entry names its file), local
+ *  (a Local on purpose line or a local answer at ready names it) or new. pending: register answers from ready whose file no
+ *  entry names yet. toRecord: local answers from ready not yet in DESIGN.md's Local on purpose section. */
 export function registered({ dir, change, files }) {
   const c = check({ dir, run: () => ({ stdout: '{}' }) });
   const local = c.local.flatMap(l => l.files);
@@ -461,13 +465,16 @@ export function registered({ dir, change, files }) {
   if (change) { const s = reuseState({ dir, change }); if (s.section && !s.declined) answers = reuseAnswers(s.text); }
   const named = f => c.entries.find(e => e.refs.some(r => sameFile(f, r)));
   const isLocal = f => local.some(x => sameFile(f, x)) || answers.some(a => a.answer === 'local' && sameFile(f, a.file));
-  const comps = (files ?? []).map(posix).filter(f => !TEST.test(f) && COMPONENT_FILE.test(f) && fs.existsSync(path.join(dir, f)))
+  // Route files (page, layout...) are the framework's, never library components.
+  const comps = (files ?? []).map(posix).filter(f => !TEST.test(f) && !ROUTE_FILE.test(f) && COMPONENT_FILE.test(f) && fs.existsSync(path.join(dir, f)))
     .flatMap(f => componentsIn(f, read(path.join(dir, f)) ?? '')).map(k => {
       const e = named(k.file);
       return { name: k.name, file: k.file, state: e ? 'registered' : isLocal(k.file) ? 'local' : 'new', entry: e?.heading ?? null };
     });
   const pending = answers.filter(a => a.answer === 'register' && !named(a.file)).map(a => ({ name: a.name, file: a.file }));
-  return { components: comps, pending };
+  // Local answers from ready that DESIGN.md doesn't keep yet: verify writes them to Local on purpose, so they outlive the change.
+  const toRecord = answers.filter(a => a.answer === 'local' && !local.some(x => sameFile(a.file, x))).map(a => ({ name: a.name, file: a.file }));
+  return { components: comps, pending, toRecord };
 }
 
 // ---------- lookup (D1)
@@ -556,7 +563,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       say(s, !s.designMd ? 'no DESIGN.md' : [
         s.present ? 'component page: present' : 'no component page (.storybook/main.* not found)',
         s.missing.length ? `no story: ${s.missing.join(', ')}` : 'every entry with a file has a story',
-        s.unknown.length ? `asking for a missing section: ${s.unknown.map(u => `${u.file} (${u.name})`).join(', ')}` : 'no story asks for a missing section',
+        s.unknown.length ? `no DESIGN.md entry (removed or renamed): ${s.unknown.map(u => `${u.file} (${u.name})`).join(', ')}` : 'every story has its DESIGN.md entry',
       ].join('\n'));
     } else if (cmd === 'page-files') {
       const r = pageFiles({ dir, font: opt('--font') });
@@ -566,6 +573,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       say(r, [
         ...(r.components.length ? r.components.map(k => `${k.name}  ${k.file}  ${k.state}${k.entry ? ` (${k.entry})` : ''}`) : ['no components in those files']),
         ...(r.pending.length ? [`confirmed at ready, not registered yet: ${r.pending.map(p => `${p.name} (${p.file})`).join(', ')}`] : []),
+        ...(r.toRecord.length ? [`local at ready, to record in DESIGN.md: ${r.toRecord.map(p => `${p.name} (${p.file})`).join(', ')}`] : []),
       ].join('\n'));
     } else if (cmd === 'reuse-state') {
       const r = reuseState({ dir, change });

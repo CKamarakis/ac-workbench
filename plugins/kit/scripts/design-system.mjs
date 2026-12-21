@@ -467,7 +467,11 @@ export function storyReport({ file }) {
   const all = (json.testResults ?? []).flatMap(f => (f.assertionResults ?? []).map(a => ({ ...a, story: a.meta?.storyId ?? `${posix(f.name ?? '')} > ${a.title}` })));
   const failed = all.filter(a => a.status === 'failed').map(a => ({ story: a.story, message: String(a.failureMessages?.[0] ?? '').split('\n')[0].trim() }));
   const warnings = all.flatMap(a => (a.meta?.reports ?? []).filter(r => r.type === 'a11y').flatMap(r => (r.result?.violations ?? [])
-    .map(v => ({ story: a.story, rule: v.id, impact: v.impact ?? null, help: v.help ?? '' }))));
+    .map(v => {
+      const n = v.nodes?.[0];
+      const detail = String(n?.failureSummary ?? '').split('\n').map(l => l.trim()).find(l => l && !/^Fix (any|all)/.test(l)) ?? '';
+      return { story: a.story, rule: v.id, impact: v.impact ?? null, help: v.help ?? '', where: (n?.target ?? []).join(' '), detail, elements: v.nodes?.length ?? 0 };
+    })));
   return { tests: all.length, failed, warnings };
 }
 
@@ -590,7 +594,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const r = storyReport({ file: opt('--file') ?? '' });
       say(r, [`${r.tests} story tests, ${r.failed.length} failed, ${r.warnings.length} accessibility warning${r.warnings.length === 1 ? '' : 's'}`,
         ...r.failed.map(f => `failed: ${f.story}: ${f.message}`),
-        ...r.warnings.map(w => `warning: ${w.story}: ${w.rule}${w.impact ? ` (${w.impact})` : ''}, ${w.help}`)].join('\n'));
+        ...r.warnings.map(w => `warning: ${w.story}: ${w.rule}${w.impact ? ` (${w.impact})` : ''}, ${w.help}${w.where ? `\n   at ${w.where}${w.elements > 1 ? ` (${w.elements} elements)` : ''}${w.detail ? `: ${w.detail}` : ''}` : ''}`)].join('\n'));
     } else if (cmd === 'registered') {
       const r = registered({ dir, change, files: opt('--files')?.split(',').map(x => x.trim()).filter(Boolean) ?? [] });
       say(r, [

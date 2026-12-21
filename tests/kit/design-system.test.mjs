@@ -590,7 +590,7 @@ test('trial fix: story-report lists failing stories and accessibility warnings b
   const r = storyReport({ file: path.join(d, 'r.json') });
   assert.equal(r.tests, 3);
   assert.deepEqual(r.failed, [{ story: 'design-system-font-check--app-font', message: 'AssertionError: the page shows "Noto Sans", the app uses "General Sans"' }]);
-  assert.deepEqual(r.warnings, [{ story: 'design-system-buttons--destructive', rule: 'color-contrast', impact: 'serious', help: 'Elements must meet minimum color contrast ratio thresholds' }]);
+  assert.deepEqual(r.warnings, [{ story: 'design-system-buttons--destructive', rule: 'color-contrast', impact: 'serious', help: 'Elements must meet minimum color contrast ratio thresholds', where: '', detail: '', elements: 1 }]);
   const out = cli('story-report', '--file', path.join(d, 'r.json')).stdout;
   assert.match(out, /3 story tests, 1 failed, 1 accessibility warning/);
   assert.match(out, /warning: design-system-buttons--destructive: color-contrast \(serious\)/);
@@ -601,4 +601,16 @@ test('trial fix: check counts words without the frontmatter in a file with Windo
   const a = check({ dir: project({ design: lf }) }).words;
   const b = check({ dir: project({ design: lf.replace(/\n/g, '\r\n') }) }).words;
   assert.equal(b, a);
+});
+
+test('trial fix: story-report names the element and the detail of each warning', () => {
+  const d = tmpDir('kit-story-report-');
+  const node = { target: ['.group\\/button'], failureSummary: 'Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #d92d20, background color: #f8e6e3). Expected contrast ratio of 4.5:1' };
+  fs.writeFileSync(path.join(d, 'r.json'), JSON.stringify({ testResults: [{ name: 'b.stories.tsx', assertionResults: [{ title: 'Destructive', status: 'passed',
+    meta: { storyId: 'design-system-buttons--destructive', reports: [{ type: 'a11y', result: { violations: [{ id: 'color-contrast', impact: 'serious', help: 'Low contrast', nodes: [node, node] }] } }] } }] }] }));
+  const [w] = storyReport({ file: path.join(d, 'r.json') }).warnings;
+  assert.equal(w.where, '.group\\/button');
+  assert.equal(w.detail, 'Element has insufficient color contrast of 4 (foreground color: #d92d20, background color: #f8e6e3). Expected contrast ratio of 4.5:1');
+  assert.equal(w.elements, 2);
+  assert.match(cli('story-report', '--file', path.join(d, 'r.json')).stdout, /at \.group\\\/button \(2 elements\): Element has insufficient color contrast of 4/);
 });

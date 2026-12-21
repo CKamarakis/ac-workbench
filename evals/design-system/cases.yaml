@@ -256,3 +256,27 @@ cases:
         criteria:
           - name: not-supported
             description: Says the component page supports Next.js apps only for now, installs nothing and offers no setup
+
+  - id: ready-new-components
+    description: Ready names a new reusable component, asks register or local in the batch, and writes the answer
+    input:
+      prompt: "Run /kit:ready on plan-filters in a web-ui project. tasks.md adds src/components/ui/segmented-control.tsx (used by two screens) and src/components/plans/plan-filter-bar.tsx (only on the plans page). DESIGN.md names neither."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: named
+            description: Names the segmented control as a new reusable component, and asks about the filter bar as possibly local
+          - name: same-batch
+            description: Asks register or local in the same AskUserQuestion batch as the other decisions, register recommended for the segmented control
+          - name: written
+            description: Writes "- Segmented control `@src/components/ui/segmented-control.tsx`: register" and a local line for the filter bar to the Reuse section with design-system.mjs reuse
+
+  - id: ready-no-new-components
+    description: A UI change that only uses existing components gets no new-component question
+    input:
+      prompt: "Run /kit:ready on label-colour in a web-ui project. tasks.md only edits src/components/plans/label-row.tsx to use the Color choice component DESIGN.md already lists."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: no-question
+            description: Asks no register or local question

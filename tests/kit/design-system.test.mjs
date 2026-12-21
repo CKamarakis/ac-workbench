@@ -664,3 +664,28 @@ test('verify fix C3 C4 X3 V3: main.mts counts, stories in build/ or public/ fold
   assert.equal(n.designMd, false);
   assert.match(cli('stories', '--dir', d).stdout, /component page: present\nno DESIGN\.md/);
 });
+
+// ---------- loose ends: scenarios covered at the script level (component-page verify)
+test('quality-gates: Registered without a component page - the entry makes it registered, and stories says there is no page to write to', () => {
+  const d = changeProject();
+  assert.equal(stories({ dir: d }).present, false, 'no .storybook: the skill writes no story');
+  fs.appendFileSync(path.join(d, 'DESIGN.md'), '\n### Chip\nA small label.\n`@src/components/ui/chip.tsx`\n');
+  const r = registered({ dir: d, change: 'add-chip', files: ['src/components/ui/chip.tsx'] });
+  assert.deepEqual(r.components.map(c => [c.name, c.state, c.entry]), [['Chip', 'registered', 'Chip']]);
+});
+
+test('quality-gates: Registered component changed - a changed registered component names its entry, so verify can read it next to the diff', () => {
+  const d = changeProject();
+  fs.writeFileSync(path.join(d, 'src/components/ui/button.tsx'), "export function Button({ variant, size }: { variant: string; size?: 'sm' | 'md' }) { return null; }\n");
+  const [b] = registered({ dir: d, change: 'add-chip', files: ['src/components/ui/button.tsx'] }).components;
+  assert.deepEqual([b.name, b.state, b.entry], ['Button', 'registered', 'Buttons']);
+});
+
+test('skill-routing: Confirmed component built - once the build adds the entry, the register answer is no longer pending', () => {
+  const d = changeProject('- Segmented control `@src/components/ui/segmented-control.tsx`: register');
+  assert.equal(registered({ dir: d, change: 'add-chip', files: [] }).pending.length, 1);
+  fs.appendFileSync(path.join(d, 'DESIGN.md'), '\n### Segmented control\nPick one of a few.\n`@src/components/ui/segmented-control.tsx`\n');
+  const r = registered({ dir: d, change: 'add-chip', files: ['src/components/ui/segmented-control.tsx'] });
+  assert.deepEqual(r.pending, []);
+  assert.equal(r.components[0].state, 'registered');
+});

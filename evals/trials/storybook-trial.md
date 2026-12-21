@@ -43,3 +43,19 @@ Two runs of `/kit:design-system`'s component page step on fresh Acme copies (Nex
 - Open: titles keep DESIGN.md's notes in brackets ("Scroll Skate (user decision, keep)"), since the title is the entry name.
 
 **Verdict:** adopted, opt-in through `/kit:design-system` only.
+
+## Scenarios left after verify (2026-12-21)
+
+Five headless runs (`claude -p`, Opus 5.5, auto mode), each on its own Acme copy with this build loaded by `--plugin-dir` and the copy's own plugins turned off. Each was asked to stop at its first question.
+
+| Scenario | Setup | What happened | Tokens |
+|---|---|---|---|
+| Hand-edited story, Can't show on its own | page set up, Buttons story edited by hand, new Chip and Autosave entries | wrote only the Chip story. Buttons unchanged (empty diff). Autosave (logic, no UI) listed under Left out with the reason | 499,302 |
+| Uncommitted changes first | `README.md` changed | asked to commit first, naming the file. Installed nothing | 202,774 |
+| Setup fails partway | npm registry that can't be reached | showed the error and that no file changed, undid nothing, stopped | 297,022 |
+| No new components (ready) | a change that uses only Dialog and Button | asked use or build new for each, no new-component question | 296,179 |
+| Offered | clean copy, DESIGN.md, no page | offered the page as one question with what it adds. Nothing installed | 669,520 |
+
+- Not tried: a setup that fails after it has written files, so the undo list there is checked only by its text in the skill.
+- Seen along the way, left to Acme: the Tabs story is flaky on a full run (passed 3 of 3 alone), and the same 3 contrast warnings as before.
+- Three more scenarios (registered without a page, registered component changed, confirmed component built) got script tests instead: `tests/kit/design-system.test.mjs`.

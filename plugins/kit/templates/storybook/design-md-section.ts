@@ -2,6 +2,7 @@
 // from DESIGN.md"). Pure, so it's tested without Storybook. Copied to .storybook/ by /kit:design-system.
 
 export const missingNote = (name: string): string => `No DESIGN.md section named "${name}".`;
+export const emptyNote = (name: string): string => `DESIGN.md section "${name}" is empty.`;
 
 /** The text of one `### <name>` entry in DESIGN.md's `## Components` section, up to the next heading.
  *  A missing entry gives a note instead of an error, so the page still builds. */
@@ -22,5 +23,5 @@ export function sectionOf(designMd: string, name: string): string {
     if (/^#{1,3} /.test(l)) break;
     body.push(l);
   }
-  return body.join('\n').trim() || missingNote(name);
+  return body.join('\n').trim() || emptyNote(name);
 }

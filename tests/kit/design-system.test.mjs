@@ -553,3 +553,10 @@ test('review fix: route files are not library components, local answers from rea
   fs.appendFileSync(path.join(d, 'DESIGN.md'), '\n## Local on purpose\n\n- **Plan row** (`src/components/plans/plan-row.tsx`): one screen (user, 2026-12-21).\n');
   assert.deepEqual(registered({ dir: d, change: 'add-chip', files: [] }).toRecord, []);
 });
+
+test('review fix: an empty section gets its own note, the font is trimmed', () => {
+  assert.equal(sectionOf('## Components\n\n### Buttons\n\n### Tabs\nx\n', 'Buttons'), 'DESIGN.md section "Buttons" is empty.');
+  const d = project({ design: MD });
+  pageFiles({ dir: d, font: '  Inter ' });
+  assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONT = 'Inter';/);
+});

@@ -438,6 +438,7 @@ const SAFE_FONT = /^[\w .-]+$/;
 /** Copy the kit's Storybook files into the project's .storybook/: the DESIGN.md helper, its type declaration and the
  *  font check, with the app's font filled in. A file that's already there is kept as it is. */
 export function pageFiles({ dir, font }) {
+  font = String(font ?? '').trim();
   if (!font || !SAFE_FONT.test(String(font))) throw new Error('--font is required: the first font family the app loads (letters, digits, spaces, . -)');
   const out = path.join(dir, '.storybook');
   fs.mkdirSync(out, { recursive: true });

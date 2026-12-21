@@ -1,9 +1,10 @@
 ---
 title: Component page
-status: Ready
+status: Building
 part-of: design-system-for-consistent-ui
 sources:
   - notes/2026-12-18-design-system-for-consistent-ui-across-projects.md
+change: component-page
 ---
 
 <!-- One part of a bigger PRD. The parent holds Problem, Users, Goals and Out of scope; this part holds only what one change builds. Keep it short. -->
@@ -41,7 +42,7 @@ Assumption: web apps on Next.js and React (Storybook's `nextjs-vite`). Other fra
 
 **Phone**
 - Given I open the page on a phone, then it uses Storybook's phone layout, and any example can be shown at phone width.
-- Given the page is built, then the kit tells me how to open it on my phone over my home network.
+- Any example can be shown at phone width from the desktop page, with Storybook's toolbar or the browser's developer tools. No server is added (user, 2026-12-21).
 
 **Registered as you build**
 - Given a UI change, when `/kit:ready` runs, then its reuse-first step names the new components it expects to be reusable, I confirm, and the answer goes into design.md (user, 2026-12-21).

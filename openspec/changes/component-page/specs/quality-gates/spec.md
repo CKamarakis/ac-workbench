@@ -28,7 +28,25 @@ When the design check runs, verify SHALL list every component the change added o
 - **WHEN** verify runs the design check
 - **THEN** it reports whether the Buttons entry and its story show the new option, as advisory
 
+#### Scenario: Story missing or asking for a missing section
+- **GIVEN** a project with the component page, a DESIGN.md entry with no story, and a story asking for a section DESIGN.md no longer has
+- **WHEN** verify runs the design check
+- **THEN** it lists both, advisory
+
 #### Scenario: Confirmed at ready but not registered
 - **GIVEN** ready recorded the segmented control as to be registered, and the build added no DESIGN.md entry for it
 - **WHEN** verify runs the design check
 - **THEN** it lists the segmented control as not registered yet, advisory
+
+### Requirement: Story tests at verify
+When the project has the component page and the change added or changed UI files, verify SHALL run the story tests and report failures and accessibility warnings as advisory. They SHALL NOT block the archive.
+
+#### Scenario: Font check fails
+- **GIVEN** a change that broke the app's font in the component page
+- **WHEN** verify runs
+- **THEN** the report lists the failing font story test, advisory
+
+#### Scenario: No component page
+- **GIVEN** a project without the component page
+- **WHEN** verify runs
+- **THEN** no story tests run, and nothing about them is reported

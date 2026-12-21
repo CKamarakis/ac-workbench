@@ -18,6 +18,16 @@ In a web-ui project with a DESIGN.md that names component files, `/kit:design-sy
 - **WHEN** the setup ends
 - **THEN** the run lists every project file it changed or added, `package.json` and the test configuration included
 
+#### Scenario: Uncommitted changes first
+- **GIVEN** the project has uncommitted changes
+- **WHEN** the user says yes to the component page
+- **THEN** the run asks to commit them first, so the list of changed files covers only the setup
+
+#### Scenario: Setup fails partway
+- **GIVEN** the install or the story writing fails
+- **WHEN** the run stops
+- **THEN** it shows the error and the files changed so far, and offers the undo steps, undoing nothing without a yes
+
 ### Requirement: Stories for every DESIGN.md component
 Each DESIGN.md Components entry that names a file SHALL get a docs page with a live example of each variant the entry names, plus disabled and loading where the component has them. A component that needs app data, sign-in or other app state SHALL be shown with made-up sample data. A component that still can't show on its own SHALL be left out and listed with the reason. Page titles SHALL be the DESIGN.md entry names.
 
@@ -91,16 +101,17 @@ The component page SHALL use the app's fonts and switch light and dark the way t
 - **THEN** the examples show in the app's dark theme
 
 ### Requirement: Phone use
-The component page SHALL be usable on a phone, and any example SHALL be viewable at phone width. After building the page, the kit SHALL say how to open it on a phone over the home network.
+The component page SHALL let the user see any example at phone width from the desktop page, and SHALL be usable on a phone-sized screen. The kit SHALL NOT add a server to reach it from a phone (user, 2026-12-21).
 
 #### Scenario: Phone width
 - **GIVEN** the built page opened at 390 px wide
 - **WHEN** it loads
 - **THEN** it shows the phone layout, with the menu reachable and the docs page in one column
 
-#### Scenario: Opening on a phone
-- **WHEN** the page is built
-- **THEN** the kit says how to serve it on the home network and which address to open on the phone
+#### Scenario: Phone width from the desktop
+- **GIVEN** the docs page for Buttons on a desktop browser
+- **WHEN** the user picks a phone width in the page's toolbar
+- **THEN** the examples show at that width
 
 ### Requirement: Accessibility checks warn
 The accessibility check SHALL run on every story and report problems as warnings. A problem SHALL NOT fail the story tests or block the archive.

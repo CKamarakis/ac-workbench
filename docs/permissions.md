@@ -33,6 +33,7 @@ Claude Code still asks for its own permissions as usual. The kit doesn't change 
 - **CI results.** After a push, `/kit:close` asks GitHub for the CI result of the pushed commit, through the `gh` command you're signed in with.
 - **Dependency audit.** `/kit:health` runs `npm audit`, which sends your project's list of dependencies to npm, like `npm install` does. Turn it off with `"health": {"audit": false}` in `.claude/kit.json`.
 - **Library docs.** When a build fails on a code library, Claude may look up that library's current docs through context7, a free docs service. No sign-in is needed.
+- **Component page.** In a Next.js app, `/kit:design-system` installs Storybook from npm, only after your yes. Storybook sends its makers anonymous usage data (the command, its version, how many stories) when it starts or builds. That's Storybook's own setting, not the kit's. Turn it off with `core: { disableTelemetry: true }` in `.storybook/main.ts`, or the `STORYBOOK_DISABLE_TELEMETRY=true` environment variable, which also stops the first message it sends at start-up ([Storybook's telemetry page](https://storybook.js.org/docs/configure/telemetry)).
 - **Impeccable** is the design-check tool the kit adds to web app projects. By default it tells its makers once a day where it's installed. That's Impeccable's own setting, not the kit's, and you can turn it off with `impeccable setup off`.
 
 The kit itself sends nothing to its author. It has no sign-ins and never asks for API keys or passwords.

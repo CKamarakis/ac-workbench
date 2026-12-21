@@ -7,7 +7,10 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 
 - **A page with all your components.** `/kit:design-system` offers it once, for Next.js apps. On a yes it sets up Storybook and writes one docs page per DESIGN.md component, with a live example of each variant. Nothing is installed without your yes.
   - The description on each page is read from DESIGN.md when the page is built, so it's never written twice. A renamed heading shows a note and the page still builds.
-  - The page uses your app's fonts and its light and dark themes. A font check fails when it shows another font.
+  - The page uses your app's fonts and its light and dark themes. A font check fails when the text or the headings show another font.
+  - Components that call the server (Next.js server actions) still show on the page. Their actions just don't run there.
+  - Story tests run with their own `npm run test:stories`, kept out of your normal tests, so a broken story never blocks your work.
+  - Storybook sends its makers anonymous usage data by default. [What the kit can do on your computer](docs/permissions.md) says how to turn it off.
   - Accessibility problems show as warnings, never failures. Each one names the element and what's wrong, such as a contrast ratio.
   - On a phone width, use the page's viewport toolbar or the browser's developer tools. `npm run build-storybook` makes a static site you can host where you like.
   - It asks you to commit first, lists every file it changed, and on a failure stops and offers to undo.

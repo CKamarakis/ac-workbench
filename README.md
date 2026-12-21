@@ -15,7 +15,7 @@ A Claude Code kit for building products with AI. It runs the full product workfl
 
 ## Status
 
-**Version 2.5.** The kit is used daily by its author and has been run end to end on a real web app.
+**Version 2.6.** The kit is used daily by its author and has been run end to end on a real web app.
 - Tested on **Windows** with Claude Code and Node. macOS and Linux install paths exist but haven't been run on a real machine yet.
 - Feedback is welcome: [open an issue](https://github.com/CKamarakis/ac-workbench/issues/new/choose).
 

@@ -27,3 +27,19 @@ On a copy of Acme in `../temp` (Next.js 16, React 19, Tailwind, shadcn), for M30
 
 - **Ladle:** rejected from its own docs and repo. No autodocs page, no CSF 3, an open Tailwind 4 bug, last release Nov 2025 (year inferred).
 - **Impeccable's Design System Panel:** shows hand-written HTML copies from `.impeccable/design.json`, not the real components, so it can drift.
+
+## The built skill (component-page, task 4.2, 2026-12-21)
+Two runs of `/kit:design-system`'s component page step on fresh Acme copies (Next.js, 22 DESIGN.md entries), each with one setup agent.
+
+**First run** (193,126 tokens, 69 tool calls, about 12 minutes): every entry got stories and 80 of 81 story tests passed, but the kit had 7 problems.
+- No docs pages at all: the kit didn't ask for the `autodocs` tag, so no DESIGN.md description showed.
+- The font check expected the first `next/font` family (a fallback) instead of the interface font from the stylesheet.
+- Files marked `"use server"` pulled the database code into 4 stories. Fixed with a stub plugin, now a kit file.
+- `next/navigation` needed `appDirectory`. Accessibility warnings never reach the terminal (now `story-report`). Story placement and `/` in titles were unclear. `check` counted frontmatter words with Windows line endings.
+
+**Rerun with the fixes** (182,018 tokens, 74 tool calls, about 11 minutes): 22 of 22 entries with a docs page and their description, 95 of 95 story tests pass, the font check passes, the static build works, Acme's 4,137 tests pass. `story-report` names 3 real contrast problems in Acme, each with its element and ratio, left to Acme.
+- A new Chip came back `new` from `registered`, then `registered` once it had its entry and story. A component kept local came back `local`.
+- The rerun's smaller findings were fixed too: the stubs import needs its `.ts` extension, the `?raw` reference needs a lint exemption, `.kit-tmp/` is kept out of git, shared sample data goes in `.storybook/sample-data.tsx`.
+- Open: titles keep DESIGN.md's notes in brackets ("Scroll Skate (user decision, keep)"), since the title is the entry name.
+
+**Verdict:** adopted, opt-in through `/kit:design-system` only.

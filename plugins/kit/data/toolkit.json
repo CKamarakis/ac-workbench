@@ -1036,20 +1036,20 @@
       "tier": "project",
       "reason": "The design system's component page - one docs page per DESIGN.md component with live examples, a props table, light and dark, and phone widths (M30 component page part)",
       "cost": "free",
-      "status": "trial",
+      "status": "adopted",
       "scope": "project",
       "check": "node -e \"process.exitCode = Number(!require('fs').existsSync('.storybook'))\"",
       "recommend": "no",
       "recommend_why": "/kit:design-system sets it up with the component page, on your yes. Don't add it here",
       "install": "none",
-      "install_note": "Installed by /kit:design-system on the user's yes (the component page), never by /kit:start. The trial ran npm create storybook@latest --yes --type nextjs --features docs test a11y ai, then npx storybook skills setup",
+      "install_note": "Installed by /kit:design-system on the user's yes (the component page), never by /kit:start. It runs npm create storybook@latest --yes --type nextjs --features docs test a11y ai, then npx storybook skills setup with the kit's rules",
       "rubric": {
         "problem_fit": "Strong. It's the standard tool for a component page, and its autodocs page matches what leading design systems publish",
         "overlap": "Impeccable's Design System Panel shows hand-written copies, not the real components. Ladle has no autodocs page",
         "context_cost": "Its 6 AI skills load only when used. The stories live in the project",
-        "run_cost": "Free. The first setup plus 10 components took 114,168 tokens",
+        "run_cost": "Free. The setup with all 22 components of Acme took 182,018 tokens and about 11 minutes with the built skill (the first trial, 10 components, 114,168)",
         "trust": "The main tool in its field, active (11.0.7, December 2026)",
-        "reversibility": "Remove its packages, .storybook/, the stories and its lines in vitest.config.mts, AGENTS.md and .gitignore",
+        "reversibility": "Remove its packages and scripts, .storybook/, the stories, its 6 AI skills with skills-lock.json, and its lines in vitest.config.mts, AGENTS.md and .gitignore. The skill asks to commit first, so git shows them all",
         "license": "MIT"
       },
       "reviewed_version": "11.0.7",
@@ -1059,6 +1059,12 @@
           "date": "2026-12-21",
           "status": "trial",
           "rationale": "Trial on the Acme copy - 10 components and 29 stories pass, descriptions read from DESIGN.md, dark mode and phone widths work, existing tests still pass. Becomes a default only after the built skill passes its own trial",
+          "evidence": "evals/trials/storybook-trial.md"
+        },
+        {
+          "date": "2026-12-21",
+          "status": "adopted",
+          "rationale": "The built /kit:design-system passed on a fresh Acme copy - 22 of 22 entries with a docs page and their DESIGN.md description, 95 of 95 story tests, the static build, Acme's 4,137 tests and lint all pass, 3 real contrast problems reported as warnings. The first run found 7 kit problems (no docs pages without the autodocs tag, the wrong font, server actions breaking stories and more), all fixed before the rerun. Opt-in only, through /kit:design-system",
           "evidence": "evals/trials/storybook-trial.md"
         }
       ]

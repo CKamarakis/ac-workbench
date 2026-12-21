@@ -26,7 +26,7 @@ People building a web app with the kit, starting with the kit's owner. They aren
 - **Must not get worse:**
   - Changes without screens: no question, no list, no extra tokens.
   - DESIGN.md size: the tidied file has no more prose words than before (the trial went from 2,694 to 2,637).
-  - Cost: the next run measures tokens for the first run and for one ready-plus-verify pair, and the user sets a limit from those numbers.
+  - Cost: trials record the tokens used, with no limit (user, 2026-12-21). The Storybook trial used 114,168 for setup plus 10 components.
 
 ## Scope
 

@@ -20,5 +20,5 @@
 
 ## 4. Release and trial
 
-- [ ] 4.1 Kit 2.6.0: `plugin.json`, CHANGELOG entry, README row for the component page. Verify `npm test`, `npm run evals` and `npm run smoke` pass
+- [x] 4.1 Kit 2.6.0: `plugin.json`, CHANGELOG entry, README row for the component page. Verify `npm test`, `npm run evals` and `npm run smoke` pass
 - [ ] 4.2 Trial on a fresh copy of Acme in `../temp`: one `/kit:design-system` run gives a page with every DESIGN.md component that can show, story tests and the static build pass, existing tests pass, the built site opens at 390 px, a change that adds a component gets registered at verify, tokens recorded. Record the verdict in `toolkit.yaml` and `evals/trials/storybook-trial.md`

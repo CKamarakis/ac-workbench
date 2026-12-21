@@ -140,6 +140,7 @@ The main flow is all you need to build something. These skills help you keep tra
 |---|---|
 | `/kit:visual-check` | Web apps: pictures of every changed screen at desktop and phone size. Claude fixes clear layout mistakes and asks you about matters of taste |
 | `/kit:design-system` | Web apps: writes your design system, lists the components you have and finds the ones built twice, so new screens reuse what exists. It never changes your code |
+| Component page | Next.js apps: offered by `/kit:design-system`. A Storybook site with one page per DESIGN.md component, showing its variants live and its DESIGN.md description. New components are added as you build |
 | `/kit:health` | A check-up of the whole project: warning lights, what's getting worse, and the parts of the code most likely to need work. An optional AI review goes deeper |
 
 ### Keep the record

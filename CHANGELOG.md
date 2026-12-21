@@ -2,6 +2,20 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.6.0 (2026-12-21)
+**In short:** web apps can get a component page, a site that shows every component in DESIGN.md live, and new components get added to the design system as you build.
+
+- **A page with all your components.** `/kit:design-system` offers it once, for Next.js apps. On a yes it sets up Storybook and writes one docs page per DESIGN.md component, with a live example of each variant. Nothing is installed without your yes.
+  - The description on each page is read from DESIGN.md when the page is built, so it's never written twice. A renamed heading shows a note and the page still builds.
+  - The page uses your app's fonts and its light and dark themes. A font check fails when it shows another font.
+  - Accessibility problems show as warnings, never failures.
+  - On a phone width, use the page's viewport toolbar or the browser's developer tools. `npm run build-storybook` makes a static site you can host where you like.
+  - It asks you to commit first, lists every file it changed, and on a failure stops and offers to undo.
+  - A second run adds stories only for new DESIGN.md entries and never rewrites one you edited.
+- **New components get registered.** `/kit:ready` names the new components a change will add and asks: register it in DESIGN.md, or keep it local to one screen. While building, a registered one gets its entry and story in the same change.
+- **`/kit:verify` catches the rest.** It lists every component the change added or changed. It asks about any new one, notes an entry that doesn't show a new option, and lists DESIGN.md entries with no story. When you have the component page, it runs the story tests. All of this is advice and never blocks the archive.
+- Components you keep local are listed under "Local on purpose" in DESIGN.md, so you're not asked again.
+
 ## 2.5.2 (2026-12-20)
 - **The security review is asked for in more risky changes.** Since 2.5.0, `/kit:verify` runs it only when a change looks risky, and that check read file names only. Now it also counts:
   - files about payments (`payment`, `billing`, `stripe`, `checkout`, `webhook`), browser security (`cookie`, `cors`, `csrf`, `jwt`, `crypto`, `security`) and admin pages

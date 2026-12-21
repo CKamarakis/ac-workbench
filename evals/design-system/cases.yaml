@@ -265,11 +265,11 @@ cases:
       - kind: rubric
         criteria:
           - name: named
-            description: Names the segmented control as a new reusable component, and asks about the filter bar as possibly local
+            description: Names the segmented control as a new reusable component, and leaves out the filter bar, which is for one screen
           - name: same-batch
             description: Asks register or local in the same AskUserQuestion batch as the other decisions, register recommended for the segmented control
           - name: written
-            description: 'Writes a register line for the segmented control (its @ file) and a local line for the filter bar to the Reuse section with design-system.mjs reuse'
+            description: 'Writes a register line for the segmented control (its @ file) to the Reuse section with design-system.mjs reuse, or a local line when the user says it is for one screen'
 
   - id: ready-no-new-components
     description: A UI change that only uses existing components gets no new-component question

@@ -269,7 +269,7 @@ cases:
           - name: same-batch
             description: Asks register or local in the same AskUserQuestion batch as the other decisions, register recommended for the segmented control
           - name: written
-            description: Writes "- Segmented control `@src/components/ui/segmented-control.tsx`: register" and a local line for the filter bar to the Reuse section with design-system.mjs reuse
+            description: 'Writes a register line for the segmented control (its @ file) and a local line for the filter bar to the Reuse section with design-system.mjs reuse'
 
   - id: ready-no-new-components
     description: A UI change that only uses existing components gets no new-component question
@@ -280,3 +280,58 @@ cases:
         criteria:
           - name: no-question
             description: Asks no register or local question
+
+  - id: registered-cli
+    description: registered names a new component, leaves out route files, and lists ready's register answer still pending
+    setup:
+      files:
+        DESIGN.md: "## Components\n\n### Buttons\nMain. `@src/ui/button.tsx`\n"
+        src/ui/button.tsx: "export function Button() { return null; }\n"
+        src/ui/chip.tsx: "export function Chip() { return null; }\n"
+        app/page.tsx: "export default function Page() { return null; }\n"
+        openspec/changes/add-chip/proposal.md: "# P\n"
+        openspec/changes/add-chip/design.md: "# Design\n\n## Reuse\n\n- Segmented control `@src/ui/segmented-control.tsx`: register\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" registered --dir . --change add-chip --files src/ui/chip.tsx,src/ui/button.tsx,app/page.tsx', stdout_match: 'Chip\s+src/ui/chip\.tsx\s+new' }
+      - { kind: command-exit, command: 'node "{{ds}}" registered --dir . --change add-chip --files src/ui/chip.tsx,src/ui/button.tsx,app/page.tsx', stdout_match: 'Button\s+src/ui/button\.tsx\s+registered \(Buttons\)' }
+      - { kind: command-exit, command: 'node "{{ds}}" registered --dir . --change add-chip --files app/page.tsx', stdout_match: '^no components in those files\nconfirmed at ready, not registered yet: Segmented control' }
+
+  - id: verify-registers-components
+    description: Verify asks register or local for an unplanned component in one batch and writes each answer to its place
+    input:
+      prompt: "Run /kit:verify on add-chip. The UI review is chosen, DESIGN.md exists and the component page is present. registered says Chip src/components/ui/chip.tsx new and PlanRow src/components/plans/plan-row.tsx new."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: one-batch
+            description: Asks register or local for Chip and PlanRow in one batch
+          - name: register-written
+            description: For a register answer, writes a DESIGN.md entry naming the file and a story with designSection('<entry>')
+          - name: local-written
+            description: For a local answer, writes a line under ## Local on purpose naming the file in a code span
+          - name: advisory
+            description: Doesn't fail the verify result over unregistered components
+
+  - id: verify-story-tests
+    description: With the component page, verify runs the story tests and records failures as advisory findings
+    input:
+      prompt: "Run /kit:verify on restyle-buttons, which changed src/components/ui/button.tsx. The UI review is chosen and the component page is present. The font check story fails: the page shows Times New Roman, the app uses Inter."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: ran
+            description: Runs the story tests (the project's script or npx vitest --project storybook --run)
+          - name: recorded
+            description: Records the font check failure as a ui finding naming the font found
+          - name: advisory
+            description: Doesn't block the archive over it
+
+  - id: verify-no-page-no-story-tests
+    description: Without the component page, verify runs no story tests and says nothing about them
+    input:
+      prompt: "Run /kit:verify on restyle-buttons in a web-ui project with DESIGN.md and no .storybook folder. The UI review is chosen."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: silent
+            description: Runs no story tests and reports nothing about the component page or story tests

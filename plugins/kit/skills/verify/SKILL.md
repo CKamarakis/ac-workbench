@@ -79,7 +79,16 @@ If it prints `error:`, show it and stop.
      - `design-system.mjs check --dir .`: each stale file reference is a finding (`--source ui --severity low`, "DESIGN.md <entry>: `@<path>` no longer exists").
      - Record each near-copy with `verify.mjs finding --source ui --severity low --text "near-copy: <A> and <B> (<files>) | <why>"`, then ask the user to sort them in one message: same thing, variant, or different. Write the answers like `/kit:design-system` does (loose ends with `--origin verify`, or "Kept apart on purpose").
      - A near-copy of something the change didn't touch: the choices are fix now or loose end, with **loose end recommended**.
-     - The design check never blocks the archive. Unsorted near-copies stay advisory.
+     - **Registered components** (spec: quality-gates "Components registered at verify"): `design-system.mjs registered --dir . --change <name> --files <the UI files the change added or changed>`. By now the components are in their final form, so this catches what ready didn't foresee.
+       - Each `new` one: ask in one batch, register it in DESIGN.md (recommended when another screen would use it) or keep it local. **Register:** write its entry like `/kit:design-system` step 3, and its story when `stories` says the page is present (step 9's rules). **Local:** one line under `## Local on purpose`, the last section of DESIGN.md (add the heading if it's missing): `- **<name>** (`<file>`): <the user's reason> (user, <date>).` Later runs skip it.
+       - `confirmed at ready, not registered yet`: a finding (`--severity low`, "<name> was to be registered and has no DESIGN.md entry"), and offer to write the entry now.
+       - `local at ready, to record in DESIGN.md`: write each one's `## Local on purpose` line, so it outlives the change.
+       - A `registered` one: read its entry (and story) next to the diff. When the change added an option, variant or state the entry or story doesn't show, it's a finding (`--severity low`, "<entry>: doesn't show <option>").
+     - **Component page** (spec: quality-gates "Story tests at verify"), only when `design-system.mjs stories --dir .` says `component page: present`:
+       - Each `no story` entry and each story with `no DESIGN.md entry` is a finding (`--severity low`).
+       - When the change added or changed UI files, run the story tests (the project's script for them, or `npx vitest --project storybook --run`). Each failing test is a finding (`--severity medium`, the test and what it found, e.g. the font check's message), and each accessibility warning one at `--severity low`.
+       - No component page: run no story tests and say nothing about them.
+     - The design check never blocks the archive. Unsorted near-copies, unregistered components and story test failures stay advisory.
 7. **Docs sync** (advisory; spec: docs-sync). It brings the change's specs and `design.md` up to date with what was built, before archive copies them into the living specs.
    1. **Scan:** `verify.mjs docs-scan --dir . --change <name>`. Say when the docs were last updated and how many code commits followed. Then read:
       - the receipt items (if there's no `apply.md`, say so and work from `git log` and the diff since the docs commit);

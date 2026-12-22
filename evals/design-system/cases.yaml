@@ -41,6 +41,20 @@ cases:
       - { kind: command-exit, command: 'node "{{ds}}" check --dir .', stdout_match: 'no file named: Buttons' }
       - { kind: command-exit, command: 'node "{{ds}}" check --dir .', stdout_match: 'stale: Inputs: src/ui/gone\.tsx' }
 
+  - id: compacted-design-md
+    description: After Impeccable compacts DESIGN.md, status and check read the full text from .impeccable/design-full.md
+    setup:
+      files:
+        .claude/kit.json: '{"project_type":"web-ui"}'
+        DESIGN.md: "---\nname: T\n---\n\n# T\n\n<!-- impeccable:design-map -->\nComponents (2): Buttons, Inputs\nFull: .impeccable/design-full.md\n"
+        .impeccable/design-full.md: "---\nname: T\n---\n\n## Components\n\n### Buttons\nMain actions. `@src/ui/button.tsx`\n\n### Inputs\nFields. `@src/ui/gone.tsx`\n"
+        src/ui/button.tsx: "export function Button() { return null; }\n"
+    checks:
+      - { kind: command-exit, command: 'node "{{ds}}" status --dir .', stdout_match: 'DESIGN\.md: 2 component entries' }
+      - { kind: command-exit, command: 'node "{{ds}}" status --dir .', stdout_match: 'usable for reuse first: yes' }
+      - { kind: command-exit, command: 'node "{{ds}}" check --dir .', stdout_match: 'compacted: full text in \.impeccable/design-full\.md' }
+      - { kind: command-exit, command: 'node "{{ds}}" check --dir .', stdout_match: 'stale: Inputs: src/ui/gone\.tsx' }
+
   - id: reuse-declined
     description: A declined first run is written to the change's Reuse section and read back
     setup:

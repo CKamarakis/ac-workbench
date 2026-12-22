@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  topLevelKeys, componentsIn, components, shortlist, keptApart, check, status, reuse, reuseState, lookup, launcher, merges,
+  topLevelKeys, componentsIn, components, shortlist, keptApart, check, status, reuse, reuseState, lookup, launcher, merges, designSource,
   MAX_ENTRY_LINES, IMPECCABLE_INSTALL, DECLINED,
 } from '../../plugins/kit/scripts/design-system.mjs';
 import { tmpDir } from '../../tools/test-root.mjs';
@@ -688,4 +688,82 @@ test('skill-routing: Confirmed component built - once the build adds the entry, 
   const r = registered({ dir: d, change: 'add-chip', files: ['src/components/ui/segmented-control.tsx'] });
   assert.deepEqual(r.pending, []);
   assert.equal(r.components[0].state, 'registered');
+});
+
+// ---------- compacted DESIGN.md (impeccable-design-md D1, D2)
+
+const MAP = `---
+name: Test
+---
+
+# Design System: Test
+
+<!-- impeccable:design-map -->
+Components (3): Buttons, Chip, Tabs
+Full: .impeccable/design-full.md (read a section when you need its detail)
+`;
+const FULL = DESIGN([
+  '### Buttons\nCompact and confident. `@src/components/ui/button.tsx`\n',
+  '### Chip\nA small tag. `@src/components/ui/chip.tsx`\n',
+  '### Tabs\nSwitch views. `@src/components/ui/tabs.tsx`\n',
+].join('\n'), '- **Pickers** (`tone-picker.tsx`, `canvas/color-grid.tsx`): different jobs.');
+const compacted = (extra = {}) => project({ design: MAP, files: {
+  '.impeccable/design-full.md': FULL,
+  'src/components/ui/button.tsx': 'export function Button() { return null; }\n',
+  'src/components/ui/chip.tsx': 'export function Chip() { return null; }\n',
+  ...extra,
+} });
+
+test('design-system: Compacted DESIGN.md read - status and check read the entries from .impeccable/design-full.md', () => {
+  const d = compacted();
+  const s = status({ dir: d });
+  assert.equal(s.entries, 3);
+  assert.equal(s.usable, true);
+  assert.equal(s.compacted, true);
+  const c = check({ dir: d, run: () => ({ stdout: '{}' }) });
+  assert.deepEqual(c.entries.map(e => e.heading), ['Buttons', 'Chip', 'Tabs']);
+  assert.equal(c.source, '.impeccable/design-full.md');
+  // references resolve from the project folder, not from .impeccable/
+  assert.deepEqual(c.stale.map(s => s.ref), ['src/components/ui/tabs.tsx']);
+});
+
+test('quality-gates: Compacted DESIGN.md - the design check and the CLI name the full file', () => {
+  const r = cli('check', '--dir', compacted());
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /compacted: full text in \.impeccable\/design-full\.md/);
+  assert.match(r.stdout, /3 component entries/);
+  const st = cli('status', '--dir', compacted());
+  assert.match(st.stdout, /DESIGN\.md: 3 component entries/);
+  assert.match(st.stdout, /usable for reuse first: yes/);
+});
+
+test('design-system: Compacted DESIGN.md read - kept apart, stories and registered use the full text', () => {
+  const d = compacted({
+    'src/components/plans/tone-picker.tsx': TONE, 'src/components/canvas/color-grid.tsx': GRID,
+    'src/components/ui/button.stories.tsx': "import { designSection } from '../../../.storybook/design-md';\nexport default { parameters: { docs: { description: { component: designSection('Buttons') } } } };\n",
+  });
+  assert.deepEqual(shortlist({ dir: d }).groups.filter(g => g.signal === 'shared props'), []);
+  const s = stories({ dir: d });
+  assert.deepEqual(s.missing, ['Chip', 'Tabs']);
+  assert.deepEqual(s.unknown, []);
+  const r = registered({ dir: d, files: ['src/components/ui/chip.tsx'] });
+  assert.equal(r.components[0].state, 'registered');
+});
+
+test('design-system: Map without its full text - DESIGN.md is read and the missing file is named', () => {
+  const d = project({ design: MAP });
+  const c = check({ dir: d, run: () => ({ stdout: '{}' }) });
+  assert.equal(c.exists, true);
+  assert.equal(c.compacted, false);
+  assert.equal(c.missingFull, '.impeccable/design-full.md');
+  const r = cli('status', '--dir', d);
+  assert.match(r.stdout, /\.impeccable\/design-full\.md is missing/);
+});
+
+test('design-system: designSource reads DESIGN.md when it is not a map', () => {
+  const d = project({ design: DESIGN('### A\nx `@a.tsx`\n') });
+  const s = designSource(d);
+  assert.equal(s.file, 'DESIGN.md');
+  assert.equal(s.compacted, false);
+  assert.equal(s.missingFull, null);
 });

@@ -217,7 +217,7 @@ const imports = (c, file) => c.imports.some(s => {
  *  never link, and a group where every pair is kept apart is dropped. With `files`, only groups touching those files. */
 export function shortlist({ dir, files = null, list = null, designText = undefined }) {
   const comps = list ?? components({ dir });
-  const kept = keptApart(designText !== undefined ? designText : read(path.join(dir, 'DESIGN.md')));
+  const kept = keptApart(designText !== undefined ? designText : designSource(dir).text);
   // Groups the user already answered "same thing" or "variant" are open merges in loose ends: never asked again.
   const planned = dir ? plannedMerges(dir) : [];
   const answered = (a, b) => keptPair(kept, a, b) || planned.some(fs_ => fs_.some(x => sameFile(a, x)) && fs_.some(x => sameFile(b, x)));
@@ -288,12 +288,32 @@ function linterBin(dir) {
   } catch { return null; }
 }
 
+// ---------- the full text (impeccable-design-md D1, D2)
+
+/** Impeccable's design-compact leaves this marker in DESIGN.md and moves the full text to FULL_DESIGN (skill-v4.13.20,
+ *  crates/context/src/design_compact.rs). Its design-lookup then reads the sections from there, and so does the kit. */
+export const MAP_MARKER = '<!-- impeccable:design-map -->';
+export const FULL_DESIGN = '.impeccable/design-full.md';
+
+/** Where DESIGN.md's full text is: DESIGN.md, or FULL_DESIGN when DESIGN.md is Impeccable's map and that file exists.
+ *  file is relative to dir. File references in either resolve from dir, DESIGN.md's folder. missingFull names
+ *  FULL_DESIGN when DESIGN.md is a map without it. text is null with no DESIGN.md. */
+export function designSource(dir) {
+  const design = read(path.join(dir, 'DESIGN.md'));
+  if (design === null || !design.includes(MAP_MARKER)) return { file: 'DESIGN.md', text: design, compacted: false, missingFull: null };
+  const full = read(path.join(dir, FULL_DESIGN));
+  return full === null
+    ? { file: 'DESIGN.md', text: design, compacted: false, missingFull: FULL_DESIGN }
+    : { file: FULL_DESIGN, text: full, compacted: true, missingFull: null };
+}
+
 /** Facts about DESIGN.md: Components entries without a file or over MAX_ENTRY_LINES, stale @ references, kept-apart lines,
  *  prose words. When the project has Google's linter, its broken-ref findings and errors are added, the rest ignored. */
 export function check({ dir, run = spawnSync }) {
-  const file = path.join(dir, 'DESIGN.md');
-  const text = read(file);
-  if (text === null) return { exists: false, entries: [], noFile: [], long: [], stale: [], kept: [], local: [], words: 0, linter: null };
+  const src = designSource(dir);
+  const text = src.text;
+  const where = { source: src.file, compacted: src.compacted, missingFull: src.missingFull };
+  if (text === null) return { exists: false, ...where, entries: [], noFile: [], long: [], stale: [], kept: [], local: [], words: 0, linter: null };
   const comp = sections(text).find(s => s.title.toLowerCase() === 'components');
   const entries = [];
   if (comp) {
@@ -326,6 +346,7 @@ export function check({ dir, run = spawnSync }) {
   const body = text.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n?/, '');
   return {
     exists: true,
+    ...where,
     entries,
     noFile: entries.filter(e => !e.refs.length).map(e => e.heading),
     long: entries.filter(e => e.lines > MAX_ENTRY_LINES).map(e => ({ heading: e.heading, lines: e.lines })),
@@ -345,7 +366,7 @@ export function status({ dir }) {
   const c = check({ dir, run: () => ({ stdout: '{}' }) });
   return {
     webUi: w.webUi, why: w.why, impeccable, install: impeccable ? null : IMPECCABLE_INSTALL,
-    designMd: c.exists, entries: c.entries.length, noFile: c.noFile.length,
+    designMd: c.exists, compacted: c.compacted, missingFull: c.missingFull, entries: c.entries.length, noFile: c.noFile.length,
     usable: c.exists && c.entries.length > 0 && c.noFile.length < c.entries.length,
   };
 }
@@ -570,12 +591,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const json = args.includes('--json');
   const change = opt('--change');
   const say = (obj, text) => console.log(json ? JSON.stringify(obj, null, 2) : text);
+  const whereLine = x => x.compacted ? [`DESIGN.md compacted: full text in ${FULL_DESIGN}`] : x.missingFull ? [`DESIGN.md is Impeccable's map, but ${x.missingFull} is missing: reading the map only`] : [];
   try {
     const cmd = args[0];
     if (cmd === 'status') {
       const s = status({ dir });
       say(s, [`web-ui: ${s.webUi ? 'yes' : 'no'} (${s.why})`, `impeccable: ${s.impeccable ? 'installed' : `not installed. Install: ${s.install}`}`,
-        `DESIGN.md: ${s.designMd ? `${s.entries} component entries, ${s.noFile} without a file` : 'none'}`, `usable for reuse first: ${s.usable ? 'yes' : 'no'}`].join('\n'));
+        `DESIGN.md: ${s.designMd ? `${s.entries} component entries, ${s.noFile} without a file` : 'none'}`, ...whereLine(s), `usable for reuse first: ${s.usable ? 'yes' : 'no'}`].join('\n'));
     } else if (cmd === 'components') {
       const l = components({ dir });
       say(l, l.map(c => `${c.name}  ${c.file}  props: ${c.props.join(', ') || '-'}${c.arrowKeys ? '  (own arrow keys)' : ''}`).join('\n') || 'no components found');
@@ -587,6 +609,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } else if (cmd === 'check') {
       const c = check({ dir });
       say(c, !c.exists ? 'no DESIGN.md' : [
+        ...whereLine(c),
         `${c.entries.length} component entries, ${c.words} words`,
         c.noFile.length ? `no file named: ${c.noFile.join(', ')}` : 'every entry names a file',
         c.long.length ? `over ${MAX_ENTRY_LINES} lines: ${c.long.map(l => `${l.heading} (${l.lines})`).join(', ')}` : `no entry over ${MAX_ENTRY_LINES} lines`,

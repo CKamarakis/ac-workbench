@@ -2,9 +2,9 @@
 
 ## 1. Read the full text (D1, D2, D3)
 
-- [ ] 1.1 Tests first in `tests/kit/design-system.test.mjs`: a fixture with a map DESIGN.md (marker, frontmatter, 3 entries' names) and `.impeccable/design-full.md` (the 3 entries with `@` file lines). status says usable, check finds 3 entries and resolves stale references from the project folder, shortlist reads Kept apart from the full file, stories and registered match by the full file's entries. Plus a marker without the full file: DESIGN.md is read and the missing file is named.
-- [ ] 1.2 `designSource(dir)` in `plugins/kit/scripts/design-system.mjs`, and use it in `check()` and `shortlist()`. The CLI's status and check print `DESIGN.md: compacted, full text in .impeccable/design-full.md` when compacted, and the missing-file line when the marker has no full file.
-- [ ] 1.3 Eval case in `evals/design-system/cases.yaml` for a compacted project (status and check output).
+- [x] 1.1 Tests first in `tests/kit/design-system.test.mjs`: a fixture with a map DESIGN.md (marker, frontmatter, 3 entries' names) and `.impeccable/design-full.md` (the 3 entries with `@` file lines). status says usable, check finds 3 entries and resolves stale references from the project folder, shortlist reads Kept apart from the full file, stories and registered match by the full file's entries. Plus a marker without the full file: DESIGN.md is read and the missing file is named.
+- [x] 1.2 `designSource(dir)` in `plugins/kit/scripts/design-system.mjs`, and use it in `check()` and `shortlist()`. The CLI's status and check print `DESIGN.md: compacted, full text in .impeccable/design-full.md` when compacted, and the missing-file line when the marker has no full file.
+- [x] 1.3 Eval case in `evals/design-system/cases.yaml` for a compacted project (status and check output).
 
 ## 2. The component page (D4)
 

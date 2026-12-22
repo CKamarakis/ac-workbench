@@ -618,8 +618,8 @@ tools:
       trust: Widely used (73k stars), active
       reversibility: Remove the skill folder and hook manifest
       license: Apache-2.0
-    reviewed_version: skill-v4.13.2
-    reviewed_on: 2026-12-06
+    reviewed_version: skill-v4.13.20
+    reviewed_on: 2026-12-23
     phases: [ui-polish]
     skills:
       ui-polish: /impeccable critique, /impeccable audit, /impeccable polish

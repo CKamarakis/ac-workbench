@@ -1,6 +1,17 @@
 // The kit's DESIGN.md reader for the component page (component-page design D2; spec: design-system "Descriptions read
 // from DESIGN.md"). Pure, so it's tested without Storybook. Copied to .storybook/ by /kit:design-system.
 
+// Impeccable's design-compact leaves this marker in DESIGN.md and moves the full text to .impeccable/design-full.md
+// (impeccable-design-md design D4).
+export const MAP_MARKER = '<!-- impeccable:design-map -->';
+
+/** DESIGN.md's full text: the compacted file's when DESIGN.md is Impeccable's map and that file was found, else DESIGN.md.
+ *  full is what import.meta.glob found for .impeccable/design-full.md: empty when the file isn't there. */
+export function fullText(designMd: string, full: Record<string, string>): string {
+  const found = Object.values(full)[0];
+  return designMd.includes(MAP_MARKER) && typeof found === 'string' ? found : designMd;
+}
+
 export const missingNote = (name: string): string => `No DESIGN.md section named "${name}".`;
 export const emptyNote = (name: string): string => `DESIGN.md section "${name}" is empty.`;
 

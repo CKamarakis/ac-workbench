@@ -40,8 +40,8 @@ The map keeps the frontmatter verbatim, and the linter checks tokens and broken 
 
 ### D4: The page reads the full text at build time
 `design-md.ts` imports `../DESIGN.md?raw`. When that text holds the map marker, it uses `../.impeccable/design-full.md?raw` instead, through `import.meta.glob` with `eager: true`, so a missing file doesn't fail the build.
-- Whether Vite's glob matches a dot folder is **unverified**. The trial checks it.
-- Fallback if it doesn't: `page-files` writes the import path it finds at copy time, and `stories` warns when the page reads a map.
+- Checked: Vite 8.3.5's glob reads `.impeccable/design-full.md`, and a missing file gives an empty result, not a build error (probe in `../temp`). A Storybook build of a compacted copy of Acme shows the Buttons section from the full file.
+- The glob line has its type check turned off. Declaring `import.meta.glob` in `raw.d.ts` clashes with Vite's own types when a project loads them (TS2717), so the kit doesn't declare it.
 
 ### D5: Refresh offered, never stamped
 The offer is a line in each skill that edits DESIGN.md, at the end of the step, once.

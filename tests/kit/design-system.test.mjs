@@ -499,7 +499,7 @@ test('design-system: stories and registered on the CLI', () => {
 });
 
 // ---------- component-page templates (design D2, D4; spec: design-system "Descriptions read from DESIGN.md")
-import { sectionOf, missingNote } from '../../plugins/kit/templates/storybook/design-md-section.ts';
+import { sectionOf, missingNote, fullText } from '../../plugins/kit/templates/storybook/design-md-section.ts';
 import { pageFiles, PAGE_FILES } from '../../plugins/kit/scripts/design-system.mjs';
 
 const MD = '---\nname: T\n---\n\n## Colors\n\n### Primary\nYellow.\n\n## Components\n\n### Buttons\nCompact and confident.\n`@src/components/ui/button.tsx`\n- **Primary:** yellow\n\n### Tabs\nSwitch views.\n\n## Do\'s and Don\'ts\n\nx\n';
@@ -514,12 +514,21 @@ test('design-system: Descriptions read from DESIGN.md - Description shown, DESIG
   assert.equal(sectionOf('# nothing\n', 'Buttons'), missingNote('Buttons'));
 });
 
+test('design-system: Compacted DESIGN.md on the page - the section comes from the full file, not a missing-section note', () => {
+  const map = '---\nname: T\n---\n\n<!-- impeccable:design-map -->\nComponents (2): Buttons, Tabs\n';
+  const full = { '../.impeccable/design-full.md': MD };
+  assert.equal(sectionOf(fullText(map, full), 'Buttons').split('\n')[0], 'Compact and confident.');
+  assert.equal(fullText(MD, full), MD, 'a DESIGN.md that is not a map is used as it is');
+  assert.equal(fullText(map, {}), map, 'a map without its full file: the map, so the page still builds with notes');
+});
+
 test('design-system: page-files copies the templates into .storybook, fills the font, never overwrites', () => {
   const d = project({ design: MD });
   const r = pageFiles({ dir: d, font: 'General Sans' });
   assert.deepEqual(r.written.sort(), PAGE_FILES.map(f => `.storybook/${f}`).sort());
   assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONTS = \{ text: 'General Sans', heading: 'General Sans' \};/);
   assert.match(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), /\.\.\/DESIGN\.md\?raw/);
+  assert.match(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), /import\.meta\.glob<string>\('\.\.\/\.impeccable\/design-full\.md'/);
   fs.writeFileSync(path.join(d, '.storybook/design-md.ts'), '// mine\n');
   const again = pageFiles({ dir: d, font: 'Other' });
   assert.deepEqual(again.written, []);

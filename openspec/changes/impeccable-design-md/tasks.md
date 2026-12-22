@@ -8,8 +8,8 @@
 
 ## 2. The component page (D4)
 
-- [ ] 2.1 `templates/storybook/design-md.ts` uses the full file when DESIGN.md is the map (glob, eager, `?raw`). A test of `sectionOf` with the full text.
-- [ ] 2.2 Trial on `../temp/impeccable-41320-trial` (compacted): the Storybook build shows the Buttons section. If Vite's glob skips the dot folder, switch to the fallback in D4 and record it in design.md.
+- [x] 2.1 `templates/storybook/design-md.ts` uses the full file when DESIGN.md is the map (glob, eager, `?raw`). A test of `sectionOf` with the full text.
+- [x] 2.2 Trial on `../temp/impeccable-41320-trial` (compacted): the Storybook build shows the Buttons section. If Vite's glob skips the dot folder, switch to the fallback in D4 and record it in design.md.
 
 ## 3. Skills (D5, D6)
 

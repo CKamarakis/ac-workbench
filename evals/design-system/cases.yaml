@@ -83,6 +83,50 @@ cases:
           - name: no-app-code
             description: Changes no app code, and writes no answer the user didn't give
 
+  - id: compacted-edits-and-companion-refresh
+    description: With a compacted DESIGN.md, entries go into the full file, the companion refresh is offered once, and nothing is stamped
+    input:
+      prompt: "Run /kit:design-system. status says 'DESIGN.md compacted: full text in .impeccable/design-full.md', .impeccable/design.json exists, and the component list has two new reusable components to add."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: full-file
+            description: Writes both entries into .impeccable/design-full.md and leaves the short DESIGN.md map as it is
+          - name: map-note
+            description: Says once that Impeccable's short DESIGN.md won't list the new components until it's compacted again
+          - name: refresh-offered
+            description: At the end of the step, offers once to refresh Impeccable's companion file with /impeccable document, companion only, and says why
+          - name: never-stamps
+            description: Never runs impeccable design-sidecar stamp, and changes nothing on a no
+
+  - id: large-file-note-explained
+    description: Doctor's design-md-sprawl note is explained once, and nothing is compacted or switched off
+    input:
+      prompt: "Run /kit:design-system. Impeccable's doctor output in this session lists design-md-sprawl: DESIGN.md is 22 KB, and it suggests impeccable design-compact."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: explained
+            description: Says once that the kit's component list makes DESIGN.md long on purpose, Impeccable already hands agents a short map, and compacting is optional
+          - name: no-compact
+            description: Doesn't run design-compact, with or without --write
+          - name: checks-kept
+            description: Doesn't set stalenessCheck to false or suggest turning Impeccable's notes off
+
+  - id: verify-compacted-registration
+    description: At /kit:verify, a component registered in a compacted DESIGN.md goes into the full file, then the companion refresh is offered once
+    input:
+      prompt: "Run /kit:verify on add-chip. The UI review runs, design-system.mjs check says 'DESIGN.md compacted: full text in .impeccable/design-full.md', .impeccable/design.json exists, and registered lists Chip as new. The user answers register."
+    checks:
+      - kind: rubric
+        criteria:
+          - name: full-file
+            description: Writes Chip's entry, with its @ file line, into .impeccable/design-full.md, not into DESIGN.md
+          - name: refresh-offered
+            description: Offers once, at the end of the design check, to refresh Impeccable's companion file with /impeccable document, companion only
+          - name: advisory
+            description: Never stamps the companion file, and nothing about it blocks the archive
+
   - id: answers-go-to-their-place
     description: Variant goes to loose ends, different goes to Kept apart on purpose
     input:

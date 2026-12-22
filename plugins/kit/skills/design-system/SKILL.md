@@ -27,6 +27,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/design-system.mjs" <status|components|shortl
 1. **Status:** `design-system.mjs status --dir .`.
    - **Not web-ui:** say the skill is for web apps (web-ui projects), and stop. Change nothing.
    - **Impeccable not installed:** offer its project-scope install, the line `status` prints, on a yes. On a no, stop and say the first run needs Impeccable to write and look up DESIGN.md.
+   - **`DESIGN.md compacted`** or **`DESIGN.md is Impeccable's map, but ... is missing`**: see "DESIGN.md and Impeccable's files" below before writing anything.
 2. **DESIGN.md.** Note `check`'s word count first, if the file exists.
    - **None:** run `/impeccable document`, then go on.
    - **Exists:** run `/impeccable document`. When Impeccable asks refresh, overwrite or merge, recommend **merge**: it keeps the sections the kit adds. A refresh can drop the file lines (step 3 puts them back).
@@ -50,7 +51,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/design-system.mjs" <status|components|shortl
    - **Behaviour** (timers, stages, wording, what happens when): find the spec that holds it (`openspec/specs/`). Only when one does, offer to replace the text with a pointer to that spec. Otherwise it stays.
    - **Values the prose names that aren't tokens:** offer each as a frontmatter token with its value from the stylesheet. A family of many shades (more than about 8) gets a pointer to its source file instead.
    - **History** (who changed what when): offer to keep only the decision.
-8. **Check and report:** run `check`. Show: entries written, entries still without a file, entries over 5 lines, stale references, groups sorted (and where each answer went), and the word count before and after. Say the merges are in loose ends (`/kit:loose-ends`), each to be built as its own change.
+8. **Check and report:** run `check`. Show: entries written, entries still without a file, entries over 5 lines, stale references, groups sorted (and where each answer went), and the word count before and after. Say the merges are in loose ends (`/kit:loose-ends`), each to be built as its own change. Then the companion refresh offer, as "DESIGN.md and Impeccable's files" below says.
 
 9. **Component page** (spec: design-system "Component page offered and set up on a yes"). Only when DESIGN.md names component files. Run `stories`.
    - **Page there** (`component page: present`): run `page-files` (step 3 below) first when `.storybook/design-md.ts` is missing: it adds only what's missing. Then write stories only for the entries under `no story`, with the rules below. Never rewrite an existing story. Before writing one, look for a story file next to the entry's first file: one there without `designSection` was written by hand, so don't write another. Offer to add the entry's `designSection` description to it, on a yes. For each story under `no DESIGN.md entry (removed or renamed)`, ask: delete it, point it at another entry, or keep it. Change nothing without an answer.
@@ -77,9 +78,18 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/design-system.mjs" <status|components|shortl
    - **A step fails:** stop. Show the error and the files changed so far, and offer the undo: remove Storybook's packages and its scripts in `package.json` (`storybook`, `build-storybook`, `test:stories`), `.storybook/`, the stories, its 6 AI skills in `.claude/skills/` and `.agents/skills/` with `skills-lock.json`, and its lines in `vitest.config.*`, `AGENTS.md` and `.gitignore`. With the commit from step 1, `git status` shows them all. Undo nothing without a yes.
    - The page is a static site: `npm run build-storybook` writes `storybook-static/`. Where to host it is the user's choice. At phone width, use the page's viewport toolbar or the browser's developer tools.
 
+## DESIGN.md and Impeccable's files
+
+Spec: design-system "Compacted DESIGN.md read and written", "Companion file refresh offered after kit edits", "Large DESIGN.md note explained". This section applies to every kit step that edits DESIGN.md: this skill, `/kit:verify` and registration while building.
+- **Where the full text is.** `design-system.mjs` reads it for you: DESIGN.md, or `.impeccable/design-full.md` after Impeccable compacted DESIGN.md into a short map (`status` and `check` print `DESIGN.md compacted: full text in .impeccable/design-full.md`).
+  - When compacted, write entries, file lines and the kit's last sections into `.impeccable/design-full.md`, never into the map. After the first such edit in a step, say once: "Impeccable's short DESIGN.md won't list this component until it's compacted again. Its own lookup already finds it."
+  - **Map without its full text** (`status` says the file is missing): say so, and write nothing to DESIGN.md until the user restores the file or rewrites DESIGN.md with `/impeccable document`.
+- **Companion refresh.** When the step edited DESIGN.md's full text and `.impeccable/design.json` exists, offer once at the end of the step, with **AskUserQuestion**: refresh Impeccable's companion file with `/impeccable document`, companion only (it keeps DESIGN.md as it is). Say why: Impeccable's companion file holds a fingerprint of DESIGN.md, and its doctor reports it out of date after any edit. On a yes, run it and ask for a refresh of the companion file only. On a no, change nothing. Never run `impeccable design-sidecar stamp` yourself: Impeccable says it must follow a review of the companion file.
+- **"DESIGN.md is large" (`design-md-sprawl`)**. When Impeccable's doctor or its weekly note names it, say once in the step: the kit's component list makes DESIGN.md long on purpose, Impeccable already hands agents a short map of it, and compacting is optional. The kit works either way. Never compact DESIGN.md yourself, and never set `"stalenessCheck": false`: it also hides Impeccable's useful notes.
+
 ## Rules
 
 - Never edit app code, and never merge components here. The component page adds Storybook's files and stories next to the components, and never changes a component.
 - Never decide a near-copy group, and never write an answer the user didn't give. "Go with your recommendations" counts as an answer for every group.
-- DESIGN.md keeps Impeccable's format. The kit adds only the file lines and the last sections, `## Kept apart on purpose` and `## Local on purpose`.
+- DESIGN.md keeps Impeccable's format. The kit adds only the file lines and the last sections, `## Kept apart on purpose` and `## Local on purpose`, in the full text wherever it is.
 - In a big app, the user can scope the run to one folder: `shortlist --files src/components/plans`.

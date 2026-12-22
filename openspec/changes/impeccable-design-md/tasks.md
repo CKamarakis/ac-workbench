@@ -13,10 +13,10 @@
 
 ## 3. Skills (D5, D6)
 
-- [ ] 3.1 `skills/design-system/SKILL.md`: edits go to the full text wherever it is, the one-line note about Impeccable's map after an edit to a compacted file, the companion refresh offer, and the large-file note explained. Never compact, never turn off `stalenessCheck`, never stamp.
-- [ ] 3.2 `skills/verify/SKILL.md`: the design check reads the full text, and the refresh offer after registration or recording Local on purpose.
-- [ ] 3.3 The registration line in `scripts/lanes.mjs`: the entry goes into the full text, then the refresh offer. Update `tests/kit/lanes.test.mjs` if it checks the line.
-- [ ] 3.4 Evals for the refresh offer and the large-file note (design-system and verify).
+- [x] 3.1 `skills/design-system/SKILL.md`: edits go to the full text wherever it is, the one-line note about Impeccable's map after an edit to a compacted file, the companion refresh offer, and the large-file note explained. Never compact, never turn off `stalenessCheck`, never stamp.
+- [x] 3.2 `skills/verify/SKILL.md`: the design check reads the full text, and the refresh offer after registration or recording Local on purpose.
+- [x] 3.3 The registration line in `scripts/lanes.mjs`: the entry goes into the full text, then the refresh offer. Update `tests/kit/lanes.test.mjs` if it checks the line.
+- [x] 3.4 Evals for the refresh offer and the large-file note (design-system and verify).
 
 ## 4. Registry, trial and release
 

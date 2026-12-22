@@ -268,6 +268,12 @@ test('faster-verify 5.2: group review steps in the Safeguards rule; no Superpowe
   assert.doesNotMatch(block, /subagent-driven-development|Subagents chosen/);
 });
 
+test('design-system: Companion file refresh offered after kit edits - the registration rule offers the refresh and never stamps', () => {
+  const gates = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true }).split('### Quality gates')[1];
+  assert.match(gates, /the entry goes into `\.impeccable\/design-full\.md`/);
+  assert.match(gates, /offer once at the end to refresh Impeccable's companion file with `\/impeccable document`, companion only\. Never run `impeccable design-sidecar stamp` yourself/);
+});
+
 test('skill-routing: Registration while building - Rule in the routing block (component-page 3.4)', () => {
   const gates = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true }).split('### Quality gates')[1];
   assert.match(gates, /Registration while building: during `\/openspec-apply-change`, a component the change's `## Reuse` section marks `register` gets its DESIGN\.md entry naming its file, and its story when the project has the component page \(`design-system\.mjs stories`\), in the same change/);

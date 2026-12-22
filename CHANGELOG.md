@@ -2,6 +2,15 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.6.1 (2026-12-23)
+**In short:** the design system keeps working with Impeccable 4.13.20, also after it shortens DESIGN.md.
+
+- **A shortened DESIGN.md no longer hides your components.** Impeccable can compact a long DESIGN.md into a short summary and move the full text to `.impeccable/design-full.md`. Before, the kit then saw none of your components, so reuse first offered to start over and the design check passed with nothing to check. Now the kit reads and edits the full text wherever it is, and says when the summary won't list a new component yet.
+- **The component page keeps its descriptions** after a compaction. It reads them from the full text too.
+- **Impeccable's companion file stays current.** Impeccable keeps a fingerprint of DESIGN.md in `.impeccable/design.json`, so every kit edit made its doctor report the file as out of date. After the kit edits DESIGN.md, it now offers once to refresh that file with `/impeccable document`. The kit never marks it current on its own.
+- **Doctor's "DESIGN.md is large" note is explained.** The kit's component list makes the file long on purpose, Impeccable already hands agents a short version, and compacting is optional. The kit never compacts it and never turns Impeccable's notes off.
+- Impeccable is now tested with 4.13.20. Its usage-data switch is `impeccable telemetry off`.
+
 ## 2.6.0 (2026-12-21)
 **In short:** web apps can get a component page, a site that shows every component in DESIGN.md live, and new components get added to the design system as you build.
 

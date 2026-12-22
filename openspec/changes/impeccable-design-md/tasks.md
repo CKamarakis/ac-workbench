@@ -20,9 +20,9 @@
 
 ## 4. Registry, trial and release
 
-- [ ] 4.1 `toolkit.yaml` Impeccable `install_note`: `impeccable telemetry off|status` replaces `setup off`, plus agent installs are opt-in only since 4.13.13/14 (daily install report unverified). Then `npm run registry`.
-- [ ] 4.2 Trial on the compacted copy: status, check, shortlist and stories find all 22 entries, the linter still passes on the map, and a companion-only `/impeccable document` refresh clears doctor's `design-sidecar-stale`. Notes in `evals/trials/impeccable-4.13.20-trial.md` (Acme only).
-- [ ] 4.3 Kit 2.6.1: `plugin.json`, CHANGELOG, README version. `npm test`, `npm run evals`, `npm run smoke`.
+- [x] 4.1 `toolkit.yaml` Impeccable `install_note`: `impeccable telemetry off|status` replaces `setup off`, plus agent installs are opt-in only since 4.13.13/14 (daily install report unverified). Then `npm run registry`.
+- [x] 4.2 Trial on the compacted copy: status, check, shortlist and stories find all 22 entries, the linter still passes on the map, and a companion-only `/impeccable document` refresh clears doctor's `design-sidecar-stale`. Notes in `evals/trials/impeccable-4.13.20-trial.md` (Acme only).
+- [x] 4.3 Kit 2.6.1: `plugin.json`, CHANGELOG, README version. `npm test`, `npm run evals`, `npm run smoke`.
 
 ## Workflow follow-up
 

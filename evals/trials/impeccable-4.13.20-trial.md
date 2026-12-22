@@ -1,0 +1,28 @@
+# Impeccable 4.13.20 trial: a compacted DESIGN.md and the companion file (2026-12-22)
+
+On copies of Acme in `../temp`, with a DESIGN.md the kit wrote (22 component entries, about 21 KB), for change `impeccable-design-md`. Impeccable went from 4.13.16 in the copy (4.13.2 reviewed by the kit) to 4.13.20 with `npx -y impeccable update -y --project`.
+
+## What doctor reported after the update
+
+- `design-md-sprawl` (needs a command): DESIGN.md is 20855 bytes. It suggests `impeccable design-compact`, written only with `--write` once the person agrees.
+- `design-sidecar-stale` (worth saying): DESIGN.md was edited after `.impeccable/design.json` was made. The kit's own edits cause it.
+- This repo's DESIGN.md got the same two notes on the same update.
+
+## Before the fix (kit 2.6.0)
+
+- `design-compact --write` moved the full text to `.impeccable/design-full.md` and left a 5.9 KB map with the marker `<!-- impeccable:design-map -->`. The map kept 0 of the 22 `` `@src/...` `` lines (it keeps at most 8 paths that exist on disk, and the `@` prefix fails that check).
+- `design-system.mjs status`: 0 component entries, "usable for reuse first: no". `check`: 0 entries, "no stale references". So reuse first would offer the first run again, and the design check would pass with nothing to check.
+- `lookup` kept working: it calls Impeccable's own `design-lookup`, which reads the full file once compacted.
+
+## After the fix
+
+- `status` and `check`: 22 entries, "DESIGN.md compacted: full text in .impeccable/design-full.md", usable for reuse first. `shortlist` and `stories` read the full text too.
+- **Linter:** Google's `design.md lint` on the map gives 0 errors and 0 broken references. Run on `design-full.md` inside `.impeccable/`, it gives 33 broken references, because it resolves paths from that folder. So the kit lints DESIGN.md only.
+- **Component page:** a Storybook build of a compacted copy (Storybook 11.0.7, Vite 8.3.5) shows the Buttons section from `design-full.md`. A small Vite probe showed the glob reads a file in a dot folder, and a missing file gives an empty result, not a build error.
+- **Types:** declaring `import.meta.glob` in the kit's `raw.d.ts` clashes with Vite's own types (TS2717) when a project loads them, so the glob line has its type check turned off instead. Older than this change, and still open: the kit's `*?raw` declaration clashes with Vite's (`Duplicate identifier 'src'`) when a project loads Vite's types into `.storybook`.
+- **Companion refresh:** a headless `/impeccable document`, asked for the companion file only, updated `.impeccable/design.json` and left DESIGN.md and `design-full.md` byte for byte the same. Impeccable ran `design-sidecar stamp` itself at the end of its review. Doctor then said "No drift found". It took 13 turns, about 630k cached tokens read, 71k written to cache and 6.5k output tokens.
+
+## Notes for the kit
+
+- Once compacted, the fingerprint covers the map, not `design-full.md`. Kit edits to the full file then don't trip doctor's note, but the companion file's component snippets still fall behind, so the kit still offers the refresh after its edits.
+- The weekly boot note shows each finding at most once every 7 days, as one line. The only off switch, `"stalenessCheck": false`, silences every note, so the kit never sets it. A per-project way to decline the compaction would need Impeccable to add one.

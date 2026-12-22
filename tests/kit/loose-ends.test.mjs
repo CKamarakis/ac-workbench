@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpDir } from '../../tools/test-root.mjs';
+import { localDate } from '../../plugins/kit/scripts/local-date.mjs';
 import { readLooseEnds, looseSummary, add, important, block, seen, changeKind, done, drop, list, analysis } from '../../plugins/kit/scripts/loose-ends.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../../plugins/kit/scripts/loose-ends.mjs', import.meta.url));
@@ -27,7 +28,7 @@ test('add to a project with no file: L1, open, today, source chat, readable tabl
   assert.equal(readLooseEnds(d).exists, false);
   const it = one(d);
   assert.deepEqual([it.id, it.state, it.source, it.tags], ['L1', 'open', 'chat', ['windows']]);
-  assert.equal(it.added, new Date().toISOString().slice(0, 10));
+  assert.equal(it.added, localDate(), 'the local date, as the script writes it: UTC differs around midnight');
   const text = fs.readFileSync(file(d), 'utf8');
   assert.match(text, /\| L1 \| friction \| openspec not on agent PATH \|/);
   assert.match(text, /<!-- kit-loose-ends-data /);

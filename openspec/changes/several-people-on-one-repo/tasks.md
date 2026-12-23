@@ -15,12 +15,12 @@
 
 - [ ] 3.1 Tests first: `check` names two files with one ID; `renumber` changes the later one's frontmatter, file name, Order line and adds the `was` note, nothing else
 - [ ] 3.2 `roadmap.mjs` check finding and `renumber`; the roadmap skill's IDs rule gets the exception
-- [ ] 3.3 Tests first: `add` writes only the milestone file with `after`/`before`; the report places it; two added after one milestone come in ID order; `order` writes the full list and clears the fields; two branches adding a milestone merge without a conflict
+- [ ] 3.3 Tests first: `add` writes only the milestone file with `after`/`before`; the report places it; an unknown `after` ID goes at the end and `check` names it; two added after one milestone come in ID order; `order` writes the full list and clears the fields; two branches adding a milestone merge without a conflict
 - [ ] 3.4 `roadmap.mjs` `add`, the order read and `order`
 
 ## 4. Heads-up
 
-- [ ] 4.1 Tests first (a fixture repo with a main and a branch): order change, milestone file change, new drift entry, track first, more than 3, nothing changed, on main, no main, branch updated
+- [ ] 4.1 Tests first (a fixture repo with a main and a branch): order change, milestone file change, new drift entry, track first, more than 3, nothing changed, on main, no main, branch updated, fetch hint when the last fetch is over a day old
 - [ ] 4.2 The helper in `status.mjs`, shown by `/kit:next` and `/kit:status` (scripts and skills)
 
 ## 5. Generated pages
@@ -32,7 +32,7 @@
 
 - [ ] 6.1 Test: a solo fixture's `next`, `status` and roadmap report output is the same before and after, apart from the new folders
 - [ ] 6.2 Evals for the loose-ends and roadmap skills (renumber asked once); `npm test`, `npm run evals`
-- [ ] 6.3 Kit 2.7.0 (plugin.json, CHANGELOG with the rollback note), `npm run smoke`
+- [ ] 6.3 Kit 2.7.0 (plugin.json, CHANGELOG with the rollback note and "everyone on a team updates the kit together"), `npm run smoke`
 
 ## 7. Trial
 

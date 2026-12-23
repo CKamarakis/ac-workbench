@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Heads-up when the roadmap changed on main
-`/kit:next` and `/kit:status` SHALL show at most 3 lines naming what changed in the roadmap on the main branch since the current branch started: the order, a milestone file, or a new drift entry. The session's track SHALL come first, and more than 3 changes SHALL end with "and N more". They SHALL read git refs already on the machine, never fetch, and store nothing.
+`/kit:next` and `/kit:status` SHALL show at most 3 lines naming what changed in the roadmap on the main branch since the current branch started: the order, a milestone file, or a new drift entry. The session's track SHALL come first, and more than 3 changes SHALL end with "and N more". They SHALL read git refs already on the machine, never fetch, and store nothing. A hint to fetch, when the last fetch is over a day old, is one extra line.
 
 #### Scenario: Order changed on main
 - **GIVEN** Bob moved `M6` before `M7` on main after Alice's branch started
@@ -27,6 +27,11 @@
 - **GIVEN** the user is on main itself, or the repo has no main or master branch
 - **WHEN** the user runs `/kit:next`
 - **THEN** no heads-up line is shown
+
+#### Scenario: Last fetch is old
+- **GIVEN** main is `origin/main` and the last `git fetch` was 3 days ago
+- **WHEN** the user runs `/kit:next` on a branch
+- **THEN** one line says main may be out of date and suggests `git fetch`, and nothing is fetched
 
 #### Scenario: More than 3 changes
 - **GIVEN** main changed 5 milestone files since the branch started

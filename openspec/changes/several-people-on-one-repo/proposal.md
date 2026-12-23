@@ -1,6 +1,6 @@
 # Proposal
 
-PRD: knowledge/prds/several-people-on-one-repo.md @ uncommitted
+PRD: knowledge/prds/several-people-on-one-repo.md @ 2472c8f
 Milestone: M29
 
 ## Why

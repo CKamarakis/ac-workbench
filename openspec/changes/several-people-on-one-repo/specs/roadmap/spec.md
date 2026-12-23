@@ -40,6 +40,11 @@ Each new drift entry SHALL be written as its own file in `roadmaps/drift/`, name
 - **WHEN** the user reorders the roadmap
 - **THEN** `## Order` lists every milestone and no milestone file keeps an `after` or `before` field
 
+#### Scenario: Unknown place
+- **GIVEN** a new milestone's file says `after: M99`, and no milestone `M99` exists
+- **WHEN** the user runs the report or the check
+- **THEN** the milestone is listed last, and the check names `M99` as unknown
+
 #### Scenario: Two people reorder at once
 - **GIVEN** Alice and Bob each reorder milestones differently on their own branch
 - **WHEN** both branches are merged

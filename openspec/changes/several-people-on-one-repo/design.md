@@ -28,6 +28,7 @@ New items go to `<knowledge>/loose-ends/<added>-<6 hex>.md`: a heading with the 
 - Why a random part and not the ID in the file name: two branches that both take `L56` then create two different files, so git never sees a clash.
 - The human-readable table in `loose-ends.md` goes away: a generated table would clash again. `/kit:loose-ends` shows the list.
 - If one branch moved the file and another, still on an old kit, added to `loose-ends.md`, git reports that the file was removed on one side. The next write moves the added item too.
+- Accepted at ready: that mixed-kit conflict stays. Everyone on a team updates the kit together, and the 2.7.0 CHANGELOG says so.
 
 ### D2 One file per new drift entry
 `addDrift` writes `roadmaps/drift/<date>-<6 hex>.md` holding the one table row it appends today. The parser (`drift` in the roadmap read, line 175) reads `drift-log.md` rows and then the folder, sorted by date. The union line stays for the old file. The drift template keeps its header, and the report says nothing new.
@@ -36,9 +37,11 @@ New items go to `<knowledge>/loose-ends/<added>-<6 hex>.md`: a heading with the 
 - Loose ends: `list` (and the skill) name every ID held by two items. `renumber --id L56 [--file <path>]` gives the later item (git: the commit that first added its file on the current branch's history, `git log --diff-filter=A --format=%ct`; else the added date; else the file name) the next free ID and a `was` field. An old item in `loose-ends.md` can be the later one too.
 - Milestones: `check` adds a finding for two files with one ID. `renumber --id M32 --file <path>` rewrites the frontmatter id, renames the file (`m33-<slug>.md`), changes the `## Order` line for that file, and adds a Notes line `was M32 (renumbered <date> after a merge)`. Links and loose-end `blocks` that named `M32` stay: they keep meaning Alice's milestone, and the `was` note explains the rest.
 - The roadmap skill's "IDs never change" rule gets the one exception.
+- Confirmed at ready: mentions of the old ID elsewhere (a PRD's or proposal's Milestone line, a loose end's `blocks`, a session track) are left as they are. Renumber stays small, and the `was` note explains it.
 
 ### D4 Adding a milestone leaves roadmap.md alone
 Today `add` writes a line under `## Order`, so two people adding at once conflict. Now `add` writes only the milestone file, with `after: <ID>` (or `before`) in its frontmatter. The roadmap read places milestones missing from `## Order` by that field, several at one spot in ID order. `order` writes the full list and clears the fields. Only `roadmap.mjs` reads the order (checked 2026-12-23), so no other script changes.
+- An `after` or `before` that names no known milestone (a typo, a renumber) puts the milestone at the end of the list, and `check` names the unknown ID as a finding (decided at ready).
 - Two people reordering at once still conflict in `## Order`. That is a real disagreement, two orders where one is needed, and git asks a person, like two edits to the same line of code. The heads-up (D5) then tells the other person.
 
 ### D5 Heads-up from git only
@@ -47,6 +50,7 @@ A shared helper in `status.mjs` (used by `next.mjs` too): find main as `origin/H
 - a changed or added milestone file: "M4 <title> changed" or "M32 <title> added".
 - new drift files or rows: "new drift entry <date>: <what>".
 Sorted with the session's track first (`resolveTrack`), at most 3, then "and N more". No fetch, nothing written. Uses the existing `locate('git')`.
+- Fetch hint (decided at ready): when main is a remote branch and `.git/FETCH_HEAD` is missing or more than a day old, one line says main may be out of date and suggests `git fetch`. In a worktree, FETCH_HEAD is read from the common git folder (`git rev-parse --git-common-dir`). The hint is the same line whether or not there are heads-up lines, and it counts toward none of the 3.
 
 ### D6 Generated pages in conflict
 `next.mjs` reads `git diff --name-only --diff-filter=U`. When it lists `<knowledge>/docs/index.html` or the reports page, the first suggestion is to rebuild it with its command (`docs.mjs build` or `report.mjs build`) and `git add` it.
@@ -63,8 +67,24 @@ Every reader sees the same items, IDs and order as before. The visible differenc
 
 ## Migration Plan
 
-Old drift rows stay in `drift-log.md`. `loose-ends.md` is moved into one file per item on the first loose-end write after the update. Rollback: older kits don't read the folders, so items added there would be invisible to them. Named in the CHANGELOG.
+Old drift rows stay in `drift-log.md`. `loose-ends.md` is moved into one file per item on the first loose-end write after the update. Rollback: older kits don't read the folders, so items added there would be invisible to them. Named in the CHANGELOG, together with: everyone on a team updates the kit at the same time.
 
 ## Open Questions
 
 None.
+
+## Safeguards
+
+Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-12-23. Re-run the readiness check to change it.
+
+| Dimension | Rating | Why |
+|---|---|---|
+| Reach | high | changes file formats other scripts rely on: loose-end storage, drift entries, milestone placement; 5 scripts and 4 skills read them |
+| Undo | high | the first write in each updated project moves loose-ends.md into a folder, which reverting the kit's commits doesn't undo and older kits can't read |
+| Safety | low | no secrets, permissions or network writes; the heads-up only reads git |
+
+- **Recommended:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge, spec review after each task group
+- **Chosen:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge, spec review after each task group
+- **Group review because:** reach rated high; undo rated high; 7 task groups
+
+<!-- kit-safeguards-data {"date":"2026-12-23","ratings":{"reach":{"level":"high","why":"changes file formats other scripts rely on: loose-end storage, drift entries, milestone placement; 5 scripts and 4 skills read them"},"undo":{"level":"high","why":"the first write in each updated project moves loose-ends.md into a folder, which reverting the kit's commits doesn't undo and older kits can't read"},"safety":{"level":"low","why":"no secrets, permissions or network writes; the heads-up only reads git"}},"recommended":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","group-review"],"chosen":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","group-review"],"groupWhy":"reach rated high; undo rated high; 7 task groups"} -->

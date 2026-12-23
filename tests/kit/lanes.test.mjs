@@ -278,3 +278,8 @@ test('skill-routing: Registration while building - Rule in the routing block (co
   const gates = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true }).split('### Quality gates')[1];
   assert.match(gates, /Registration while building: during `\/openspec-apply-change`, a component the change's `## Reuse` section marks `register` gets its DESIGN\.md entry naming its file, and its story when the project has the component page \(`design-system\.mjs stories`\), in the same change/);
 });
+
+test('skill-routing: Off-track fix committed - the note goes in the same commit as the fix', () => {
+  const block = routingBlock(laneMap(fixture('resolved-overlap')), { kitVersion: '0.0.0-test', knowledgeDir: 'knowledge' });
+  assert.match(block, /gets one line afterwards with `\/kit:roadmap` \(`note`\), in the same commit as the fix when you commit it/);
+});

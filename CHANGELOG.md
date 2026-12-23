@@ -2,6 +2,11 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.6.4 (2026-12-23)
+**In short:** a quick fix made off your session's track is recorded in the same commit as the fix.
+
+- **The note travels with the fix.** When you ask an agent for a fix outside its track, it adds one line to that track's milestone file. Now that line goes in the same commit as the fix, so merging the branch never leaves it behind. Found in a trial on a test app with three agents on three tracks, where everything else worked as planned.
+
 ## 2.6.3 (2026-12-23)
 **In short:** files a project writes after verify, such as eval results, no longer force a whole new verify run.
 

@@ -5,7 +5,7 @@ A personal Claude Code kit (marketplace repo, plugin `kit`). Public repo.
 ## Start every session here
 
 1. Read the roadmap: `node plugins/kit/scripts/roadmap.mjs report --dir .` (files in `knowledge/roadmaps/`: north star, order, **Now**, Waiting on you; drift rules in `drift-log.md`).
-2. Each session works on one track (a milestone or an explore; `node plugins/kit/scripts/roadmap.mjs track --dir .`). Several sessions can work on different tracks at once, each in its own worktree. The user's word wins: a switch or an off-track fix goes ahead without stopping, and gets one line afterwards (`roadmap.mjs note`). Reorders and scope changes (adding, dropping or reshaping milestones) are the user's decision and get a drift entry.
+2. Each session works on one track (a milestone or an explore; `node plugins/kit/scripts/roadmap.mjs track --dir .`). Several sessions can work on different tracks at once, each in its own worktree. The user's word wins: a switch or an off-track fix goes ahead without stopping, and gets one line afterwards (`roadmap.mjs note`), in the same commit as the fix. Reorders and scope changes (adding, dropping or reshaping milestones) are the user's decision and get a drift entry.
 3. Planning lives in OpenSpec (`openspec/changes/`). The roadmap and the OpenSpec change are updated together, in one commit.
 
 ## Rules

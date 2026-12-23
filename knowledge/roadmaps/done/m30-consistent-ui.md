@@ -10,6 +10,9 @@ prd:
 changes:
   - design-system
   - component-page
+  - impeccable-design-md
+  - shortlist-and-storybook-pin
+  - verify-not-code-setting
 ---
 
 One project's UI stays consistent: one component per job, shared tokens, and no new copies

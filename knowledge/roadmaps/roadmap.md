@@ -99,11 +99,13 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.5.2 is on main: the security review trigger also covers payments, browser security, admin, CI and deploy files, new packages and risky code (loose end L53).
-2.5.0 (M35 Faster verify, M36 Smooth worktrees) and 2.5.1 (tool list, spec cleanup) are released.
-Next: test 2.5 in Acme, then M28 and M29 (several people per repo).
+Kit 2.6.3 is on main and released. 2.6.0 added the component page (M30), and 2.6.1 works with Impeccable 4.13.20's shortened DESIGN.md.
+2.6.2: fewer false near-copies, and the component page installs the Storybook version the kit tested. 2.6.3: eval results no longer block the archive (verify.not_code).
+Next: update Acme to 2.6.3 and finish its design system run (companion refresh, then the component page).
+Then M28 T3: trial on Acme with 2-3 agents in worktrees.
 
 ## Waiting on you
 
 <!-- - [M1|general] <question> (proposed YYYY-MM-DD) -->
 - [general] How to keep loose notes manageable (parked: decide after real use) (proposed 2026-10-07)
+- [general] Update Acme to kit 2.6.3 and rerun /kit:design-system there (proposed 2026-12-23)

@@ -31,8 +31,10 @@ export const MAX_GROUPS_SHOWN = 10;
 export const KEPT_HEADING = 'Kept apart on purpose';
 export const LOCAL_HEADING = 'Local on purpose';
 export const IMPECCABLE_INSTALL = 'npx -y impeccable install --providers=claude --scope=project';
-/** Props nearly every component takes: sharing them says nothing (D2). */
-const COMMON_PROPS = new Set(['children', 'className', 'style', 'id', 'onClick', 'ref', 'key', 'title', 'props', 'rest']);
+/** Props nearly every component takes: sharing them says nothing (D2). The popup props come from Radix and shadcn,
+ *  which give them to every popup, menu and dialog (shortlist-and-storybook-pin D1). onClose and disabled stay signals. */
+const COMMON_PROPS = new Set(['children', 'className', 'style', 'id', 'onClick', 'ref', 'key', 'title', 'props', 'rest',
+  'open', 'onOpenChange', 'defaultOpen', 'asChild', 'align', 'alignOffset', 'side', 'sideOffset']);
 const SKIP_DIRS = new Set(['node_modules', '.git', '.next', '.nuxt', '.svelte-kit', '.claude', '.impeccable', 'openspec', 'dist', 'build', 'out', 'coverage', 'public', 'knowledge', 'private']);
 const COMPONENT_FILE = /\.(tsx|jsx|vue|svelte)$/;
 const SINGLE_FILE = /\.(vue|svelte)$/;

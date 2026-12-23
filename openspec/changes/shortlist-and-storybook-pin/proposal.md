@@ -3,7 +3,7 @@
 ## Why
 
 A design-system run on Acme (kit 2.6.1, 2026-12-23) hit two kit problems.
-- **False near-copies.** The shortlist counts `open` and `onOpenChange` as a sign that two components are the same thing. Every popup, menu and dialog takes them, so they say nothing. On a copy of Acme, 2 of the 15 groups exist only because of props like these: ItemIcon with ItemMenu (`item`, `open`), and the three shadcn popup contents (positioning props every Radix popup takes).
+- **False near-copies.** The shortlist counts `open` and `onOpenChange` as a sign that two components are the same thing. Every popup, menu and dialog takes them, so they say nothing. On a copy of Acme, 3 of the 15 groups exist only because of props like these: ItemIcon with ItemMenu (`item`, `open`), the three shadcn popup contents (positioning props every Radix popup takes), and five popovers and dialogs held together by `open` and `onOpenChange`.
 - **An untested Storybook.** The component page installs `storybook@latest`. The kit tested 11.0.7 (`reviewed_version`), and 11.1.0 came out since. On Acme the installer stopped with "An Application Control policy has blocked this file" (Windows Smart App Control refusing `@oxc-parser/binding-win32-x64-msvc`). The run reported it well, but `@latest` means each install can pull files the kit never ran.
 
 The block didn't happen again here: with Smart App Control on, the parser bindings of 11.0.7 (0.155.0), 11.1.0 (0.159.0) and the newest (0.164.0) all load. So pinning makes installs match what the kit tested, but it isn't proven to prevent the block.

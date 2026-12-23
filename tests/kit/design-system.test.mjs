@@ -174,6 +174,22 @@ test('design-system: Name alone - two pickers sharing no props, imports or key h
   assert.deepEqual(shortlist({ dir: d }).groups, []);
 });
 
+test('design-system: Popup props alone - components sharing only open-state or popup positioning props are not grouped', () => {
+  const icon = 'export function ItemIcon({ item, open, onOpenChange }: { item: string; open: boolean; onOpenChange: (o: boolean) => void }) { return null; }\n';
+  const menu = 'export function ItemMenu({ item, open, onOpenChange }: { item: string; open: boolean; onOpenChange: (o: boolean) => void }) { return null; }\n';
+  const pop = n => `export function ${n}({ align, alignOffset, side, sideOffset, asChild }: { align?: string; alignOffset?: number; side?: string; sideOffset?: number; asChild?: boolean }) { return null; }\n`;
+  const d = project({ files: { 'src/components/workspace/item-icon.tsx': icon, 'src/components/workspace/item-menu.tsx': menu, 'src/components/ui/popover.tsx': pop('PopoverContent'), 'src/components/ui/tooltip.tsx': pop('TooltipContent') } });
+  assert.deepEqual(shortlist({ dir: d }).groups, []);
+});
+
+test('design-system: Popup props with other shared props - grouped on the other props', () => {
+  const p = n => `export function ${n}({ anchor, editor, noteId, open, onOpenChange }: { anchor: string; editor: string; noteId: string; open: boolean; onOpenChange: (o: boolean) => void }) { return null; }\n`;
+  const d = project({ files: { 'src/components/notes/embed-popover.tsx': p('EmbedPopover'), 'src/components/notes/link-popover.tsx': p('LinkPopover') } });
+  const g = shortlist({ dir: d }).groups;
+  assert.equal(g.length, 1);
+  assert.match(g[0].why, /shared props: anchor, editor, noteId$/);
+});
+
 test('design-system: imports alone never link, and a parent passing props to a child it imports is not a copy', () => {
   const child = 'export function Card({ planId, card, labels, onMove }: { planId: string; card: string; labels: string[]; onMove: () => void }) { return null; }\n';
   const parent = "import { Card } from './card';\nexport function Board({ planId, card, labels, onMove }: { planId: string; card: string; labels: string[]; onMove: () => void }) { return null; }\n";

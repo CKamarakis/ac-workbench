@@ -9,7 +9,11 @@ Two problems from a design-system run on Acme with kit 2.6.1. See the proposal f
 ### D1. Popup props join the common props
 `open`, `onOpenChange`, `defaultOpen`, `asChild`, `align`, `alignOffset`, `side` and `sideOffset` join `COMMON_PROPS` in `design-system.mjs`. Radix and shadcn give them to every popup, menu and dialog, so sharing them says nothing about two components doing the same job.
 - **Left as signals on purpose:** `onClose` and `disabled`. On the Acme copy they link EmbedViewer with CardImageViewer and AttachmentButton with LinkNoteButton, which may be real near-copies.
-- **Calibration on a copy of Acme:** 15 groups before and 13 after. The two dropped are ItemIcon with ItemMenu, and the three shadcn popup contents. The EmbedPopover group stays, linked by its other props.
+- **Calibration on a copy of Acme:** 15 groups before and 12 after. All three dropped were false:
+  - ItemIcon with ItemMenu (`item`, `open`).
+  - The three shadcn popup contents (positioning props).
+  - A five-member group (EmbedPopover, LinkPopover, PlanBackgroundPalette, TurnIntoCardDialog, ShareDialog) held together by `open` and `onOpenChange`. Without them EmbedPopover and LinkPopover share only `editor`, and the other three do different jobs.
+  - The other 12 groups are unchanged.
 
 ### D2. The install command comes from the registry
 `design-system.mjs storybook-install --dir .` prints `npm create storybook@<v> -- --yes --type nextjs --features docs test a11y ai --package-manager <pm> --no-dev`.

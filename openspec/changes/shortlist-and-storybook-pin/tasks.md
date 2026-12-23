@@ -1,7 +1,7 @@
 ## 1. Shortlist
 
-- [ ] 1.1 Tests for the two new scenarios (popup props alone, popup props with other shared props), failing first
-- [ ] 1.2 Add the popup props to `COMMON_PROPS`, and run the shortlist on a copy of Acme (15 groups before, 13 expected)
+- [x] 1.1 Tests for the two new scenarios (popup props alone, popup props with other shared props), failing first
+- [x] 1.2 Add the popup props to `COMMON_PROPS`, and run the shortlist on a copy of Acme (15 groups before, 12 after, all 3 dropped were false)
 
 ## 2. Storybook install
 

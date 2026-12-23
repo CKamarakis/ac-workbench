@@ -29,3 +29,4 @@ One project's UI stays consistent: one component per job, shared tokens, and no 
 
 Now: Kit side built and archived (2.4.0): /kit:design-system, reuse first in ready, design check in verify. Next: the first run in Acme from an Acme session.
 - 2026-12-23 Off-track fix, kit 2.6.2: the near-copy shortlist ignores popup props, and the component page installs the Storybook version the kit tested (OpenSpec shortlist-and-storybook-pin), from a design-system run on Acme
+- 2026-12-23 Off-track fix, kit 2.6.3: a project setting (verify.not_code) keeps eval results from blocking the archive after verify (OpenSpec verify-not-code-setting)

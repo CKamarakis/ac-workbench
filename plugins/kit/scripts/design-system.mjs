@@ -12,6 +12,7 @@
 //   lookup --term <t>                       Impeccable's design-lookup, through the project's launcher (D1)
 //   stories                                 DESIGN.md entries vs story files: missing, unknown, page present? (component-page D3)
 //   page-files --font <f> [--heading-font <f>]  copy the component page's helper and font check into .storybook/, never overwriting (component-page D2, D4)
+//   storybook-install                        the component page's install command: the Storybook version the kit tested, the lockfile's package manager
 //   story-report --file <vitest json>        story tests that failed and accessibility warnings by story, from `--reporter=json` output
 //   registered --change <name> --files a,b  each component in the files: registered, local or new, plus ready's register answers still pending (component-page D6)
 import crypto from 'node:crypto';
@@ -604,6 +605,21 @@ export function merges({ dir, files }) {
   return openMerges(dir).filter(i => i.files.some(f => want.some(w => sameFile(w, f) || sameFile(f, w))));
 }
 
+// ---------- the Storybook install (shortlist-and-storybook-pin D2)
+
+const LOCKFILES = [['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lock', 'bun'], ['bun.lockb', 'bun']];
+const REGISTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'toolkit.json');
+
+/** The component page's install command: the Storybook version the kit tested (reviewed_version), or latest when none is
+ *  on record, with the project's package manager from its lockfile. create-storybook pins storybook to its own version. */
+export function storybookInstall({ dir, registry = null }) {
+  const reg = registry ?? JSON.parse(fs.readFileSync(REGISTRY, 'utf8'));
+  const version = reg.tools?.find(t => t.name === 'storybook')?.reviewed_version ?? null;
+  const pm = LOCKFILES.find(([f]) => fs.existsSync(path.join(dir, f)))?.[1] ?? 'npm';
+  const command = `npm create storybook@${version ?? 'latest'} -- --yes --type nextjs --features docs test a11y ai --package-manager ${pm} --no-dev`;
+  return { command, version, tested: !!version, pm };
+}
+
 // ---------- CLI
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -653,6 +669,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         s.unknown.length ? `no DESIGN.md entry (removed or renamed): ${s.unknown.map(u => `${u.file} (${u.name})`).join(', ')}` : 'every story has its DESIGN.md entry',
         ]),
       ].join('\n'));
+    } else if (cmd === 'storybook-install') {
+      const r = storybookInstall({ dir });
+      say(r, [r.command, ...(r.tested ? [] : ["The kit hasn't tested a Storybook version (no reviewed_version in the registry), so this installs the latest."])].join('\n'));
     } else if (cmd === 'page-files') {
       const r = pageFiles({ dir, font: opt('--font'), headingFont: opt('--heading-font') });
       say(r, [...r.written.map(f => `written: ${f}`), ...r.updated.map(f => `updated (the kit's 2.6.0 file): ${f}`),
@@ -680,6 +699,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     } else if (cmd === 'lookup') {
       const r = lookup({ dir, term: opt('--term') });
       say(r, r.output || `nothing found for "${r.term}"`);
-    } else throw new Error('usage: design-system.mjs <status|components|shortlist|check|reuse|reuse-state|merges|lookup> --dir <project> [--files a,b] [--change <name>] [--text-file <f> | --declined] [--term <t>] [--json]');
+    } else throw new Error('usage: design-system.mjs <status|components|shortlist|check|reuse|reuse-state|merges|lookup|stories|page-files|storybook-install|story-report|registered> --dir <project> [--files a,b] [--change <name>] [--text-file <f> | --declined] [--term <t>] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

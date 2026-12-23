@@ -5,10 +5,10 @@
 
 ## 2. Storybook install
 
-- [ ] 2.1 Tests for `storybookInstall`: the tested version, the package manager from each lockfile, the fallback to `@latest` with its note
-- [ ] 2.2 `storybookInstall` and the `storybook-install` command in `design-system.mjs`
-- [ ] 2.3 SKILL.md step 9 runs `storybook-install`, and its failure branch handles a Windows block. `toolkit.yaml` install note, `npm run registry`
-- [ ] 2.4 Evals: a script case for `storybook-install`, a judgment case for the Windows block
+- [x] 2.1 Tests for `storybookInstall`: the tested version, the package manager from each lockfile, the fallback to `@latest` with its note
+- [x] 2.2 `storybookInstall` and the `storybook-install` command in `design-system.mjs`
+- [x] 2.3 SKILL.md step 9 runs `storybook-install`, and its failure branch handles a Windows block. `toolkit.yaml` install note, `npm run registry`
+- [x] 2.4 Evals: a script case for `storybook-install`, a judgment case for the Windows block
 
 ## 3. Release
 

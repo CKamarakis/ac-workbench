@@ -775,7 +775,7 @@ tools:
     recommend: 'no'
     recommend_why: /kit:design-system sets it up with the component page, on your yes. Don't add it here
     install: none
-    install_note: Installed by /kit:design-system on the user's yes (the component page), never by /kit:start. It runs npm create storybook@latest --yes --type nextjs --features docs test a11y ai, then npx storybook skills setup with the kit's rules
+    install_note: Installed by /kit:design-system on the user's yes (the component page), never by /kit:start. It runs npm create storybook at the reviewed_version below (design-system.mjs storybook-install prints the command, so a new reviewed_version takes effect with no skill edit), then npx storybook skills setup with the kit's rules
     rubric:
       problem_fit: Strong. It's the standard tool for a component page, and its autodocs page matches what leading design systems publish
       overlap: Impeccable's Design System Panel shows hand-written copies, not the real components. Ladle has no autodocs page

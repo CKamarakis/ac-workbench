@@ -840,3 +840,38 @@ test('design-system: page-files CLI names the updated, removed and edited helper
   assert.match(r.stdout, /removed \(the kit's 2\.6\.0 file, no longer needed\): \.storybook\/raw\.d\.ts/);
   assert.match(r.stdout, /edited, can't read a compacted DESIGN\.md: \.storybook\/design-md-section\.ts/);
 });
+
+// ---------- shortlist-and-storybook-pin: the tested Storybook version
+
+import { storybookInstall } from '../../plugins/kit/scripts/design-system.mjs';
+const REG = v => ({ tools: [{ name: 'storybook', ...(v ? { reviewed_version: v } : {}) }] });
+
+test('design-system: Tested Storybook version installed - the command names the reviewed version and npm by default', () => {
+  const d = tmpDir('sb-install');
+  const r = storybookInstall({ dir: d, registry: REG('11.0.7') });
+  assert.equal(r.command, 'npm create storybook@11.0.7 -- --yes --type nextjs --features docs test a11y ai --package-manager npm --no-dev');
+  assert.equal(r.tested, true);
+});
+
+test('design-system: storybook-install takes the package manager from the lockfile', () => {
+  for (const [lock, pm] of [['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lock', 'bun'], ['bun.lockb', 'bun'], ['package-lock.json', 'npm']]) {
+    const d = tmpDir('sb-install-' + pm);
+    w(d, lock, '');
+    assert.match(storybookInstall({ dir: d, registry: REG('11.0.7') }).command, new RegExp(`--package-manager ${pm} `), lock);
+  }
+});
+
+test('design-system: No tested version on record - latest, marked untested', () => {
+  const r = storybookInstall({ dir: tmpDir('sb-install-none'), registry: REG(null) });
+  assert.match(r.command, /^npm create storybook@latest -- /);
+  assert.equal(r.tested, false);
+});
+
+test('design-system: storybook-install CLI prints the command, and a note when untested', () => {
+  const d = tmpDir('sb-install-cli');
+  const r = cli('storybook-install', '--dir', d);
+  assert.equal(r.status, 0, r.stderr);
+  const v = JSON.parse(fs.readFileSync(new URL('../../plugins/kit/data/toolkit.json', import.meta.url))).tools.find(t => t.name === 'storybook').reviewed_version;
+  assert.match(r.stdout, new RegExp(`npm create storybook@${v.replace(/\./g, '\\.')} -- `));
+  assert.doesNotMatch(r.stdout, /hasn't tested/);
+});

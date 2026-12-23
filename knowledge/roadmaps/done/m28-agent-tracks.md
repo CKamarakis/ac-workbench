@@ -1,7 +1,7 @@
 ---
 id: M28
 title: Agent tracks
-status: active
+status: done
 notes:
   - notes/2026-12-18-parallel-agents-and-the-single-now.md
 prd:

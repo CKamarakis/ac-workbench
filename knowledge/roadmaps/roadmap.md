@@ -99,10 +99,10 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.6.3 is on main and released. 2.6.0 added the component page (M30), and 2.6.1 works with Impeccable 4.13.20's shortened DESIGN.md.
-2.6.2: fewer false near-copies, and the component page installs the Storybook version the kit tested. 2.6.3: eval results no longer block the archive (verify.not_code).
-Next: update Acme to 2.6.3 and finish its design system run (companion refresh, then the component page).
-Then M28 T3: trial on Acme with 2-3 agents in worktrees.
+Kit 2.6.4 is on main and released. 2.6.1 to 2.6.3 brought Impeccable 4.13.20 support, fewer false near-copies, the tested Storybook and verify.not_code.
+M28 Agent tracks is done: the trial on Acme passed all 10 PRD requirements, and 2.6.4 fixes the one finding (the off-track note goes in the same commit as the fix).
+Next: update Acme to 2.6.4 and finish its design system run (companion refresh, then the component page).
+Then M29: explore and PRD for several people, building on M28.
 
 ## Waiting on you
 

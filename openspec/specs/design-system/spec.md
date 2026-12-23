@@ -95,6 +95,16 @@ The kit SHALL build a shortlist of possible near-copies from signals in the code
 - **WHEN** the shortlist is built
 - **THEN** that pair isn't in it
 
+#### Scenario: Popup props alone
+- **GIVEN** two components that share only `item`, `open` and `onOpenChange`, or only the positioning props every popup takes (`align`, `alignOffset`, `side`, `sideOffset`)
+- **WHEN** the shortlist is built
+- **THEN** they are not grouped
+
+#### Scenario: Popup props with other shared props
+- **GIVEN** two components that share `anchor`, `editor`, `noteId`, `open` and `onOpenChange`
+- **WHEN** the shortlist is built
+- **THEN** they are grouped on `anchor`, `editor` and `noteId`
+
 ### Requirement: The user sorts near-copies in one batch
 The near-copy groups SHALL be shown together, each with the components, what each does, where it's used, and a recommendation with its reason. The user SHALL answer every group in one batch with one of: same thing, variant, or different. The kit SHALL never decide a group on its own.
 
@@ -184,6 +194,21 @@ In a web-ui project with a DESIGN.md that names component files, `/kit:design-sy
 - **GIVEN** the install or the story writing fails
 - **WHEN** the run stops
 - **THEN** it shows the error and the files changed so far, and offers the undo steps, undoing nothing without a yes
+
+#### Scenario: Tested Storybook version installed
+- **GIVEN** the registry records Storybook as tested with 11.0.7, and a newer Storybook is out
+- **WHEN** the user says yes to the component page
+- **THEN** the setup installs Storybook 11.0.7 with the project's package manager
+
+#### Scenario: No tested version on record
+- **GIVEN** the registry has no tested Storybook version
+- **WHEN** the user says yes to the component page
+- **THEN** the setup installs the latest Storybook and says it wasn't tested by the kit
+
+#### Scenario: Windows blocks a file
+- **GIVEN** the install stops with "An Application Control policy has blocked this file"
+- **WHEN** the run reports the failure
+- **THEN** it says Windows security refused the file, names the file, changes no Windows setting, and offers the undo and a later retry
 
 ### Requirement: Stories for every DESIGN.md component
 Each DESIGN.md Components entry that names a file SHALL get a docs page with a live example of each variant the entry names, plus disabled and loading where the component has them. A component that needs app data, sign-in or other app state SHALL be shown with made-up sample data. A component that still can't show on its own SHALL be left out and listed with the reason. Page titles SHALL be the DESIGN.md entry names.

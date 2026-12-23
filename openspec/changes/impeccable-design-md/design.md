@@ -36,10 +36,13 @@ The marker plus the file, the same test as `design_lookup.rs`.
 - Alternative: look for the `Full:` line. Rejected, because it's prose that Impeccable may reword.
 
 ### D3: The linter still runs on DESIGN.md
-The map keeps the frontmatter verbatim, and the linter checks tokens and broken references there. Run it on the full file when compacted? No: Google's linter reads one DESIGN.md, and the full file sits in a dot folder. The trial checks that the linter still passes on the map.
+The map keeps the frontmatter verbatim, and the linter checks tokens and broken references there. Run it on the full file when compacted? No: Google's linter reads one DESIGN.md, and the full file sits in a dot folder. Checked on the compacted Acme copy: on the map, 0 errors and 0 broken references. On `design-full.md` inside `.impeccable/`, 33 broken references, because it resolves paths from that folder. So linting the full file would report false problems.
 
 ### D4: The page reads the full text at build time
-`design-md.ts` imports `../DESIGN.md?raw`. When that text holds the map marker, it uses `../.impeccable/design-full.md?raw` instead, through `import.meta.glob` with `eager: true`, so a missing file doesn't fail the build.
+`design-md.ts` reads `../DESIGN.md` and `../.impeccable/design-full.md` with two `import.meta.glob` calls (`?raw`, `eager: true`), so a missing file doesn't fail the build. When DESIGN.md holds the map marker and the full file was found, the page uses the full file.
+- One pattern per glob. With both paths in one list, Vite 8.3.5 left out the file in the dot folder, and the page showed missing-section notes (seen on a Storybook build).
+- No `?raw` import, so the kit no longer ships `raw.d.ts`. Its `*?raw` declaration clashed with Vite's own (`Duplicate identifier 'src'`) whenever a project loaded Vite's types, and even matching Vite's name didn't help. The glob lines have their type check turned off instead, since declaring `import.meta.glob` clashes with Vite's types too (TS2717).
+- **Pages from kit 2.6.0** (verify C1): `page-files` never overwrites, so an older page would keep a helper that can't read a compacted DESIGN.md. It now replaces a helper that is exactly the kit's 2.6.0 file (matched by a SHA-256 of its text), removes 2.6.0's unedited `raw.d.ts`, and names a helper that was edited, so the skill asks before replacing it.
 - Checked: Vite 8.3.5's glob reads `.impeccable/design-full.md`, and a missing file gives an empty result, not a build error (probe in `../temp`). A Storybook build of a compacted copy of Acme shows the Buttons section from the full file.
 - The glob line has its type check turned off. Declaring `import.meta.glob` in `raw.d.ts` clashes with Vite's own types when a project loads them (TS2717), so the kit doesn't declare it.
 
@@ -48,6 +51,8 @@ The offer is a line in each skill that edits DESIGN.md, at the end of the step, 
 - The skills that edit DESIGN.md are design-system, ready (Reuse answers go to the change, not DESIGN.md, so ready only edits through Local on purpose at verify), verify, and the routing line for registration while building.
 - `/impeccable document` asks refresh, overwrite or merge itself, and its guide covers a companion-only refresh.
 - Alternative: run `design-sidecar stamp` after kit edits. Rejected, because Impeccable says not to, and the companion file's component snippets really would be out of date.
+- Checked: `/impeccable document`, asked for the companion file only, left DESIGN.md and `design-full.md` unchanged. It ran `design-sidecar stamp` itself at the end of its review, and doctor then found no drift.
+- Once compacted, the fingerprint covers the map, so kit edits to the full file don't trip doctor. But the companion file's component snippets still fall behind, so the offer stays.
 
 ### D6: The large-file note explained once per step
 A line in design-system and verify, and the routing block, for when doctor's output or the weekly note names `design-md-sprawl`. It never turns off `stalenessCheck`, which would also hide the useful notes.

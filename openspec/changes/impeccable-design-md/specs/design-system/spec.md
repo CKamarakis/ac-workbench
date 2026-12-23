@@ -61,6 +61,11 @@ A docs page's description SHALL be the component's DESIGN.md section, read when 
 - **WHEN** the component page is built
 - **THEN** the Buttons docs page shows that section, not a missing-section note
 
+#### Scenario: Page set up by an older kit
+- **GIVEN** a component page set up by kit 2.6.0, with its helper files unedited
+- **WHEN** `/kit:design-system` runs again
+- **THEN** the helpers are replaced with ones that read a compacted DESIGN.md, the 2.6.0 type file the page no longer needs is removed, and a helper the user edited is kept and asked about
+
 ## ADDED Requirements
 
 ### Requirement: Companion file refresh offered after kit edits

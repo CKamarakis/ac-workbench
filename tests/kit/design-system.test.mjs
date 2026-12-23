@@ -527,8 +527,7 @@ test('design-system: page-files copies the templates into .storybook, fills the 
   const r = pageFiles({ dir: d, font: 'General Sans' });
   assert.deepEqual(r.written.sort(), PAGE_FILES.map(f => `.storybook/${f}`).sort());
   assert.match(fs.readFileSync(path.join(d, '.storybook/font-check.stories.tsx'), 'utf8'), /const APP_FONTS = \{ text: 'General Sans', heading: 'General Sans' \};/);
-  assert.match(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), /\.\.\/DESIGN\.md\?raw/);
-  assert.match(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), /import\.meta\.glob<string>\('\.\.\/\.impeccable\/design-full\.md'/);
+  assert.match(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), /import\.meta\.glob<string>\('\.\.\/DESIGN\.md'[\s\S]*import\.meta\.glob<string>\('\.\.\/\.impeccable\/design-full\.md'/);
   fs.writeFileSync(path.join(d, '.storybook/design-md.ts'), '// mine\n');
   const again = pageFiles({ dir: d, font: 'Other' });
   assert.deepEqual(again.written, []);
@@ -775,4 +774,53 @@ test('design-system: designSource reads DESIGN.md when it is not a map', () => {
   assert.equal(s.file, 'DESIGN.md');
   assert.equal(s.compacted, false);
   assert.equal(s.missingFull, null);
+});
+
+// ---------- page files from kit 2.6.0 (impeccable-design-md, verify C1)
+
+const OLD_PAGE = path.resolve('tests/fixtures/storybook-2.6.0');
+const withOldPage = (edit = {}) => {
+  const d = project({ design: MD });
+  for (const f of ['design-md.ts', 'design-md-section.ts', 'raw.d.ts']) w(d, `.storybook/${f}`, edit[f] ?? fs.readFileSync(path.join(OLD_PAGE, f), 'utf8'));
+  return d;
+};
+
+test('design-system: Compacted DESIGN.md on the page - a 2.6.0 page gets the new helpers, and its unedited raw.d.ts goes', () => {
+  const d = withOldPage();
+  const r = pageFiles({ dir: d, font: 'General Sans' });
+  assert.deepEqual(r.updated.sort(), ['.storybook/design-md-section.ts', '.storybook/design-md.ts']);
+  assert.deepEqual(r.removed, ['.storybook/raw.d.ts']);
+  assert.deepEqual(r.edited, []);
+  const helper = fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8');
+  assert.match(helper, /\.impeccable\/design-full\.md/);
+  assert.doesNotMatch(helper, /raw\.d\.ts|from '\.\.\/DESIGN\.md\?raw'/, 'no ?raw declaration needed, so no clash with Vite\'s types');
+  assert.equal(fs.existsSync(path.join(d, '.storybook/raw.d.ts')), false);
+  assert.ok(r.written.includes('.storybook/font-check.stories.tsx'));
+});
+
+test('design-system: a 2.6.0 helper edited by hand is never overwritten, and is named so the skill can ask', () => {
+  const d = withOldPage({ 'design-md.ts': '// mine\n', 'raw.d.ts': '// my types\n' });
+  const r = pageFiles({ dir: d, font: 'General Sans' });
+  assert.deepEqual(r.updated, ['.storybook/design-md-section.ts']);
+  assert.deepEqual(r.edited, ['.storybook/design-md.ts']);
+  assert.deepEqual(r.removed, []);
+  assert.equal(fs.readFileSync(path.join(d, '.storybook/design-md.ts'), 'utf8'), '// mine\n');
+  assert.equal(fs.readFileSync(path.join(d, '.storybook/raw.d.ts'), 'utf8'), '// my types\n');
+});
+
+test('design-system: page-files on a current page changes nothing', () => {
+  const d = project({ design: MD });
+  pageFiles({ dir: d, font: 'General Sans' });
+  const again = pageFiles({ dir: d, font: 'General Sans' });
+  assert.deepEqual([again.written, again.updated, again.removed, again.edited], [[], [], [], []]);
+  assert.equal(PAGE_FILES.includes('raw.d.ts'), false);
+});
+
+test('design-system: page-files CLI names the updated, removed and edited helpers', () => {
+  const d = withOldPage({ 'design-md-section.ts': '// mine\n' });
+  const r = cli('page-files', '--dir', d, '--font', 'General Sans');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /updated \(the kit's 2\.6\.0 file\): \.storybook\/design-md\.ts/);
+  assert.match(r.stdout, /removed \(the kit's 2\.6\.0 file, no longer needed\): \.storybook\/raw\.d\.ts/);
+  assert.match(r.stdout, /edited, can't read a compacted DESIGN\.md: \.storybook\/design-md-section\.ts/);
 });

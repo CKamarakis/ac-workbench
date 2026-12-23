@@ -14,6 +14,7 @@
 //   page-files --font <f> [--heading-font <f>]  copy the component page's helper and font check into .storybook/, never overwriting (component-page D2, D4)
 //   story-report --file <vitest json>        story tests that failed and accessibility warnings by story, from `--reporter=json` output
 //   registered --change <name> --files a,b  each component in the files: registered, local or new, plus ready's register answers still pending (component-page D6)
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -467,7 +468,16 @@ export function stories({ dir }) {
 
 // ---------- page files (component-page D2, D4)
 
-export const PAGE_FILES = ['design-md.ts', 'design-md-section.ts', 'raw.d.ts', 'font-check.stories.tsx', 'server-action-stubs.ts'];
+export const PAGE_FILES = ['design-md.ts', 'design-md-section.ts', 'font-check.stories.tsx', 'server-action-stubs.ts'];
+/** The page helpers kit 2.6.0 copied, by the SHA-256 of their text with LF line endings. An unedited one is replaced
+ *  (or, for raw.d.ts, which the page no longer needs and which clashes with Vite's types, removed): it can't read a
+ *  compacted DESIGN.md. An edited one is kept and named (impeccable-design-md, verify C1). */
+export const KIT_260_PAGE = {
+  'design-md.ts': 'd76b38d316da71fd7537826a608ac6da882dfe78bc92c294d1d127e6a9baedd2',
+  'design-md-section.ts': '13e007aa2cf43938d634eccc887bf614f4ea475afc9704b2b853606ecca7bdbe',
+  'raw.d.ts': 'bddfddffa30679956aa695ca58c6b3e6dbd2add3339238b1020416e3f43f162a',
+};
+const lfHash = text => crypto.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');
 const PAGE_TEMPLATES = fileURLToPath(new URL('../templates/storybook/', import.meta.url));
 /** Letters and digits in any script, spaces, dots and hyphens: nothing that can leave the quoted string in the template. */
 const SAFE_FONT = /^[\p{L}\p{N} ._-]+$/u;
@@ -482,16 +492,26 @@ export function pageFiles({ dir, font, headingFont }) {
   const fontRefused = text === null || heading === null;
   const out = path.join(dir, '.storybook');
   fs.mkdirSync(out, { recursive: true });
-  const written = [], kept = [];
+  const written = [], kept = [], updated = [], removed = [], edited = [];
+  const old = rel => { const t = read(path.join(out, rel)); return t === null ? null : lfHash(t) === KIT_260_PAGE[rel]; };
+  if (old('raw.d.ts')) { fs.rmSync(path.join(out, 'raw.d.ts')); removed.push('.storybook/raw.d.ts'); }
   for (const f of PAGE_FILES) {
     const to = path.join(out, f);
-    if (fs.existsSync(to)) { kept.push(`.storybook/${f}`); continue; }
-    let body = fs.readFileSync(path.join(PAGE_TEMPLATES, f), 'utf8');
+    const current = read(path.join(PAGE_TEMPLATES, f));
+    if (fs.existsSync(to)) {
+      const was = KIT_260_PAGE[f] ? old(f) : false;
+      if (was) { fs.writeFileSync(to, current); updated.push(`.storybook/${f}`); continue; }
+      kept.push(`.storybook/${f}`);
+      // A 2.6.0 helper that was edited: it differs from the kit's current file and still can't read a compacted DESIGN.md.
+      if (KIT_260_PAGE[f] && lfHash(read(to)) !== lfHash(current) && !/design-full\.md|fullText/.test(read(to))) edited.push(`.storybook/${f}`);
+      continue;
+    }
+    let body = current;
     if (f === 'font-check.stories.tsx') body = body.replace("{ text: '__APP_FONT__', heading: '__APP_FONT__' }", () => `{ text: '${text ?? '__APP_FONT__'}', heading: '${heading ?? '__APP_FONT__'}' }`);
     fs.writeFileSync(to, body);
     written.push(`.storybook/${f}`);
   }
-  return { written, kept, fontRefused };
+  return { written, kept, updated, removed, edited, fontRefused };
 }
 
 // ---------- story report (component-page trial: accessibility warnings never reach the terminal)
@@ -633,7 +653,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       ].join('\n'));
     } else if (cmd === 'page-files') {
       const r = pageFiles({ dir, font: opt('--font'), headingFont: opt('--heading-font') });
-      say(r, [...r.written.map(f => `written: ${f}`), ...r.kept.map(f => `kept (already there): ${f}`),
+      say(r, [...r.written.map(f => `written: ${f}`), ...r.updated.map(f => `updated (the kit's 2.6.0 file): ${f}`),
+        ...r.removed.map(f => `removed (the kit's 2.6.0 file, no longer needed): ${f}`), ...r.kept.map(f => `kept (already there): ${f}`),
+        ...r.edited.map(f => `edited, can't read a compacted DESIGN.md: ${f}`),
         ...(r.fontRefused ? ["font: not filled in (missing, or a name with characters other than letters, digits, spaces, . _ -). Put it in APP_FONTS in .storybook/font-check.stories.tsx"] : [])].join('\n'));
     } else if (cmd === 'story-report') {
       const r = storyReport({ file: opt('--file') ?? '' });

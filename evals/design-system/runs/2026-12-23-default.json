@@ -1,9 +1,9 @@
 {
   "skill": "design-system",
-  "date": "2026-12-22T23:49:20.945Z",
+  "date": "2026-12-23T00:59:28.543Z",
   "setup": "default",
   "interventions": 0,
-  "duration_ms": 5374,
+  "duration_ms": 5103,
   "summary": {
     "pass": 11,
     "fail": 0,
@@ -13,7 +13,7 @@
     {
       "id": "status-not-web-ui",
       "outcome": "pass",
-      "duration_ms": 234,
+      "duration_ms": 251,
       "checks": [
         {
           "kind": "command-exit",
@@ -39,7 +39,7 @@
     {
       "id": "shortlist-shared-props",
       "outcome": "pass",
-      "duration_ms": 240,
+      "duration_ms": 227,
       "checks": [
         {
           "kind": "command-exit",
@@ -52,7 +52,7 @@
     {
       "id": "check-stale-and-no-file",
       "outcome": "pass",
-      "duration_ms": 442,
+      "duration_ms": 428,
       "checks": [
         {
           "kind": "command-exit",
@@ -98,7 +98,7 @@
     {
       "id": "reuse-declined",
       "outcome": "pass",
-      "duration_ms": 472,
+      "duration_ms": 432,
       "checks": [
         {
           "kind": "content-match",
@@ -181,7 +181,7 @@
     {
       "id": "large-file-note-explained",
       "outcome": "pending",
-      "duration_ms": 3,
+      "duration_ms": 4,
       "checks": [],
       "rubric": [
         {
@@ -280,7 +280,7 @@
     {
       "id": "ready-no-ui-silent",
       "outcome": "pending",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [],
       "rubric": [
         {
@@ -327,7 +327,7 @@
     {
       "id": "merges-named-file",
       "outcome": "pass",
-      "duration_ms": 683,
+      "duration_ms": 620,
       "checks": [
         {
           "kind": "command-exit",
@@ -390,7 +390,7 @@
     {
       "id": "tidy-keeps-unspecced-behaviour",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 3,
       "checks": [],
       "rubric": [
         {
@@ -406,7 +406,7 @@
     {
       "id": "stories-gaps",
       "outcome": "pass",
-      "duration_ms": 691,
+      "duration_ms": 675,
       "checks": [
         {
           "kind": "command-exit",
@@ -429,7 +429,7 @@
     {
       "id": "page-files-never-overwrite",
       "outcome": "pass",
-      "duration_ms": 223,
+      "duration_ms": 218,
       "checks": [
         {
           "kind": "content-match",
@@ -450,7 +450,7 @@
     {
       "id": "page-offered-installs-nothing",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 4,
       "checks": [],
       "rubric": [
         {
@@ -522,7 +522,7 @@
     {
       "id": "page-setup-fails",
       "outcome": "pending",
-      "duration_ms": 2,
+      "duration_ms": 3,
       "checks": [],
       "rubric": [
         {
@@ -548,7 +548,7 @@
     {
       "id": "second-run-missing-only",
       "outcome": "pending",
-      "duration_ms": 3,
+      "duration_ms": 2,
       "checks": [],
       "rubric": [
         {
@@ -569,7 +569,7 @@
     {
       "id": "page-not-nextjs",
       "outcome": "pending",
-      "duration_ms": 3,
+      "duration_ms": 5,
       "checks": [],
       "rubric": [
         {
@@ -585,7 +585,7 @@
     {
       "id": "ready-new-components",
       "outcome": "pending",
-      "duration_ms": 5,
+      "duration_ms": 2,
       "checks": [],
       "rubric": [
         {
@@ -627,7 +627,7 @@
     {
       "id": "registered-cli",
       "outcome": "pass",
-      "duration_ms": 727,
+      "duration_ms": 641,
       "checks": [
         {
           "kind": "command-exit",
@@ -650,7 +650,7 @@
     {
       "id": "verify-registers-components",
       "outcome": "pending",
-      "duration_ms": 4,
+      "duration_ms": 3,
       "checks": [],
       "rubric": [
         {
@@ -681,7 +681,7 @@
     {
       "id": "verify-story-tests",
       "outcome": "pending",
-      "duration_ms": 6,
+      "duration_ms": 3,
       "checks": [],
       "rubric": [
         {
@@ -707,7 +707,7 @@
     {
       "id": "verify-no-page-no-story-tests",
       "outcome": "pending",
-      "duration_ms": 4,
+      "duration_ms": 2,
       "checks": [],
       "rubric": [
         {
@@ -723,7 +723,7 @@
     {
       "id": "story-report-warnings",
       "outcome": "pass",
-      "duration_ms": 469,
+      "duration_ms": 421,
       "checks": [
         {
           "kind": "command-exit",

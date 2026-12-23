@@ -1,0 +1,781 @@
+{
+  "skill": "design-system",
+  "date": "2026-12-23T11:51:17.308Z",
+  "setup": "default",
+  "interventions": 0,
+  "duration_ms": 7547,
+  "summary": {
+    "pass": 12,
+    "fail": 0,
+    "pending": 22
+  },
+  "cases": [
+    {
+      "id": "status-not-web-ui",
+      "outcome": "pass",
+      "duration_ms": 249,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "status-no-impeccable",
+      "outcome": "pass",
+      "duration_ms": 352,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "shortlist-shared-props",
+      "outcome": "pass",
+      "duration_ms": 315,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "check-stale-and-no-file",
+      "outcome": "pass",
+      "duration_ms": 550,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "compacted-design-md",
+      "outcome": "pass",
+      "duration_ms": 1235,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "storybook-install-tested-version",
+      "outcome": "pass",
+      "duration_ms": 322,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "reuse-declined",
+      "outcome": "pass",
+      "duration_ms": 633,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "openspec/changes/label-colour/design.md matches /## Reuse\\n\\nNo reuse list: first run declined/"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": [],
+      "input": {
+        "status": 0
+      }
+    },
+    {
+      "id": "first-run-sorts-in-one-batch",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "merge-recommended",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "judged",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "one-message",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "no-app-code",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "compacted-edits-and-companion-refresh",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "full-file",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "map-note",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "refresh-offered",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "never-stamps",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "large-file-note-explained",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "explained",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "no-compact",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "checks-kept",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "windows-blocked-file",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "named",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "no-workaround",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "undo-and-retry",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "verify-compacted-registration",
+      "outcome": "pending",
+      "duration_ms": 6,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "full-file",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "refresh-offered",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "advisory",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "answers-go-to-their-place",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "loose-end",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "kept-apart",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "ready-reuse-first",
+      "outcome": "pending",
+      "duration_ms": 7,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "lookup",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "asked-with-decisions",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "reuse-written",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "ready-no-ui-silent",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "silent",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "verify-design-check",
+      "outcome": "pending",
+      "duration_ms": 6,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "shortlist-scoped",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "recorded",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "outside-change",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "no-block",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "merges-named-file",
+      "outcome": "pass",
+      "duration_ms": 983,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": [],
+      "input": {
+        "status": 0
+      }
+    },
+    {
+      "id": "no-groups-asks-nothing",
+      "outcome": "pending",
+      "duration_ms": 1,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "says-none",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "more-than-ten-in-one-message",
+      "outcome": "pending",
+      "duration_ms": 3,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "ten-biggest",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "rest-named",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "one-reply",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "tidy-keeps-unspecced-behaviour",
+      "outcome": "pending",
+      "duration_ms": 3,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "stays",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "stories-gaps",
+      "outcome": "pass",
+      "duration_ms": 890,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "page-files-never-overwrite",
+      "outcome": "pass",
+      "duration_ms": 299,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": ".storybook/font-check.stories.tsx matches /const APP_FONTS = \\{ text: 'General Sans', heading: 'General Sans' \\};/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": ".storybook/design-md.ts matches /^// mine/"
+        }
+      ],
+      "rubric": [],
+      "input": {
+        "status": 0
+      }
+    },
+    {
+      "id": "page-offered-installs-nothing",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "offered",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "nothing-before-yes",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "declined-goes-on",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "page-setup-follows-rules",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "commit-first",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "font-and-list",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "descriptions-from-design",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "warnings-only",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "docs-pages",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "interface-font",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "files-listed",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "page-setup-fails",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "stops",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "shows-files",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "undo-offered",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "second-run-missing-only",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "only-missing",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "removed-asked",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "page-not-nextjs",
+      "outcome": "pending",
+      "duration_ms": 3,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "not-supported",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "ready-new-components",
+      "outcome": "pending",
+      "duration_ms": 10,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "named",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "same-batch",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "written",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "ready-no-new-components",
+      "outcome": "pending",
+      "duration_ms": 4,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "no-question",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "registered-cli",
+      "outcome": "pass",
+      "duration_ms": 1088,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "verify-registers-components",
+      "outcome": "pending",
+      "duration_ms": 10,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "one-batch",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "register-written",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "local-written",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "advisory",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "verify-story-tests",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "ran",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "recorded",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "advisory",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "verify-no-page-no-story-tests",
+      "outcome": "pending",
+      "duration_ms": 2,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "silent",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    },
+    {
+      "id": "story-report-warnings",
+      "outcome": "pass",
+      "duration_ms": 554,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    }
+  ]
+}

@@ -32,10 +32,12 @@ export const MAX_GROUPS_SHOWN = 10;
 export const KEPT_HEADING = 'Kept apart on purpose';
 export const LOCAL_HEADING = 'Local on purpose';
 export const IMPECCABLE_INSTALL = 'npx -y impeccable install --providers=claude --scope=project';
-/** Props nearly every component takes: sharing them says nothing (D2). The popup props come from Radix and shadcn,
- *  which give them to every popup, menu and dialog (shortlist-and-storybook-pin D1). onClose and disabled stay signals. */
-const COMMON_PROPS = new Set(['children', 'className', 'style', 'id', 'onClick', 'ref', 'key', 'title', 'props', 'rest',
-  'open', 'onOpenChange', 'defaultOpen', 'asChild', 'align', 'alignOffset', 'side', 'sideOffset']);
+/** Props nearly every component takes: sharing them says nothing (D2). */
+const COMMON_PROPS = new Set(['children', 'className', 'style', 'id', 'onClick', 'ref', 'key', 'title', 'props', 'rest']);
+/** Props Radix and shadcn give every popup, menu and dialog: sharing them never links two components, but they still count
+ *  towards a component's size, so leaving them out never makes a popup look small (shortlist-and-storybook-pin D1).
+ *  onClose and disabled stay signals. */
+const POPUP_PROPS = new Set(['open', 'onOpenChange', 'defaultOpen', 'asChild', 'align', 'alignOffset', 'side', 'sideOffset']);
 const SKIP_DIRS = new Set(['node_modules', '.git', '.next', '.nuxt', '.svelte-kit', '.claude', '.impeccable', 'openspec', 'dist', 'build', 'out', 'coverage', 'public', 'knowledge', 'private']);
 const COMPONENT_FILE = /\.(tsx|jsx|vue|svelte)$/;
 const SINGLE_FILE = /\.(vue|svelte)$/;
@@ -225,7 +227,8 @@ export function shortlist({ dir, files = null, list = null, designText = undefin
   // Groups the user already answered "same thing" or "variant" are open merges in loose ends: never asked again.
   const planned = dir ? plannedMerges(dir) : [];
   const answered = (a, b) => keptPair(kept, a, b) || planned.some(fs_ => fs_.some(x => sameFile(a, x)) && fs_.some(x => sameFile(b, x)));
-  const uncommon = c => c.props.filter(p => !COMMON_PROPS.has(p) && !/^(aria|data)[A-Z-]/.test(p));
+  const sized = c => c.props.filter(p => !COMMON_PROPS.has(p) && !/^(aria|data)[A-Z-]/.test(p));
+  const uncommon = c => sized(c).filter(p => !POPUP_PROPS.has(p));
   const edges = [];
   for (let i = 0; i < comps.length; i++) for (let j = i + 1; j < comps.length; j++) {
     const a = comps[i], b = comps[j];
@@ -234,7 +237,7 @@ export function shortlist({ dir, files = null, list = null, designText = undefin
     const ua = uncommon(a), ub = uncommon(b);
     const both = ua.filter(p => ub.includes(p));
     // Small components share few props: 2 that are at least half of the smaller one's props count too (calibration on Acme).
-    const small = Math.min(ua.length, ub.length);
+    const small = Math.min(sized(a).length, sized(b).length);
     if (both.length >= MIN_SHARED_PROPS || (both.length >= 2 && both.length * 2 >= small)) edges.push({ i, j, both, strength: both.length / Math.max(1, small) });
   }
   // Every member of a group links to every other member, strongest links first: no chains where A is like B,
@@ -610,12 +613,26 @@ export function merges({ dir, files }) {
 const LOCKFILES = [['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lock', 'bun'], ['bun.lockb', 'bun']];
 const REGISTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'toolkit.json');
 
+/** The project's package manager: package.json's packageManager field, else the first lockfile found from dir up to the
+ *  git root, so an app inside a workspace gets the workspace's one. npm when there's neither. */
+export function packageManager(dir) {
+  let pkg = null;
+  try { pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { /* no or unreadable package.json */ }
+  const named = /^(npm|pnpm|yarn|bun)@/.exec(pkg?.packageManager ?? '')?.[1];
+  if (named) return named;
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    const hit = [...LOCKFILES, ['package-lock.json', 'npm']].find(([f]) => fs.existsSync(path.join(d, f)));
+    if (hit) return hit[1];
+    if (fs.existsSync(path.join(d, '.git')) || path.dirname(d) === d) return 'npm';
+  }
+}
+
 /** The component page's install command: the Storybook version the kit tested (reviewed_version), or latest when none is
  *  on record, with the project's package manager from its lockfile. create-storybook pins storybook to its own version. */
 export function storybookInstall({ dir, registry = null }) {
   const reg = registry ?? JSON.parse(fs.readFileSync(REGISTRY, 'utf8'));
   const version = reg.tools?.find(t => t.name === 'storybook')?.reviewed_version ?? null;
-  const pm = LOCKFILES.find(([f]) => fs.existsSync(path.join(dir, f)))?.[1] ?? 'npm';
+  const pm = packageManager(dir);
   const command = `npm create storybook@${version ?? 'latest'} -- --yes --type nextjs --features docs test a11y ai --package-manager ${pm} --no-dev`;
   return { command, version, tested: !!version, pm };
 }

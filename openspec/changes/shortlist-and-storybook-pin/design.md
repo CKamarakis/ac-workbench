@@ -7,7 +7,8 @@ Two problems from a design-system run on Acme with kit 2.6.1. See the proposal f
 ## Decisions
 
 ### D1. Popup props join the common props
-`open`, `onOpenChange`, `defaultOpen`, `asChild`, `align`, `alignOffset`, `side` and `sideOffset` join `COMMON_PROPS` in `design-system.mjs`. Radix and shadcn give them to every popup, menu and dialog, so sharing them says nothing about two components doing the same job.
+`open`, `onOpenChange`, `defaultOpen`, `asChild`, `align`, `alignOffset`, `side` and `sideOffset` become `POPUP_PROPS` in `design-system.mjs`. Radix and shadcn give them to every popup, menu and dialog, so sharing them never links two components.
+- **They still count towards a component's size.** Small components link on 2 shared props when that's at least half of the smaller one's props. Leaving popup props out of that count would make a popup look small, so two generic props like `value` and `label` would link it to something unrelated (code review finding).
 - **Left as signals on purpose:** `onClose` and `disabled`. On the Acme copy they link EmbedViewer with CardImageViewer and AttachmentButton with LinkNoteButton, which may be real near-copies.
 - **Calibration on a copy of Acme:** 15 groups before and 12 after. All three dropped were false:
   - ItemIcon with ItemMenu (`item`, `open`).
@@ -18,7 +19,7 @@ Two problems from a design-system run on Acme with kit 2.6.1. See the proposal f
 ### D2. The install command comes from the registry
 `design-system.mjs storybook-install --dir .` prints `npm create storybook@<v> -- --yes --type nextjs --features docs test a11y ai --package-manager <pm> --no-dev`.
 - `<v>` is Storybook's `reviewed_version` in `plugins/kit/data/toolkit.json`. `create-storybook` pins `storybook` to its own version (11.0.7 asks for `storybook` 11.0.7), so the whole setup follows it. When `/kit:tool-review` updates `reviewed_version` after a trial, installs follow with no skill edit.
-- `<pm>` comes from the lockfile: `pnpm-lock.yaml` gives pnpm, `yarn.lock` yarn, `bun.lock` or `bun.lockb` bun, otherwise npm. This was the agent's job before, and the script does it the same way every time.
+- `<pm>` comes from `package.json`'s `packageManager` field, else the first lockfile found from the project folder up to the git root: `pnpm-lock.yaml` gives pnpm, `yarn.lock` yarn, `bun.lock` or `bun.lockb` bun, `package-lock.json` npm. With neither, npm. Looking up to the git root covers an app inside a workspace, where the lockfile sits at the root (code review finding). This was the agent's job before, and the script does it the same way every time.
 - No `reviewed_version`: `@latest`, with a line saying the kit didn't test it.
 - **Trade-off:** projects don't get Storybook fixes until the kit re-tests a newer version. The monthly tool review covers that.
 

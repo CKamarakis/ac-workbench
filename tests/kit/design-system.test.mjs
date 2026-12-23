@@ -875,3 +875,21 @@ test('design-system: storybook-install CLI prints the command, and a note when u
   assert.match(r.stdout, new RegExp(`npm create storybook@${v.replace(/\./g, '\\.')} -- `));
   assert.doesNotMatch(r.stdout, /hasn't tested/);
 });
+
+test('design-system: Popup props alone - leaving them out does not make a popup look smaller and link on two generic props', () => {
+  const a = 'export function Picker({ open, onOpenChange, side, value, label }: { open: boolean; onOpenChange: () => void; side: string; value: string; label: string }) { return null; }\n';
+  const b = 'export function Field({ value, label, x, y, z }: { value: string; label: string; x: number; y: number; z: number }) { return null; }\n';
+  const d = project({ files: { 'src/components/a/picker.tsx': a, 'src/components/b/field.tsx': b } });
+  assert.deepEqual(shortlist({ dir: d }).groups, []);
+});
+
+test('design-system: storybook-install reads packageManager, then a lockfile up to the git root (workspaces)', () => {
+  const d = tmpDir('sb-install-pkgmgr');
+  w(d, 'package.json', JSON.stringify({ packageManager: 'yarn@4.5.0' }));
+  assert.match(storybookInstall({ dir: d, registry: REG('11.0.7') }).command, /--package-manager yarn /);
+  const root = tmpDir('sb-install-ws');
+  fs.mkdirSync(path.join(root, '.git'));
+  w(root, 'pnpm-lock.yaml', '');
+  w(root, 'apps/web/package.json', '{}');
+  assert.match(storybookInstall({ dir: path.join(root, 'apps/web'), registry: REG('11.0.7') }).command, /--package-manager pnpm /);
+});

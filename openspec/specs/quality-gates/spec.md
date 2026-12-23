@@ -510,6 +510,11 @@ When the UI review runs and the project has a DESIGN.md, verify SHALL also check
 - **WHEN** verify runs
 - **THEN** no design check runs, and the existing offer of `/impeccable document` stands
 
+#### Scenario: Compacted DESIGN.md
+- **GIVEN** the UI review runs, and Impeccable compacted DESIGN.md into its map
+- **WHEN** verify runs the design check
+- **THEN** it checks the entries and file references in `.impeccable/design-full.md`, not the map
+
 ### Requirement: Near-copies found at verify are sorted by the user
 Verify SHALL ask the user to sort each near-copy it finds as same thing, variant or different, the same way as the first run, and write the answer to the same places (loose ends, or "Kept apart on purpose"). For a near-copy of something outside the change, it SHALL ask fix now or loose end, with loose end recommended. The design check SHALL never block the archive.
 

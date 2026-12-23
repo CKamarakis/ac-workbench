@@ -57,6 +57,21 @@ The first run SHALL list the project's reusable components from its component fo
 - **WHEN** the user runs `/kit:design-system`
 - **THEN** it names the 6 entries and offers to put their file lines back from the component list
 
+#### Scenario: Compacted DESIGN.md read
+- **GIVEN** Impeccable compacted DESIGN.md: it holds `<!-- impeccable:design-map -->`, and `.impeccable/design-full.md` holds the full text with 22 entries
+- **WHEN** the kit reads the component list (status, check, the shortlist, stories, registered or reuse first)
+- **THEN** it reads the 22 entries from `.impeccable/design-full.md`, and status says DESIGN.md is usable for reuse first
+
+#### Scenario: Map without its full text
+- **GIVEN** DESIGN.md holds the map marker but `.impeccable/design-full.md` is missing
+- **WHEN** the kit reads the component list
+- **THEN** it reads DESIGN.md and says the full text Impeccable moved out is missing, naming the file
+
+#### Scenario: Entry added after a compaction
+- **GIVEN** DESIGN.md is compacted
+- **WHEN** the kit adds a component entry
+- **THEN** the entry goes into `.impeccable/design-full.md`, DESIGN.md is not edited, and the kit says once that Impeccable's short map won't list the new component until it's compacted again
+
 ### Requirement: Near-copy shortlist from code signals
 The kit SHALL build a shortlist of possible near-copies from signals in the code: shared prop names and their own arrow-key handling. Shared imports and a name alone SHALL NOT make two components a near-copy. Pairs listed under "Kept apart on purpose", and pairs already answered in an open design-system loose end, SHALL be left out. The agent SHALL judge the shortlist before showing it to the user.
 
@@ -206,6 +221,16 @@ A docs page's description SHALL be the component's DESIGN.md section, read when 
 - **WHEN** the page is built
 - **THEN** the build succeeds, and the docs page says there is no DESIGN.md section named "Buttons"
 
+#### Scenario: Compacted DESIGN.md on the page
+- **GIVEN** DESIGN.md is compacted and its "Buttons" section is in `.impeccable/design-full.md`
+- **WHEN** the component page is built
+- **THEN** the Buttons docs page shows that section, not a missing-section note
+
+#### Scenario: Page set up by an older kit
+- **GIVEN** a component page set up by kit 2.6.0, with its helper files unedited
+- **WHEN** `/kit:design-system` runs again
+- **THEN** the helpers are replaced with ones that read a compacted DESIGN.md, the 2.6.0 type file the page no longer needs is removed, and a helper the user edited is kept and asked about
+
 ### Requirement: Second run adds only missing stories
 When the component page already exists, `/kit:design-system` SHALL write stories only for DESIGN.md components that have none. It SHALL NOT overwrite or rewrite an existing story. Stories for components no longer in DESIGN.md SHALL be listed for the user to decide.
 
@@ -275,3 +300,34 @@ The kit SHALL be able to list, without running the page, the DESIGN.md entries w
 - **GIVEN** DESIGN.md entries "Buttons" and "Tabs", a story for Buttons, and a story asking for "Toasts"
 - **WHEN** the stories are matched
 - **THEN** "Tabs" is listed as having no story, and the Toasts story as asking for a missing section
+
+### Requirement: Companion file refresh offered after kit edits
+After a kit step edits DESIGN.md's full text (the first run, reuse answers at ready, registration while building or at verify), and the project has Impeccable's companion file `.impeccable/design.json`, the kit SHALL offer once in that step to refresh the companion file through `/impeccable document`, companion only. The kit SHALL NOT mark the companion file as current itself.
+
+#### Scenario: Offered after registration
+- **GIVEN** a project with `.impeccable/design.json`
+- **WHEN** verify registers a new component in DESIGN.md
+- **THEN** at the end of the step the kit offers once to refresh Impeccable's companion file, and on a no it changes nothing
+
+#### Scenario: No companion file
+- **GIVEN** a project without `.impeccable/design.json`
+- **WHEN** the kit edits DESIGN.md
+- **THEN** no refresh is offered
+
+#### Scenario: Never stamped by the kit
+- **GIVEN** Impeccable's doctor reports the companion file as stale
+- **WHEN** any kit step runs
+- **THEN** the kit never runs `impeccable design-sidecar stamp` on its own
+
+### Requirement: Large DESIGN.md note explained
+When Impeccable's doctor or its once-a-week note raises `design-md-sprawl` in a kit project, the kit SHALL say once in that step that it's expected (the component list makes DESIGN.md long, and Impeccable already hands agents a short map), that compacting is optional and the kit works either way. The kit SHALL NOT compact DESIGN.md and SHALL NOT turn off Impeccable's checks.
+
+#### Scenario: Note explained
+- **GIVEN** doctor lists `design-md-sprawl` while `/kit:design-system` runs
+- **WHEN** the step reports
+- **THEN** it says the note is expected in a kit project and compacting is optional, and runs no compaction
+
+#### Scenario: User compacts anyway
+- **GIVEN** the user asks to compact DESIGN.md
+- **WHEN** Impeccable compacts it
+- **THEN** the kit's next read finds the full text in `.impeccable/design-full.md` and nothing breaks

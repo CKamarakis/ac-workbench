@@ -2,6 +2,13 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.6.2 (2026-12-23)
+**In short:** fewer false duplicates when the design system looks for near-copies, and the component page installs the Storybook version the kit tested.
+
+- **Fewer false near-copies.** Two components no longer count as possible copies just because both open and close like a popup (`open`, `onOpenChange`) or take the positioning options every popup takes. On a test app this removed 3 of 15 suggested groups, all of them false.
+- **The tested Storybook, not the newest.** The component page now installs the Storybook version the kit tested (11.0.7), with your project's package manager. When the kit tests a newer one, new setups get it.
+- **When Windows blocks a file.** If Windows security (Smart App Control) refuses a file during the setup, the kit says so, names the file and offers to undo the setup or try again later. It never suggests turning that protection off.
+
 ## 2.6.1 (2026-12-23)
 **In short:** the design system keeps working with Impeccable 4.13.20, also after it shortens DESIGN.md.
 

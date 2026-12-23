@@ -12,4 +12,4 @@
 
 ## 3. Release
 
-- [ ] 3.1 Kit 2.6.2 (plugin.json, CHANGELOG), `npm test`, `npm run evals`, `npm run smoke`
+- [x] 3.1 Kit 2.6.2 (plugin.json, CHANGELOG), `npm test`, `npm run evals`, `npm run smoke`

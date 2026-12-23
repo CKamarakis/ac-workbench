@@ -281,5 +281,5 @@ test('skill-routing: Registration while building - Rule in the routing block (co
 
 test('skill-routing: Off-track fix committed - the note goes in the same commit as the fix', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { kitVersion: '0.0.0-test', knowledgeDir: 'knowledge' });
-  assert.match(block, /gets one line afterwards with `\/kit:roadmap` \(`note`\), in the same commit as the fix when you commit it/);
+  assert.match(block, /gets one line with `\/kit:roadmap` \(`note`\), written before the fix is committed so both go in the same commit/);
 });

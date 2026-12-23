@@ -47,7 +47,7 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 | A link | `link --id <ID> --kind notes\|prd\|changes\|branches --value <v>` (a PRD as `<slug>`, `<slug>/<part>` or its path; one that doesn't exist is refused) |
 | A change of direction | `drift --what <t> --why <t> --alt <on-plan alternative> --impact <t>` |
 | This session's track (kept per worktree, never committed) | `track` shows it; `track --set <ID or explore slug>`; `track --clear` |
-| Off-track work just done (a bug fix, a quick change the user asked for) | `note --id <track ID> --text <one line>` (dated, under that milestone's Notes; no question first) |
+| Off-track work (a bug fix, a quick change the user asked for) | `note --id <track ID> --text <one line>` (dated, under that milestone's Notes; no question first). When the fix is to be committed, write the note before that commit and commit both together |
 | One track's Now | `now --id <ID> --text <t>` (one `Now:` line in that milestone's file; the report lists it under Now) |
 
 - **Order and scope are the user's.** If you think the order should change, say so with the reason, and change nothing without a yes. Same for adding, dropping or reshaping milestones.
@@ -64,7 +64,7 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 - **A milestone is paused without a checkpoint:** offer the same drafted resume note (`resume --id <ID> --text <t>`), keep, correct or skip.
 - **A milestone becomes active again** (`status --to active`, or a switch to it): its resume note is removed from the file, and the command prints it once as "where it stopped". Show that line to the user when you start work on the milestone.
 - **More than two milestones active:** `check` says so in one tidy-up line. Mention it once; never block.
-- **Work goes off the plan:** the user's word wins. Do what they asked without stopping, then add one `note` line to this session's track. A drift entry is only for a change to the roadmap itself (order, scope, a new or dropped milestone), on the user's yes.
+- **Work goes off the plan:** the user's word wins. Do what they asked without stopping, and add one `note` line to this session's track, before the fix's commit when it's committed. A drift entry is only for a change to the roadmap itself (order, scope, a new or dropped milestone), on the user's yes.
 - **Several sessions at once:** each edits only its own track's milestone file (`note`, `now --id`, `tick`). Leave roadmap.md's Now and other milestones' files to their own sessions, so worktrees merge without clashes.
 - **`check` lists unplanned work** (an active change no milestone links to): offer to link it, or a drift entry.
 
@@ -74,4 +74,4 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 - Never edit the roadmap files by hand, and never rewrite or delete a drift-log row.
 - IDs never change and are never reused; reorder with `order`, not by renaming. Rename with `edit` (never drop and re-add a milestone to rename it).
 - The check warns and never blocks. Don't hold up other work over a finding.
-- Don't commit. Committing is the user's choice.
+- Don't commit, except an off-track note, which goes in the same commit as the fix it records when the user asked for that fix to be committed. Otherwise committing is the user's choice.

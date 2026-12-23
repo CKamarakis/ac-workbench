@@ -2,6 +2,11 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.6.3 (2026-12-23)
+**In short:** files a project writes after verify, such as eval results, no longer force a whole new verify run.
+
+- **Your own non-code files, left out of the archive check.** After `/kit:verify` passes, the archive is blocked if code changed since. Some projects write records that aren't code, such as eval results, and that used to mean running all the tests again. List those paths in `.claude/kit.json`, for example `"verify": { "not_code": ["evals/*/runs"] }`, and the check leaves them out. An entry that could reach outside the project is ignored, and verify names it.
+
 ## 2.6.2 (2026-12-23)
 **In short:** fewer false duplicates when the design system looks for near-copies, and the component page installs the Storybook version the kit tested.
 

@@ -1018,6 +1018,21 @@ export function setOk({ dir, change, note }) {
 // project's code. Found by the smoke test (.claude/kit.json) and a review (Impeccable's files, a custom knowledge folder).
 const NOT_CODE = ['openspec', 'knowledge', '.claude', '.gitignore', '.impeccable', 'PRODUCT.md', 'DESIGN.md'];
 
+/** The project's own paths that aren't code (.claude/kit.json verify.not_code, verify-not-code-setting D2): folders, files
+ *  or glob patterns. An entry that could reach outside the project or act as a git option or pathspec magic is ignored. */
+export function notCodeSetting(dir) {
+  let list = [];
+  try { list = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'kit.json'), 'utf8'))?.verify?.not_code ?? []; } catch { /* no or unreadable kit.json */ }
+  if (!Array.isArray(list)) return { paths: [], ignored: [{ entry: String(list), why: 'not_code must be a list' }] };
+  const paths = [], ignored = [];
+  for (const e of list) {
+    const why = typeof e !== 'string' ? 'not text' : !e.trim() ? 'empty' : /^[-:]/.test(e) ? 'starts with - or :' : path.isAbsolute(e) || /^[a-z]:/i.test(e) ? 'not a relative path'
+      : e.replace(/\\/g, '/').split('/').includes('..') ? 'reaches outside the project' : null;
+    if (why) ignored.push({ entry: String(e), why }); else paths.push(e.replace(/\\/g, '/').replace(/\/+$/, ''));
+  }
+  return { paths, ignored };
+}
+
 function notCode(dir) {
   const k = path.relative(dir, knowledgeDir(dir)).split(path.sep).join('/');
   return [...new Set([...NOT_CODE, ...(k && !k.startsWith('..') ? [k] : [])])];
@@ -1035,8 +1050,9 @@ export function codeTree(dir) {
   try {
     // A copy of the real index: its file times let git skip files that haven't changed. Without one, every file is hashed.
     try { fs.copyFileSync(path.resolve(dir, real), file); } catch { /* no commits or no index yet */ }
-    if (run(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...skip]) == null) return null;
-    if (run(['add', '-A', '--', '.', ...skip.map(p => `:(exclude)${p}`)]) == null) return null;
+    const own = notCodeSetting(dir).paths.flatMap(p => [p, `${p}/**`]); // a glob pathspec matches a folder, not what is in it
+    if (run(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...skip, ...own.map(p => `:(glob)${p}`)]) == null) return null;
+    if (run(['add', '-A', '--', '.', ...skip.map(p => `:(exclude)${p}`), ...own.map(p => `:(exclude,glob)${p}`)]) == null) return null;
     return run(['write-tree', ...(prefix ? [`--prefix=${prefix}`] : [])]);
   } finally { fs.rmSync(file, { force: true }); fs.rmSync(`${file}.lock`, { force: true }); }
 }
@@ -1127,7 +1143,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const o = parseArgs(process.argv.slice(2));
     let out, code = 0;
-    if (o.cmd === 'run') { const s = runVerify(o); out = o.json ? s : summary(s); code = result(s) === 'fail' ? 1 : 0; }
+    if (o.cmd === 'run') { const s = runVerify(o); const bad = notCodeSetting(o.dir).ignored; out = o.json ? s : [...bad.map(b => `verify.not_code: ignored "${b.entry}" (${b.why})`), summary(s)].join('\n'); code = result(s) === 'fail' ? 1 : 0; }
     else if (o.cmd === 'finding') { const s = addFinding(o); const defaulted = o.source === 'code' && o.severity == null; out = o.json ? { ...s, ...(defaulted ? { severityDefaulted: 'medium' } : {}) } : `${o.source === 'code' && o.severity == null ? 'severity not given: recorded as medium\n' : ''}${summary(s)}`; }
     else if (o.cmd === 'browser') { const s = setBrowser({ ...o, result: o.result, shots: o.shots ?? [] }); out = o.json ? s : summary(s); }
     else if (o.cmd === 'reviewed') { const s = setReview(o); out = o.json ? s : summary(s); }

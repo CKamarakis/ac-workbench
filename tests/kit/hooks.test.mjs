@@ -408,6 +408,36 @@ test('quality-gates: Plan, notes and report edits after verify', () => {
   assert.equal(archiveX(d), null);
 });
 
+test("quality-gates: Project's own records after verify - paths in verify.not_code don't block, other files still do", () => {
+  const d = kitProject(); const g = gitIn(d);
+  const kit = JSON.parse(fs.readFileSync(path.join(d, '.claude', 'kit.json'), 'utf8'));
+  w(d, '.claude/kit.json', JSON.stringify({ ...kit, verify: { not_code: ['evals/*/runs'] } }));
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); w(d, 'evals/ds/cases.yaml', 'a\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  verifyX(d);
+  w(d, 'evals/ds/runs/2026-12-23-default.json', '{}');
+  assert.equal(archiveX(d), null);
+  g('add', '-A'); g('commit', '-q', '-m', 'eval runs');
+  assert.equal(archiveX(d), null);
+  w(d, 'evals/ds/cases.yaml', 'b\n');
+  assert.match(archiveX(d), /changed since: evals\/ds\/cases\.yaml/);
+});
+
+test('quality-gates: Bad entry in the setting - ignored and named, other files still code', async () => {
+  const { notCodeSetting } = await import('../../plugins/kit/scripts/verify.mjs');
+  const d = kitProject(); const g = gitIn(d);
+  const kit = JSON.parse(fs.readFileSync(path.join(d, '.claude', 'kit.json'), 'utf8'));
+  w(d, '.claude/kit.json', JSON.stringify({ ...kit, verify: { not_code: ['../outside', '-x', ':(top)', 'a/../b', '', 7, 'evals'] } }));
+  const r = notCodeSetting(d);
+  assert.deepEqual(r.paths, ['evals']);
+  assert.deepEqual(r.ignored.map(i => i.entry), ['../outside', '-x', ':(top)', 'a/../b', '', '7']);
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  verifyX(d);
+  w(d, 'src/a.js', 'y\n');
+  assert.match(archiveX(d), /changed since: src\/a\.js/);
+  const cli = spawnSync(process.execPath, [path.join(hooks, '..', 'scripts', 'verify.mjs'), 'run', '--dir', d, '--change', 'add-x'], { encoding: 'utf8' });
+  assert.match(cli.stdout, /verify\.not_code: ignored "\.\.\/outside" \(/);
+});
+
 test('quality-gates: Verified before the code was committed', () => {
   const d = kitProject(); const g = gitIn(d);
   g('init', '-q'); g('commit', '-q', '--allow-empty', '-m', 'base');

@@ -438,6 +438,26 @@ test('quality-gates: Bad entry in the setting - ignored and named, other files s
   assert.match(cli.stdout, /verify\.not_code: ignored "\.\.\/outside" \(/);
 });
 
+test('quality-gates: Bad entry in the setting - an entry matching the whole project is refused, so a typo never turns the gate off', async () => {
+  const { notCodeSetting } = await import('../../plugins/kit/scripts/verify.mjs');
+  const d = kitProject();
+  w(d, '.claude/kit.json', JSON.stringify({ project_type: 'none', verify: { not_code: ['*', '.', './', '**', '*/**', '**/*', './evals'] } }));
+  const r = notCodeSetting(d);
+  assert.deepEqual(r.paths, ['evals']);
+  assert.deepEqual(r.ignored.map(i => i.why), Array(6).fill('would leave out the whole project'));
+});
+
+test("quality-gates: Project's own records after verify - a literal folder name with brackets, a kit.json with a BOM, and --json names ignored entries", () => {
+  const d = kitProject(); const g = gitIn(d);
+  w(d, '.claude/kit.json', '\uFEFF' + JSON.stringify({ project_type: 'none', verify: { not_code: ['app/[slug]/fixtures', '../x'] } }));
+  g('init', '-q'); w(d, 'src/a.js', 'x\n'); g('add', '-A'); g('commit', '-q', '-m', 'code');
+  verifyX(d);
+  w(d, 'app/[slug]/fixtures/f.json', '{}');
+  assert.equal(archiveX(d), null);
+  const cli = spawnSync(process.execPath, [path.join(hooks, '..', 'scripts', 'verify.mjs'), 'run', '--dir', d, '--change', 'add-x', '--json'], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(cli.stdout).ignoredNotCode.map(i => i.entry), ['../x']);
+});
+
 test('quality-gates: Verified before the code was committed', () => {
   const d = kitProject(); const g = gitIn(d);
   g('init', '-q'); g('commit', '-q', '--allow-empty', '-m', 'base');

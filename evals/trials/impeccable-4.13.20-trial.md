@@ -24,6 +24,12 @@ On copies of Acme in `../temp`, with a DESIGN.md the kit wrote (22 component ent
 - **A page from kit 2.6.0:** with the 2.6.0 helpers put back, `page-files` replaced both, removed `raw.d.ts`, and the Storybook build showed the Buttons section.
 - **Companion refresh:** a headless `/impeccable document`, asked for the companion file only, updated `.impeccable/design.json` and left DESIGN.md and `design-full.md` byte for byte the same. Impeccable ran `design-sidecar stamp` itself at the end of its review. Doctor then said "No drift found". It took 13 turns, about 630k cached tokens read, 71k written to cache and 6.5k output tokens.
 
+## The skill on a compacted copy (headless, kit on this branch)
+
+Two `/kit:design-system` runs, scoped to registering one new component (StatusChip), with doctor's `design-md-sprawl` named in the prompt.
+- **With `.impeccable/design.json`:** the entry went into `.impeccable/design-full.md` and DESIGN.md stayed byte for byte the same. It said once that Impeccable's short map won't list the component until it's compacted again, explained the large-file note without compacting, and ended by offering the companion refresh. It didn't stamp. 8 turns, about 330k cached tokens read, 2.2k output.
+- **Without it:** the same, with no refresh offered, and it said why. 10 turns, about 330k cached tokens read, 2.3k output.
+
 ## Notes for the kit
 
 - Once compacted, the fingerprint covers the map, not `design-full.md`. Kit edits to the full file then don't trip doctor's note, but the companion file's component snippets still fall behind, so the kit still offers the refresh after its edits.

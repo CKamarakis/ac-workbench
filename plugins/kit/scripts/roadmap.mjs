@@ -19,6 +19,7 @@
 //   wait     --milestone <ID|general> --question <q> [--date YYYY-MM-DD]
 //   answer   --match <text> --answer <a> [--by user] [--date YYYY-MM-DD]
 //   link     --id <ID> --kind notes|prd|changes|branches --value <v>
+//   renumber --id <ID> [--file milestones/<file>.md]   (a duplicate ID after a merge: the later one gets the next free ID)
 //   drift    --what <t> --why <t> [--alt <t>] [--impact <t>] [--by user] [--date YYYY-MM-DD]
 //   track    [--set <ID|explore slug> | --clear]            (this worktree's track, kept in its git folder)
 //   note     --id <ID> --text <t> [--date YYYY-MM-DD]        (an off-track line under the milestone's Notes)
@@ -32,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { knowledgeDir, parseFrontmatter, writeFrontmatter, slugify, today } from './knowledge.mjs';
 import { locate } from './locate.mjs';
 import { looseSummary } from './loose-ends.mjs';
+import { laterOf } from './git-order.mjs';
 
 export const STATUSES = ['planned', 'active', 'paused', 'done', 'dropped'];
 export const FINISHED = ['done', 'dropped'];
@@ -174,7 +176,42 @@ export function parseRoadmap(root) {
     for (const n of names) milestones.push(readMilestone(path.join(dir, n), folder));
   }
   const drift = readDrift(root);
-  return { exists: true, root, text, lines: s.lines, headings: Object.keys(s.sections), order, now, waiting, milestones, drift };
+  const { placed, unplaced } = placeOrder(order, milestones);
+  return { exists: true, root, text, lines: s.lines, headings: Object.keys(s.sections), order, placed, unplaced, now, waiting, milestones, drift };
+}
+
+const idNum = id => Number(/^M(\d+)/i.exec(String(id))?.[1] ?? Infinity);
+const byId = (a, b) => idNum(a.id) - idNum(b.id) || String(a.id).localeCompare(String(b.id)) || String(a.file).localeCompare(String(b.file));
+
+/** The full order: the IDs under ## Order, with each milestone that isn't there placed by its `after:` or `before:`
+ *  field (several-people D4). Several at one spot come in ID order, a chain follows its anchor. One whose place can't
+ *  be found goes at the end, in `unplaced`. Entries: { id, m (the milestone, when known), via ('after M3', or null) }. */
+function placeOrder(order, milestones) {
+  // IDs are matched without case, as everywhere else in the roadmap (file names are lowercase).
+  const lc = v => String(v).toLowerCase();
+  const listed = new Set(order.map(o => o.id).filter(Boolean).map(lc));
+  const floating = milestones.filter(m => m.ok && m.id && !listed.has(lc(m.id)) && (m.data.after || m.data.before)).sort(byId);
+  const kids = new Map();
+  for (const m of floating) {
+    const key = m.data.after ? `after ${lc(m.data.after)}` : `before ${lc(m.data.before)}`;
+    kids.set(key, [...(kids.get(key) ?? []), m]);
+  }
+  const placed = [], seen = new Set();
+  const emit = (id, m, via) => {
+    if (m) { if (seen.has(m)) return; seen.add(m); }
+    for (const k of kids.get(`before ${lc(id)}`) ?? []) emit(k.id, k, `before ${id}`);
+    placed.push({ id, m: m ?? null, via });
+    for (const k of kids.get(`after ${lc(id)}`) ?? []) emit(k.id, k, `after ${id}`);
+  };
+  // An Order line stands for every file with its ID: after a merge two can share one line, and both get a row.
+  for (const o of order.filter(x => x.id)) {
+    const files = milestones.filter(m => m.id && lc(m.id) === lc(o.id) && !seen.has(m));
+    if (!files.length) emit(o.id, null, null);
+    for (const m of files) emit(o.id, m, null);
+  }
+  const unplaced = floating.filter(m => !seen.has(m));
+  for (const m of unplaced) placed.push({ id: m.id, m, via: m.data.after ? `after ${m.data.after}` : `before ${m.data.before}` });
+  return { placed, unplaced };
 }
 
 // ---------- check (spec "Roadmap check warns and never blocks") ----------
@@ -210,13 +247,34 @@ export function checkRoadmap(p) {
     if (m.folder === 'milestones' && FINISHED.includes(m.status)) tidy.push(finding(m.file, null, `status is ${m.status}`, 'move it to done/ ("roadmap.mjs status" does this)'));
     if (m.folder === 'done' && m.status && !FINISHED.includes(m.status)) tidy.push(finding(m.file, null, `in done/ but status is ${m.status}`, 'move it back to milestones/'));
   }
-  for (const [id, files] of ids) if (files.length > 1) broken.push(finding(files[1], null, `duplicate ID ${id} (also ${files[0]})`, 'IDs are never reused: give one of them a new ID'));
-  const ordered = new Set();
+  // Two milestones with one ID after a merge (several-people D3): named with both titles, fixed on the user's yes.
+  for (const [id, files] of ids) if (files.length > 1) {
+    const named = files.map(f => `"${p.milestones.find(m => m.file === f)?.title ?? '?'}" (${f})`);
+    const count = files.length === 2 ? 'two' : String(files.length);
+    broken.push(finding(files[1], null, `${id} is used by ${count} milestones: ${named.slice(0, -1).join(', ')} and ${named.at(-1)}`, `on the user's yes, renumber the one added later: roadmap.mjs renumber --id ${id}`));
+  }
+  for (const m of p.unplaced ?? []) {
+    const anchor = String(m.data.after ?? m.data.before);
+    const where = m.data.after ? 'after' : 'before';
+    const known = p.milestones.find(x => x.id && x.id.toLowerCase() === anchor.toLowerCase());
+    // Follow the anchors: back at this milestone is a loop; an anchor with no place of its own is named as that.
+    let loop = false;
+    for (let x = known, n = 0; x && n < p.milestones.length; n++) {
+      const up = String(x.data.after ?? x.data.before ?? '').toLowerCase();
+      if (!up) break;
+      if (up === m.id.toLowerCase()) { loop = true; break; }
+      x = p.milestones.find(y => y.id && y.id.toLowerCase() === up);
+    }
+    const problem = !known ? `${m.id} is placed ${where} ${anchor}, which is unknown`
+      : loop ? `${m.id} is placed ${where} ${anchor}, and ${anchor} ${where} it: a loop`
+      : `${m.id} is placed ${where} ${anchor}, which has no place itself`;
+    broken.push(finding(m.file, null, problem, `fix "${where}:" in its frontmatter, or put it in the order ("roadmap.mjs order")`));
+  }
+  const ordered = new Set((p.placed ?? []).map(x => x.id));
   for (const o of p.order) {
     // A line that isn't a list item is the user's own text: it belongs elsewhere, not in an ID (L23).
     if (!/^\s*- /.test(o.text)) { broken.push(finding('roadmap.md', o.line, `text under ## Order: ${o.text.trim()}`, 'move this text out of ## Order (for example under North star); Order holds only milestone IDs')); continue; }
     if (!o.id || !ID.test(o.id)) { broken.push(finding('roadmap.md', o.line, `order line in the wrong shape: ${o.text.trim()}`, 'write it as "- <ID>"')); continue; }
-    ordered.add(o.id);
     if (!ids.has(o.id)) broken.push(finding('roadmap.md', o.line, `${o.id} is in the order but has no milestone file`, `add milestones/${o.id.toLowerCase()}-<slug>.md, or remove it from the order`));
   }
   for (const [id, files] of ids) if (!ordered.has(id)) broken.push(finding(files[0], null, `${id} is not in the order`, 'add it under "## Order" where it belongs'));
@@ -325,8 +383,8 @@ export function reportRoadmap(p, check = checkRoadmap(p), { archived = new Set()
 
 function baseReport(p, check) {
   const byId = new Map(p.milestones.map(m => [m.id, m]));
-  const rows = p.order.filter(o => o.id).map(o => {
-    const m = byId.get(o.id);
+  const rows = p.placed.map(o => {
+    const m = o.m ?? byId.get(o.id);
     const kept = m?.tasks.filter(t => !t.dropped) ?? [];
     return { id: o.id, title: m?.title ?? '(no file)', status: m?.status ?? '?', done: kept.filter(t => t.done).length, total: kept.length, dropped: (m?.tasks.length ?? 0) - kept.length, left: kept.filter(t => !t.done) };
   });
@@ -531,17 +589,20 @@ export function addMilestone(root, { title, goal = '', id = null, after: a = nul
   if (id && !ID.test(id)) throw new Error(`invalid ID "${id}"`);
   const newId = id ?? nextId(p);
   // Everything that can fail is checked before anything is written (C2, C3).
-  const ids = p.order.map(o => o.id).filter(Boolean);
+  const ids = p.placed.map(o => o.id);
   const anchor = a ?? before;
-  let at = ids.length;
-  if (anchor) { const i = ids.indexOf(anchor); if (i < 0) throw new Error(`${anchor} is not in the order`); at = a ? i + 1 : i; }
+  if (anchor && !ids.includes(anchor)) throw new Error(`${anchor} is not in the order`);
+  // Its place goes in its own file, never in roadmap.md, so two people adding at once don't clash (several-people D4).
+  // The very first milestone has nothing to stand after, so it goes under ## Order.
+  // With no place given: after the last milestone that has a place of its own (never after an unplaced one).
+  const last = p.placed.filter(x => !p.unplaced.includes(x.m)).at(-1)?.id;
+  const place = anchor ? (a ? { after: a } : { before }) : last ? { after: last } : null;
   const file = path.join(rdir(root), 'milestones', `${newId.toLowerCase()}-${slugify(title)}.md`);
   if (fs.existsSync(file)) throw new Error(`${path.relative(root, file)} already exists`);
   const tpl = read(path.join(TEMPLATES, 'milestone.md')).replace('{{goal}}', () => goal.trim() || 'Goal: one line.');
   const body = parseFrontmatter(tpl).body;
-  fs.writeFileSync(file, writeFrontmatter({ id: newId, title: title.trim(), status: 'planned', ...(notes.length ? { notes } : {}) }, body));
-  ids.splice(at, 0, newId);
-  setSection(root, 'Order', orderLines(p.order, ids));
+  fs.writeFileSync(file, writeFrontmatter({ id: newId, title: title.trim(), status: 'planned', ...(place ?? {}), ...(notes.length ? { notes } : {}) }, body));
+  if (!place) setSection(root, 'Order', orderLines(p.order, [newId]));
   return { id: newId, file: path.relative(root, file).split(path.sep).join('/'), ...after(root) };
 }
 
@@ -788,10 +849,50 @@ export function decide(root, { id, cont = false, switchTo, why, resume, date = t
 
 export function setOrder(root, { ids }) {
   const p = need(root);
-  const cur = p.order.map(o => o.id).filter(Boolean);
+  const cur = p.placed.map(o => o.id);
   if (ids.length !== cur.length || [...ids].sort().join() !== [...cur].sort().join()) throw new Error(`the new order must have the same IDs as the current one (${cur.join(', ')}); add or finish milestones with "add" and "status"`);
   setSection(root, 'Order', orderLines(p.order, ids));
+  // The full list is in ## Order now: every after/before field goes (several-people D4).
+  for (const m of p.milestones.filter(x => x.ok && (x.data.after != null || x.data.before != null))) {
+    const { after: _a, before: _b, ...data } = m.data;
+    writeMilestone(root, m, data, m.body);
+  }
   return { order: ids, ...after(root) };
+}
+
+/** Two milestones with one ID after a merge: the one added later on main (or the one named by --file) gets the next
+ *  free ID, in its frontmatter, file name and Order line, and a `was` note. Run on the user's yes (several-people D3). */
+export function renumberMilestone(root, { id, file = null, date = today() }) {
+  const p = need(root);
+  const want = String(id ?? '').trim();
+  if (!want) throw new Error('--id is required (a milestone ID such as M32)');
+  const same = p.milestones.filter(m => m.id && m.id.toLowerCase() === want.toLowerCase());
+  if (same.length < 2) throw new Error(`only one milestone is ${want}: nothing to renumber`);
+  const old = same[0].id;
+  let m;
+  if (file) {
+    const f = String(file).replace(/\\/g, '/');
+    m = same.find(x => f === x.file || f.endsWith(`/${x.file}`) || path.basename(f) === path.basename(x.file));
+    if (!m) throw new Error(`no milestone ${want} in ${file} (files: ${same.map(x => x.file).join(', ')})`);
+  } else m = laterOf(root, same, x => fileOf(root, x), (a, b) => a.file.localeCompare(b.file));
+  const newId = nextId(p);
+  const base = path.basename(m.file, '.md');
+  const slug = base.toLowerCase().startsWith(`${want.toLowerCase()}-`) ? base.slice(want.length + 1) : slugify(m.title ?? newId);
+  const to = path.join(path.dirname(fileOf(root, m)), `${newId.toLowerCase()}-${slug}.md`);
+  if (fs.existsSync(to)) throw new Error(`${path.relative(rdir(root), to)} already exists`);
+  // The Order line: of two lines for this ID, the second becomes the new ID. With one line it stays the other
+  // milestone's, and this one stands right after it.
+  const lines = p.order.filter(o => o.id && o.id.toLowerCase() === old.toLowerCase());
+  const data = { ...m.data, id: newId };
+  if (lines.length === 1 && data.after == null && data.before == null) data.after = old;
+  fs.writeFileSync(to, writeFrontmatter(data, withNotesLine(m.body, `- ${date} was ${old} (renumbered after a merge)`)));
+  fs.rmSync(fileOf(root, m));
+  if (lines.length > 1) {
+    let k = 0;
+    const ids = p.order.filter(o => o.id).map(o => (o.id.toLowerCase() === old.toLowerCase() && k++ === 1 ? newId : o.id));
+    setSection(root, 'Order', orderLines(p.order, ids));
+  }
+  return { from: old, id: newId, title: m.title, file: path.relative(rdir(root), to).split(path.sep).join('/'), ...after(root) };
 }
 
 export function setNow(root, { text }) {
@@ -985,6 +1086,7 @@ function run(o) {
     case 'drop-task': return dropTask(root, { id: o.id, task: o.task, reason: o.reason, date: o.date ?? today() });
     case 'edit-task': return editTask(root, { id: o.id, task: o.task, text: o.text });
     case 'order': return setOrder(root, { ids: csv(o.ids) });
+    case 'renumber': return renumberMilestone(root, { id: o.id, file: o.file ?? null, date: o.date ?? today() });
     case 'now': if (o.id) return setMilestoneNow(root, { id: o.id, text: o.text ?? '' });
       return setNow(root, { text: o.textFile ? fs.readFileSync(o.textFile, 'utf8') : o.text ?? '' });
     case 'wait': return addWaiting(root, { milestone: o.milestone, question: o.question, date: o.date ?? today() });
@@ -993,7 +1095,7 @@ function run(o) {
     case 'drift': return addDrift(root, { date: o.date ?? today(), what: o.what, why: o.why, alt: o.alt ?? '-', impact: o.impact ?? '-', by: o.by ?? 'user' });
     case 'track': return trackCmd(dir, root, { set: o.set, clear: Boolean(o.clear) });
     case 'note': return addNote(root, { id: o.id, text: o.text, date: o.date ?? today() });
-    default: throw new Error(`unknown command "${o.cmd ?? ''}" (check, report, new, add, edit, status, task, tick, drop-task, edit-task, checkpoint, decide, resume, order, now, wait, answer, link, drift, track, note)`);
+    default: throw new Error(`unknown command "${o.cmd ?? ''}" (check, report, new, add, edit, status, task, tick, drop-task, edit-task, checkpoint, decide, resume, order, renumber, now, wait, answer, link, drift, track, note)`);
   }
 }
 
@@ -1013,6 +1115,7 @@ function format(cmd, r) {
     'drop-task': () => `${r.id}: ${r.task} dropped`,
     'edit-task': () => `${r.id}: ${r.task} text changed`,
     order: () => `order: ${r.order.join(', ')}`,
+    renumber: () => `renumbered ${r.from} -> ${r.id}: ${r.title} (${r.file})`,
     now: () => (r.id ? `${r.id}: Now: ${r.now}` : 'Now updated'),
     note: () => `${r.id}: note added`,
     track: () => formatTrack(r),

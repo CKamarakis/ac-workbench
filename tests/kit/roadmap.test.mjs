@@ -88,7 +88,7 @@ test('check: unknown status, duplicate ID, task shape, active without tasks', ()
   });
   const c = check(d);
   assert.ok(has(c.broken, /m1-a\.md.*unknown status "doing"/));
-  assert.ok(has(c.broken, /duplicate ID M2/));
+  assert.ok(has(c.broken, /M2 is used by two milestones/));
   assert.ok(has(c.broken, /m2-b\.md:\d+ .*task line/));
   assert.ok(has(c.broken, /m2-b\.md.*T1 used twice/));
   assert.ok(has(c.broken, /m3-c\.md.*active.*no tasks/));
@@ -255,9 +255,9 @@ test('add: next free ID, planned, goal, file name, position in the order (spec "
   assert.equal(r.id, 'M14');
   const file = path.join(d, 'knowledge/roadmaps/milestones/m14-acme-proof.md');
   const t = fs.readFileSync(file, 'utf8');
-  assert.match(t, /^---\nid: M14\ntitle: Acme proof\nstatus: planned\nnotes:\n {2}- notes\/a\.md\n---/);
+  assert.match(t, /^---\nid: M14\ntitle: Acme proof\nstatus: planned\nafter: M11\nnotes:\n {2}- notes\/a\.md\n---/);
   assert.match(t, /Prove the kit on a real project\./);
-  assert.deepEqual(parseRoadmap(kroot(d)).order.map(o => o.id), ['M11', 'M14', 'M13']);
+  assert.deepEqual(parseRoadmap(kroot(d)).placed.map(o => o.id), ['M11', 'M14', 'M13']);
 });
 
 test('add: an explicit ID already used is refused; IDs are never reused after a drop', () => {
@@ -328,11 +328,10 @@ function withOrderNote(d, note) {
 test('add: a line of the user\'s text under Order survives (spec "A note under Order survives an add")', () => {
   const d = project({ order: ['M1'], milestones: { 'm1-a.md': ms('M1', 'A', 'planned') } });
   const f = withOrderNote(d, 'This order is my priority list');
+  const before = fs.readFileSync(f, 'utf8');
   addMilestone(kroot(d), { title: 'Beta' });
-  const t = fs.readFileSync(f, 'utf8');
-  assert.match(t, /## Order\n\nThis order is my priority list\n- M1\n- M2\n/);
-  assert.doesNotMatch(t, /- null/);
-  assert.deepEqual(parseRoadmap(kroot(d)).order.filter(o => o.id).map(o => o.id), ['M1', 'M2']);
+  assert.equal(fs.readFileSync(f, 'utf8'), before, 'add leaves roadmap.md alone (several-people D4)');
+  assert.deepEqual(parseRoadmap(kroot(d)).placed.map(o => o.id), ['M1', 'M2']);
 });
 
 test('order: a line of the user\'s text under Order survives a reorder (spec "A note under Order survives a reorder")', () => {

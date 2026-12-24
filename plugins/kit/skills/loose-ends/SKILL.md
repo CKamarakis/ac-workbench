@@ -21,7 +21,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/loose-ends.mjs" <command> --dir . [--json]
 | A different kind | `kind --id L1 --to <kind> --reason "..."` |
 | Finished / not doing it | `done --id L1 --reason "..."` / `drop --id L1 --reason "..."` |
 | See them | `list` · why they pile up: `analysis` |
-| Two items with one ID after a merge | `renumber --id L1` (the later one gets the next free ID; `--file <path>` picks it instead) |
+| Two items with one ID after a merge | `renumber --id L1` (the later one gets the next free ID, or `--file <path>` picks it) |
 
 Kinds: `check` (an open question about correctness), `friction` (a recurring cost), `debt` (known wrong behaviour), `idea`, `cleanup`, `accepted` (decided not to fix; never shown in status, can't be important). Origins: `chat`, `build`, `review`, `verify`, `note`.
 

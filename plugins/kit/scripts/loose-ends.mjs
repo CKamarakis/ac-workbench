@@ -19,10 +19,10 @@
 // Exit codes: 0 ok, 1 error.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { knowledgeDir, parseFrontmatter, today } from './knowledge.mjs';
+import { laterOf } from './git-order.mjs';
 
 export const KINDS = ['check', 'friction', 'debt', 'idea', 'cleanup', 'accepted'];
 export const ORIGINS = ['chat', 'build', 'review', 'verify', 'note'];
@@ -224,40 +224,13 @@ export function clashes(dir, items) {
   return [...by].filter(([, xs]) => xs.length > 1).map(([id, xs]) => ({ id, items: xs.map(i => ({ text: i.text, file: path.relative(root, itemFile(i)).split(path.sep).join('/') })) }));
 }
 
-const git = (dir, args) => spawnSync('git', args, { cwd: path.resolve(dir), encoding: 'utf8' });
-
-/** The main branch: main, else master, else the remote's default, else the current branch. */
-export function mainRef(dir) {
-  for (const ref of ['refs/heads/main', 'refs/heads/master', 'refs/remotes/origin/HEAD']) if (git(dir, ['rev-parse', '--verify', '--quiet', ref]).status === 0) return ref;
-  return 'HEAD';
-}
-
-/** One form for a path from git and one from Node (drive letter case, 8.3 names, symlinked folders). */
-function samePath(f) {
-  let p = path.resolve(f);
-  try { p = fs.realpathSync.native(p); } catch { /* not on disk: as given */ }
-  return process.platform === 'win32' ? p.toLowerCase() : p;
-}
-
-/** Newest first along main's first-parent history: an item merged in from a branch shows up at the merge commit,
- *  so it counts as added later (several-people D3). An item not on main yet isn't listed. Null when git can't tell. */
-function gitOrder(dir, files) {
-  const r = git(dir, ['log', mainRef(dir), '--first-parent', '--diff-filter=A', '--name-only', '--format=', '--', ...files]);
-  if (r.status !== 0) return null;
-  const top = git(dir, ['rev-parse', '--show-toplevel']).stdout.trim();
-  return r.stdout.split(/\r?\n/).filter(Boolean).map(n => samePath(path.resolve(top, n)));
-}
-
 /** The item added later: old items are the oldest, then main's git history (not on main yet is newest), then the
  *  added date, then the file name. */
 function later(dir, same) {
-  const order = gitOrder(dir, same.filter(i => !isOld(i)).map(itemFile)) ?? [];
-  const rank = it => {
-    if (isOld(it)) return -1;
-    const at = order.indexOf(samePath(itemFile(it)));
-    return at === -1 ? Infinity : order.length - at;
-  };
-  return [...same].sort((a, b) => rank(a) - rank(b) || String(a.added).localeCompare(String(b.added)) || itemFile(a).localeCompare(itemFile(b))).at(-1);
+  const old = same.filter(isOld);
+  const fresh = same.filter(i => !isOld(i));
+  if (!fresh.length) return old.at(-1);
+  return laterOf(dir, fresh, itemFile, (a, b) => String(a.added).localeCompare(String(b.added)) || itemFile(a).localeCompare(itemFile(b)));
 }
 
 /** Gives the later of two items with one ID the next free ID and a `was` field, on the user's yes (the skill asks). */

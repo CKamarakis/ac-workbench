@@ -31,7 +31,7 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 | User wants | Command |
 |---|---|
 | A roadmap | `new` (templates; then help fill North star and Principles in their words) |
-| A goal, with or without notes | `add --title <t> --goal <one line> [--after <ID> \| --before <ID>] [--notes notes/a.md,...]` |
+| A goal, with or without notes | `add --title <t> --goal <one line> [--after <ID> \| --before <ID>] [--notes notes/a.md,...]` (writes only the milestone file, with its place as `after:` or `before:` in it, so two people adding at once don't clash) |
 | A milestone renamed, or its goal reworded | `edit --id <ID> [--title <t>] [--goal <g>]` (keeps the ID, file name, tasks and links; a new title is logged in the drift log) |
 | A point to choose between tracks again | `checkpoint --id <ID> --after T<n>` (default) or `--archive <change>`; `--clear` removes it |
 | The answer at a reached checkpoint | `decide --id <ID> --continue --why <t>`, or `decide --id <ID> --switch-to <ID> --why <t> [--resume <t>]` (logs the answer, clears the checkpoint; a switch pauses one and starts the other) |
@@ -41,7 +41,8 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 | A task done | `tick --id <ID> --task T<n>` (writes `(done <date>)`; `--undo` reopens it, also a dropped one) |
 | A task not doing any more | `drop-task --id <ID> --task T<n> --reason <r>` (it stays, marked `- [-]` with the date and reason, and no longer counts as left) |
 | A task's wording | `edit-task --id <ID> --task T<n> --text <t>` (pass the text without the `T<n>` number) |
-| A different order | `order --ids <all IDs in the new order>` |
+| A different order | `order --ids <all IDs in the new order>` (writes the full list in roadmap.md and clears every `after`/`before` field) |
+| Two milestones with one ID after a merge (`check` names them) | `renumber --id <ID>` (the one added later on main gets the next free ID, file name and a `was` note, or `--file milestones/<file>.md` picks it) |
 | Now updated | `now --text "<up to 5 lines>"` |
 | A decision for later | `wait --milestone <ID\|general> --question <q>` |
 | A decision answered | `answer --match <words of the question> --answer <a>` (moves it to the drift log) |
@@ -73,6 +74,6 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 
 - Show what a write will say in full in your message first. Never put that text in an option preview (the preview box cuts long text).
 - Never edit the roadmap files by hand, and never rewrite or delete a drift entry (in `drift/` or `drift-log.md`).
-- IDs never change and are never reused; reorder with `order`, not by renaming. Rename with `edit` (never drop and re-add a milestone to rename it).
+- IDs never change and are never reused; reorder with `order`, not by renaming. The one exception: two milestones with one ID after a merge. Show both titles and ask once. Run `renumber` only on a yes. On a no, change nothing, and `check` names it again. Rename with `edit` (never drop and re-add a milestone to rename it).
 - The check warns and never blocks. Don't hold up other work over a finding.
 - Don't commit, except an off-track note, which goes in the same commit as the fix it records when the user asked for that fix to be committed. Otherwise committing is the user's choice.

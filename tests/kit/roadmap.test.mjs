@@ -584,7 +584,12 @@ test('loose-ends verify C2: the report says when loose-ends.md is unreadable', (
   const d = project({ order: ['M1'], milestones: { 'm1-a.md': ms('M1', 'A', 'active', ['- [ ] T1 x']) } });
   fs.writeFileSync(path.join(d, 'knowledge', 'loose-ends.md'), '# Loose ends\n\n<!-- kit-loose-ends-data {broken -->\n');
   const out = spawnSync(process.execPath, [SCRIPT, 'report', '--dir', d], { encoding: 'utf8' }).stdout;
-  assert.match(out, /Loose ends: loose-ends.md can't be read .*fix it from git/);
+  assert.match(out, /Loose ends: knowledge\/loose-ends.md exists but its data can't be read .*fix it from git/);
+  fs.rmSync(path.join(d, 'knowledge', 'loose-ends.md'));
+  fs.mkdirSync(path.join(d, 'knowledge', 'loose-ends'));
+  fs.writeFileSync(path.join(d, 'knowledge', 'loose-ends', '2026-12-24-abcdef.md'), '<<<<<<< HEAD\n');
+  const out2 = spawnSync(process.execPath, [SCRIPT, 'report', '--dir', d], { encoding: 'utf8' }).stdout;
+  assert.match(out2, /Loose ends: loose-ends\/2026-12-24-abcdef.md can't be read .*fix it from git/, 'a broken file in the folder is named');
 });
 
 test('prd-parts 4.2: link --kind prd accepts a PRD part and the check reports nothing', () => {

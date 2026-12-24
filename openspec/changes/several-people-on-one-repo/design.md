@@ -24,17 +24,17 @@ What clashes today, found in the code on 2026-12-23:
 ## Decisions
 
 ### D1 One file per loose end
-New items go to `<knowledge>/loose-ends/<added>-<6 hex>.md`: a heading with the ID and text, then the item as JSON in the same data comment shape as today (`<!-- kit-loose-end {...} -->`). `readLooseEnds` returns the old file's items plus every folder item. The next ID is the highest ID across both, plus one, so `state.next` is no longer the source of the next ID. An update writes only that item's file. On the first write, `loose-ends.md` is moved: each item to `<knowledge>/loose-ends/<ID>.md`, rendered the same way on every machine, then the old file is removed. Two people who both move it on their own branches create the same files, which git merges without a conflict.
+New items go to `<knowledge>/loose-ends/<added>-<6 hex>.md`: a heading with the ID and text, then the item as JSON in the same data comment shape as today (`<!-- kit-loose-end {...} -->`). `readLooseEnds` returns the old file's items plus every folder item. The next ID is the highest ID across both, plus one, so `state.next` is no longer the source of the next ID. An update writes only that item's file. The old `loose-ends.md` is never written again: a change to one of its items goes to `<knowledge>/loose-ends/<ID>.md`, and readers use that file in place of the old row. Alice closing `L12` and Bob closing `L30` write two different files, so git merges them without a conflict. Two people changing the same item still conflict, as for any file.
 - Why a random part and not the ID in the file name: two branches that both take `L56` then create two different files, so git never sees a clash.
 - The human-readable table in `loose-ends.md` goes away: a generated table would clash again. `/kit:loose-ends` shows the list.
-- If one branch moved the file and another, still on an old kit, added to `loose-ends.md`, git reports that the file was removed on one side. The next write moves the added item too.
-- Accepted at ready: that mixed-kit conflict stays. Everyone on a team updates the kit together, and the 2.7.0 CHANGELOG says so.
+- Changed during apply: the plan first moved `loose-ends.md` into one file per item on the first write. A test showed that two branches each doing the move together with their own edit create the same file names with different contents, which git can't merge. Keeping the old file read-only fixes that and is simpler. The cost: the old file stays, and its table can show an old state. `/kit:loose-ends` shows the true list.
+- A teammate still on an old kit rewrites `loose-ends.md`, which the new kit never writes, so there's no file conflict, but items they add there can take an ID already used in the folder (a clash, found and fixed like any other). Accepted at ready: everyone on a team updates the kit together, and the 2.7.0 CHANGELOG says so.
 
 ### D2 One file per new drift entry
 `addDrift` writes `roadmaps/drift/<date>-<6 hex>.md` holding the one table row it appends today. The parser (`drift` in the roadmap read, line 175) reads `drift-log.md` rows and then the folder, sorted by date. The union line stays for the old file. The drift template keeps its header, and the report says nothing new.
 
 ### D3 Short IDs, duplicates fixed after a merge
-- Loose ends: `list` (and the skill) name every ID held by two items. `renumber --id L56 [--file <path>]` gives the later item (git: the commit that first added its file on the current branch's history, `git log --diff-filter=A --format=%ct`; else the added date; else the file name) the next free ID and a `was` field. An old item in `loose-ends.md` can be the later one too.
+- Loose ends: `list` (and the skill) name every ID held by two items. `renumber --id L56 [--file <path>]` gives the later item (git: the commit that first added its file on the current branch's history, `git log --diff-filter=A --format=%ct`; else the added date; else the file name) the next free ID and a `was` field. An old item (in `loose-ends.md`, or its `<ID>.md`) is always the earlier one and keeps its ID. "Main" is `main`, else `master`, else the remote's default branch, so the answer is the same on any branch. An item not on main yet counts as the latest. Two old rows with one ID (only possible from a hand-resolved merge of the old file) can't be renumbered, because the kit never writes that file: `renumber` says to fix it from git.
 - Milestones: `check` adds a finding for two files with one ID. `renumber --id M32 --file <path>` rewrites the frontmatter id, renames the file (`m33-<slug>.md`), changes the `## Order` line for that file, and adds a Notes line `was M32 (renumbered <date> after a merge)`. Links and loose-end `blocks` that named `M32` stay: they keep meaning Alice's milestone, and the `was` note explains the rest.
 - The roadmap skill's "IDs never change" rule gets the one exception.
 - Confirmed at ready: mentions of the old ID elsewhere (a PRD's or proposal's Milestone line, a loose end's `blocks`, a session track) are left as they are. Renumber stays small, and the `was` note explains it.
@@ -67,7 +67,7 @@ Every reader sees the same items, IDs and order as before. The visible differenc
 
 ## Migration Plan
 
-Old drift rows stay in `drift-log.md`. `loose-ends.md` is moved into one file per item on the first loose-end write after the update. Rollback: older kits don't read the folders, so items added there would be invisible to them. Named in the CHANGELOG, together with: everyone on a team updates the kit at the same time.
+Old drift rows stay in `drift-log.md`. `loose-ends.md` stays as it is and is only read. Changed old items and new items are files in `loose-ends/`. Rollback: older kits don't read the folders, so items added there would be invisible to them. Named in the CHANGELOG, together with: everyone on a team updates the kit at the same time.
 
 ## Open Questions
 
@@ -80,11 +80,11 @@ Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-12-23. Re-run the readi
 | Dimension | Rating | Why |
 |---|---|---|
 | Reach | high | changes file formats other scripts rely on: loose-end storage, drift entries, milestone placement; 5 scripts and 4 skills read them |
-| Undo | high | the first write in each updated project moves loose-ends.md into a folder, which reverting the kit's commits doesn't undo and older kits can't read |
+| Undo | high | new loose ends go into a folder, which reverting the kit's commits doesn't undo and older kits can't read |
 | Safety | low | no secrets, permissions or network writes; the heads-up only reads git |
 
 - **Recommended:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge, spec review after each task group
 - **Chosen:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge, spec review after each task group
 - **Group review because:** reach rated high; undo rated high; 7 task groups
 
-<!-- kit-safeguards-data {"date":"2026-12-23","ratings":{"reach":{"level":"high","why":"changes file formats other scripts rely on: loose-end storage, drift entries, milestone placement; 5 scripts and 4 skills read them"},"undo":{"level":"high","why":"the first write in each updated project moves loose-ends.md into a folder, which reverting the kit's commits doesn't undo and older kits can't read"},"safety":{"level":"low","why":"no secrets, permissions or network writes; the heads-up only reads git"}},"recommended":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","group-review"],"chosen":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","group-review"],"groupWhy":"reach rated high; undo rated high; 7 task groups"} -->
+<!-- kit-safeguards-data {"date":"2026-12-23","ratings":{"reach":{"level":"high","why":"changes file formats other scripts rely on: loose-end storage, drift entries, milestone placement; 5 scripts and 4 skills read them"},"undo":{"level":"high","why":"new loose ends go into a folder, which reverting the kit's commits doesn't undo and older kits can't read"},"safety":{"level":"low","why":"no secrets, permissions or network writes; the heads-up only reads git"}},"recommended":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","group-review"],"chosen":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","group-review"],"groupWhy":"reach rated high; undo rated high; 7 task groups"} -->

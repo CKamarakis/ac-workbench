@@ -911,7 +911,7 @@ export function formatReport(r, g = { tidy: [], unplanned: [], notes: [] }) {
     if (g.unplanned.length) out.push(`Unplanned work: ${g.unplanned.map(u => u.change).join(', ')}`);
   }
   // loose-ends D7: a pointer only; the roadmap never lists them.
-  if (r.loose?.unreadable) out.push('', "Loose ends: loose-ends.md can't be read (merge conflict or hand edit?): fix it from git");
+  if (r.loose?.unreadable) out.push('', `Loose ends: ${r.loose.error.replace(/, then re-run$/, '')}`);
   else if (r.loose?.open) out.push('', `Loose ends: ${r.loose.open} open (${r.loose.important} important): /kit:loose-ends`);
   return out.join('\n');
 }

@@ -1,6 +1,9 @@
-// /kit:loose-ends helper (loose-ends design D1-D11; spec: loose-ends). The only writer of <knowledge>/loose-ends.md:
-// things left behind while building that have no other owner. Readable table plus a data comment; the data is the
-// source and the table is re-rendered on every write. Importance and blockers, never rank or time. Zero dependencies.
+// /kit:loose-ends helper (loose-ends design D1-D11; spec: loose-ends). The only writer of loose ends: things left
+// behind while building that have no other owner. One file per item in <knowledge>/loose-ends/ (several-people D1), so
+// two people adding or closing items on their own branches never touch the same file. A new item's file is named by
+// date and a random part, never by its ID. The old single <knowledge>/loose-ends.md is read too and never written
+// again: a change to one of its items goes to loose-ends/<ID>.md, which readers use in place of the old row.
+// Importance and blockers, never rank or time. Zero dependencies.
 // Usage: node loose-ends.mjs <command> [--dir <project>] [--json] [options]
 //   add       --text <t> --kind <k> --origin <o> [--tags a,b] [--source <s>] [--blocks <target>]
 //             [--important --by user|agent [--reason <r>]]
@@ -11,9 +14,12 @@
 //   kind      --id L1 --to <kind> --reason <r>
 //   done      --id L1 --reason <r>
 //   drop      --id L1 --reason <r>
+//   renumber  --id L1 [--file <path>]      (a duplicate ID after a merge: the later item gets the next free ID)
 //   list | analysis
 // Exit codes: 0 ok, 1 error.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { knowledgeDir, parseFrontmatter, today } from './knowledge.mjs';
@@ -27,22 +33,60 @@ export const GROUPS = [
   { name: 'nothing to do', kinds: ['accepted'] },
 ];
 const DATA = /<!-- kit-loose-ends-data (\{[\s\S]*?\}) -->/;
+const ITEM = /<!-- kit-loose-end (\{[\s\S]*?\}) -->/;
+const MOVED = /^L\d+\.md$/;
+const FILE = Symbol('file');
+const OLD = Symbol('old');
 const ID = /^L\d+$/;
 const esc = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
+/** The old single file (kit 2.6 and before): read, never written. */
 export const fileOf = dir => path.join(knowledgeDir(path.resolve(dir)), 'loose-ends.md');
+export const folderOf = dir => path.join(knowledgeDir(path.resolve(dir)), 'loose-ends');
+/** The file an item was read from or written to (absolute), or null for a new one. */
+export const itemFile = it => it?.[FILE] ?? null;
+const setFile = (it, f) => Object.defineProperty(it, FILE, { value: f, writable: true, configurable: true, enumerable: false });
+/** An item from the old loose-ends.md, or the <ID>.md that replaces its row: always the earlier one in a clash. */
+const setOld = it => Object.defineProperty(it, OLD, { value: true, configurable: true, enumerable: false });
+const isOld = it => Boolean(it?.[OLD]);
+const num = id => Number(String(id).slice(1)) || 0;
 
 // ---------- read (spec "Loose ends file") ----------
 
-/** { exists, items }; an unreadable file throws (it must never be replaced by an empty one). */
+/** { exists, items }: the old file's items plus every file in the folder. An unreadable file throws (it must never
+ *  be replaced by an empty one). The next ID is the highest across both, plus one (several-people D1). */
 export function readLooseEnds(dir) {
-  const file = fileOf(dir);
-  if (!fs.existsSync(file)) return { exists: false, file, state: { next: 1, items: [] }, items: [] };
-  const m = DATA.exec(fs.readFileSync(file, 'utf8'));
-  let state = null;
-  try { state = m ? JSON.parse(m[1]) : null; } catch { /* below */ }
-  if (!state || !Array.isArray(state.items)) throw new Error(`${path.basename(path.dirname(file))}/loose-ends.md exists but its data can't be read (merge conflict or hand edit?): fix it from git, then re-run`);
-  return { exists: true, file, state, items: state.items };
+  const file = fileOf(dir), folder = folderOf(dir);
+  const items = [];
+  let next = 1, legacy = false;
+  if (fs.existsSync(file)) {
+    const m = DATA.exec(fs.readFileSync(file, 'utf8'));
+    let state = null;
+    try { state = m ? JSON.parse(m[1]) : null; } catch { /* below */ }
+    if (!state || !Array.isArray(state.items)) throw new Error(`${path.basename(path.dirname(file))}/loose-ends.md exists but its data can't be read (merge conflict or hand edit?): fix it from git, then re-run`);
+    for (const it of state.items) items.push(setOld(setFile(it, file)));
+    next = Number(state.next) || 1;
+    legacy = true;
+  }
+  let names = [];
+  try { names = fs.readdirSync(folder).filter(n => n.endsWith('.md')).sort(); } catch (e) {
+    // Only a missing folder means "none": anything else must never look empty.
+    if (e.code !== 'ENOENT') throw new Error(`${path.basename(path.dirname(folder))}/loose-ends can't be read (${e.code}): it must be a folder of loose ends`);
+  }
+  for (const n of names) {
+    const f = path.join(folder, n);
+    let it = null;
+    try { const m = ITEM.exec(fs.readFileSync(f, 'utf8')); it = m ? JSON.parse(m[1]) : null; } catch { /* below */ }
+    if (!it || !ID.test(String(it.id ?? ''))) throw new Error(`loose-ends/${n} can't be read (merge conflict or hand edit?): fix it from git, then re-run`);
+    setFile(it, f);
+    // <ID>.md is a changed old item: it takes the old row's place (spec "Old loose ends file kept").
+    const old = MOVED.test(n) ? items.findIndex(i => itemFile(i) === file && `${i.id}.md` === n) : -1;
+    if (old === -1) items.push(it); else items[old] = setOld(it);
+  }
+  items.sort((a, b) => num(a.id) - num(b.id) || String(itemFile(a)).localeCompare(String(itemFile(b))));
+  for (const it of items) next = Math.max(next, num(it.id) + 1);
+  const state = { next, items };
+  return { exists: legacy || names.length > 0, file, folder, legacy, state, items };
 }
 
 export const isOpen = i => i.state === 'open';
@@ -50,41 +94,48 @@ export const isOpen = i => i.state === 'open';
 /** Counts for other readers (status, next, roadmap report). Accepted items aren't "left to do". */
 export function looseSummary(dir) {
   let r;
-  try { r = readLooseEnds(dir); } catch { return { exists: true, unreadable: true, open: 0, toDo: 0, important: 0 }; }
+  try { r = readLooseEnds(dir); } catch (e) { return { exists: true, unreadable: true, error: e.message, open: 0, toDo: 0, important: 0 }; }
   const open = r.items.filter(isOpen);
   return { exists: r.exists, open: open.length, toDo: open.filter(i => i.kind !== 'accepted').length, important: open.filter(i => i.important).length };
 }
 
 // ---------- write ----------
 
-export function render(state) {
-  const open = state.items.filter(isOpen);
-  const L = [
-    '# Loose ends', '',
-    'Things left behind while building that have no other owner. Written by the kit (`loose-ends.mjs`, `/kit:loose-ends`); edits to this table are overwritten.', '',
-    `open: ${open.length}  (important: ${open.filter(i => i.important).length})`, '',
-    '| Id | Kind | Text | Important | Blocks | Seen | Origin | Tags | State | Source | Added |',
-    '|---|---|---|---|---|---|---|---|---|---|---|',
-    ...state.items.map(i => `| ${i.id} | ${i.kind} | ${esc(i.text)} | ${i.important ? `yes (${i.important.by}${i.important.reason ? `: ${esc(i.important.reason)}` : ''})` : ''} | ${i.blocks ?? ''} | ${i.seen.length} | ${i.origin} | ${esc(i.tags.join(', '))} | ${i.state}${i.closed ? ` (${esc(i.closed.reason)})` : ''} | ${esc(i.source)} | ${i.added} |`),
-    // "-->" inside the JSON would end the comment early.
-    '', `<!-- kit-loose-ends-data ${JSON.stringify(state).replace(/-->/g, '--\\u003e')} -->`, '',
-  ];
-  return L.join('\n');
+/** One item's file: a heading to read, then the item as data. "-->" inside the JSON would end the comment early. */
+export function renderItem(it) {
+  return `# ${it.id} ${esc(it.text)}\n\n<!-- kit-loose-end ${JSON.stringify({ ...it }).replace(/-->/g, '--\\u003e')} -->\n`;
 }
 
-function save(dir, state) {
-  const file = fileOf(dir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  // Temp file then rename: a write cut off halfway never leaves unreadable data behind (verify C4).
+// Temp file then rename: a write cut off halfway never leaves unreadable data behind (verify C4).
+function writeAtomic(file, text) {
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, render(state));
+  fs.writeFileSync(tmp, text);
   fs.renameSync(tmp, file);
 }
 
+function newName(folder, date) {
+  for (;;) {
+    const f = path.join(folder, `${date}-${crypto.randomBytes(3).toString('hex')}.md`);
+    if (!fs.existsSync(f)) return f;
+  }
+}
+
+/** Writes the changed items only, each to its own file. The old loose-ends.md is never written: a changed old item
+ *  goes to <ID>.md (spec "Old loose ends file kept"), a new one to a date-named file. */
+function save(r, changed) {
+  fs.mkdirSync(r.folder, { recursive: true });
+  for (const it of changed) {
+    if (!itemFile(it)) setFile(it, newName(r.folder, it.added ?? today()));
+    else if (itemFile(it) === r.file) setFile(it, path.join(r.folder, `${it.id}.md`));
+    writeAtomic(itemFile(it), renderItem(it));
+  }
+}
+
 function find(state, id) {
-  const it = state.items.find(i => i.id === id);
-  if (!it) throw new Error(`no loose end "${id}"`);
-  return it;
+  const same = state.items.filter(i => i.id === id);
+  if (!same.length) throw new Error(`no loose end "${id}"`);
+  if (same.length > 1) throw new Error(`${id} is held by two items (after a merge): renumber it first (loose-ends.mjs renumber --id ${id})`);
+  return same[0];
 }
 const needOpen = it => { if (!isOpen(it)) throw new Error(`${it.id} is ${it.state}`); };
 const needReason = r => { if (!r || !String(r).trim()) throw new Error('--reason is required'); return String(r).trim(); };
@@ -146,21 +197,87 @@ function newItem(dir, state, o) {
 
 /** One item, or a batch where every item must be valid before anything is written (spec "One batch at the end of a step"). */
 export function add(dir, o) {
-  const { state } = readLooseEnds(dir);
+  const r = readLooseEnds(dir);
   const list = o.batch ? JSON.parse(fs.readFileSync(o.batch, 'utf8')) : [o];
   if (!Array.isArray(list) || !list.length) throw new Error('--batch must be a JSON array with at least one item');
-  const added = list.map((x, n) => { try { return newItem(dir, state, x); } catch (e) { throw new Error(list.length > 1 ? `item ${n + 1}: ${e.message}` : e.message); } });
-  save(dir, state);
+  const added = list.map((x, n) => { try { return newItem(dir, r.state, x); } catch (e) { throw new Error(list.length > 1 ? `item ${n + 1}: ${e.message}` : e.message); } });
+  save(r, added);
   return { added };
 }
 
 function update(dir, id, fn) {
-  const { state } = readLooseEnds(dir);
+  const rd = readLooseEnds(dir);
   if (!ID.test(String(id ?? ''))) throw new Error('--id L<n> is required');
-  const it = find(state, id);
-  const r = fn(it, state);
-  save(dir, state);
+  const it = find(rd.state, id);
+  const r = fn(it, rd.state);
+  save(rd, [it]);
   return r ?? it;
+}
+
+// ---------- duplicate IDs after a merge (spec "Duplicate loose end ID after a merge") ----------
+
+/** IDs held by more than one item, with each item's text and file (relative to the project). */
+export function clashes(dir, items) {
+  const by = new Map();
+  for (const it of items) by.set(it.id, [...(by.get(it.id) ?? []), it]);
+  const root = path.resolve(dir);
+  return [...by].filter(([, xs]) => xs.length > 1).map(([id, xs]) => ({ id, items: xs.map(i => ({ text: i.text, file: path.relative(root, itemFile(i)).split(path.sep).join('/') })) }));
+}
+
+const git = (dir, args) => spawnSync('git', args, { cwd: path.resolve(dir), encoding: 'utf8' });
+
+/** The main branch: main, else master, else the remote's default, else the current branch. */
+export function mainRef(dir) {
+  for (const ref of ['refs/heads/main', 'refs/heads/master', 'refs/remotes/origin/HEAD']) if (git(dir, ['rev-parse', '--verify', '--quiet', ref]).status === 0) return ref;
+  return 'HEAD';
+}
+
+/** One form for a path from git and one from Node (drive letter case, 8.3 names, symlinked folders). */
+function samePath(f) {
+  let p = path.resolve(f);
+  try { p = fs.realpathSync.native(p); } catch { /* not on disk: as given */ }
+  return process.platform === 'win32' ? p.toLowerCase() : p;
+}
+
+/** Newest first along main's first-parent history: an item merged in from a branch shows up at the merge commit,
+ *  so it counts as added later (several-people D3). An item not on main yet isn't listed. Null when git can't tell. */
+function gitOrder(dir, files) {
+  const r = git(dir, ['log', mainRef(dir), '--first-parent', '--diff-filter=A', '--name-only', '--format=', '--', ...files]);
+  if (r.status !== 0) return null;
+  const top = git(dir, ['rev-parse', '--show-toplevel']).stdout.trim();
+  return r.stdout.split(/\r?\n/).filter(Boolean).map(n => samePath(path.resolve(top, n)));
+}
+
+/** The item added later: old items are the oldest, then main's git history (not on main yet is newest), then the
+ *  added date, then the file name. */
+function later(dir, same) {
+  const order = gitOrder(dir, same.filter(i => !isOld(i)).map(itemFile)) ?? [];
+  const rank = it => {
+    if (isOld(it)) return -1;
+    const at = order.indexOf(samePath(itemFile(it)));
+    return at === -1 ? Infinity : order.length - at;
+  };
+  return [...same].sort((a, b) => rank(a) - rank(b) || String(a.added).localeCompare(String(b.added)) || itemFile(a).localeCompare(itemFile(b))).at(-1);
+}
+
+/** Gives the later of two items with one ID the next free ID and a `was` field, on the user's yes (the skill asks). */
+export function renumber(dir, { id, file = null } = {}) {
+  if (!ID.test(String(id ?? ''))) throw new Error('--id L<n> is required');
+  const rd = readLooseEnds(dir);
+  const same = rd.items.filter(i => i.id === id);
+  if (same.length < 2) throw new Error(`only one item is ${id}: nothing to renumber`);
+  let it;
+  if (file) {
+    const want = path.resolve(dir, file);
+    it = same.find(i => path.resolve(itemFile(i)) === want || path.basename(itemFile(i)) === path.basename(file));
+    if (!it) throw new Error(`no item ${id} in ${file}`);
+  } else it = later(dir, same);
+  if (same.every(isOld)) throw new Error(`${id}: both are old rows in loose-ends.md: fix the duplicate there from git (the kit never writes that file)`);
+  if (isOld(it)) throw new Error(`${id} in ${path.basename(itemFile(it))} is an old item and keeps its ID: renumber the other one`);
+  it.was = id;
+  it.id = `L${rd.state.next}`;
+  save(rd, [it]);
+  return it;
 }
 
 export const important = (dir, { id, on, by = 'user', reason = null, date = today() }) => update(dir, id, it => {
@@ -197,6 +314,7 @@ export function list(dir) {
   const open = r.items.filter(isOpen);
   return {
     exists: r.exists,
+    clashes: clashes(dir, r.items),
     groups: GROUPS.map(g => ({ name: g.name, items: open.filter(i => g.kinds.includes(i.kind)).sort((a, b) => (b.important ? 1 : 0) - (a.important ? 1 : 0) || Number(a.id.slice(1)) - Number(b.id.slice(1))) })),
   };
 }
@@ -218,12 +336,12 @@ export function analysis(dir) {
 
 // ---------- CLI ----------
 
-const line = i => `  ${i.important ? '!' : ' '} ${i.id} [${i.kind}] ${i.text}${i.blocks ? `  (blocks ${i.blocks})` : ''}${i.seen.length > 1 ? `  (seen ${i.seen.length}x)` : ''}  ${i.source}`;
+const line = i => `  ${i.important ? '!' : ' '} ${i.id} [${i.kind}] ${i.text}${i.was ? `  (was ${i.was})` : ''}${i.blocks ? `  (blocks ${i.blocks})` : ''}${i.seen.length > 1 ? `  (seen ${i.seen.length}x)` : ''}  ${i.source}`;
 
 function format(cmd, r) {
   if (cmd === 'list') {
     if (!r.exists) return 'No loose ends yet. Add them with /kit:loose-ends.';
-    const out = [];
+    const out = r.clashes.map(c => `${c.id} is held by ${c.items.length} items after a merge: ${c.items.map(i => `"${i.text}" (${i.file})`).join(', ')}. Renumber the later one: loose-ends.mjs renumber --id ${c.id}`);
     for (const g of r.groups) if (g.items.length) out.push(`${g.name} (${g.items.length})`, ...g.items.map(line));
     return out.length ? out.join('\n') : 'No open loose ends.';
   }
@@ -232,6 +350,7 @@ function format(cmd, r) {
     return [`${r.total} loose ends`, `  state:  ${kv(r.byState)}`, `  kind:   ${kv(r.byKind)}`, `  origin: ${kv(r.byOrigin)}`, `  tags:   ${kv(r.byTag)}`,
       `  important: ${r.importantShare}% of open`, ...(r.seenAgain.length ? [`  seen again: ${r.seenAgain.map(s => `${s.id} (${s.seen}x)`).join(', ')}`] : [])].join('\n');
   }
+  if (cmd === 'renumber') return `renumbered ${r.was} -> ${r.id}: ${r.text}`;
   if (cmd === 'add') return r.added.map(i => `added ${i.id} [${i.kind}] ${i.text}${i.important ? ' (important)' : ''}`).join('\n');
   return `${r.id} [${r.kind}] ${r.state}${r.important ? ', important' : ''}${r.blocks ? `, blocks ${r.blocks}` : ''}, seen ${r.seen.length}x`;
 }
@@ -260,9 +379,10 @@ export function run(o) {
     case 'kind': return changeKind(d, { id: o.id, to: o.to, reason: o.reason });
     case 'done': return done(d, { id: o.id, reason: o.reason });
     case 'drop': return drop(d, { id: o.id, reason: o.reason });
+    case 'renumber': return renumber(d, { id: o.id, file: o.file });
     case 'list': return list(d);
     case 'analysis': return analysis(d);
-    default: throw new Error(`unknown command "${o.cmd ?? ''}" (add, important, block, seen, kind, done, drop, list, analysis)`);
+    default: throw new Error(`unknown command "${o.cmd ?? ''}" (add, important, block, seen, kind, done, drop, renumber, list, analysis)`);
   }
 }
 

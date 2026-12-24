@@ -12,7 +12,7 @@ import { readKnowledge, isNewProject } from './next.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { readDecisions } from './decisions.mjs';
 import { locate } from './locate.mjs';
-import { readLooseEnds, isOpen as looseOpen } from './loose-ends.mjs';
+import { readLooseEnds, isOpen as looseOpen, itemFile as looseFile, folderOf as looseFolder } from './loose-ends.mjs';
 
 export const CAP = 5;
 export const DESCRIPTION_FILES = ['PRODUCT.md', 'docs/project-context.md', 'README.md'];
@@ -222,6 +222,9 @@ function saidRows({ dir, roadmap, roadmapRel, knowledge, changes, archived, now 
 
 // ---------- loose ends (loose-ends design D5; spec project-status "Facts from their owners") ----------
 
+/** Each item links to its own file (several-people D1); the folder when the file isn't known. */
+const looseSrc = (loose, i) => (loose.dir && looseFile(i) ? posix(path.relative(loose.dir, looseFile(i))) : loose.rel);
+
 /** Rows for important items and items blocking current work (important first), count lines per kind for the rest. */
 export function looseSection(loose, current) {
   if (loose.error) return { rows: [], more: 0, counts: [], note: loose.error };
@@ -230,7 +233,7 @@ export function looseSection(loose, current) {
   const shown = open.filter(i => i.kind !== 'accepted' && (i.important || (i.blocks && current.has(i.blocks))))
     .sort((a, b) => (b.important ? 1 : 0) - (a.important ? 1 : 0) || Number(a.id.slice(1)) - Number(b.id.slice(1)));
   const rows = shown.map(i => row(i.text, i.kind, [i.important ? 'important' : null, i.blocks && current.has(i.blocks) ? `blocks ${i.blocks}` : null].filter(Boolean).join(', '),
-    `${loose.rel} (${i.id})`, { kind: 'loose', id: i.id, answer: '/kit:loose-ends', origin: i.source }));
+    `${looseSrc(loose, i)} (${i.id})`, { kind: 'loose', id: i.id, answer: '/kit:loose-ends', origin: i.source }));
   const rest = open.filter(i => i.kind !== 'accepted' && !shown.includes(i));
   const counts = [...new Set(rest.map(i => i.kind))].map(k => ({ kind: k, n: rest.filter(i => i.kind === k).length }));
   return { ...cap(rows), counts, ...(!rows.length && !counts.length ? { note: 'none open' } : {}) };
@@ -268,7 +271,7 @@ export function mismatches({ roadmap, report, changes, knowledge, archived, bran
     const why = m && FINISHED.includes(m.status) ? [`${m.id} is ${m.status}`, `${roadmapRel}/${m.file}`]
       : !m && !l && done.has(i.blocks) && !active.has(i.blocks) ? [`change ${i.blocks} is archived`, 'openspec/changes/archive/']
         : l && !looseOpen(l) ? [`${l.id} is ${l.state}`, loose.rel] : null;
-    if (why) out.push({ what: `${i.id} blocks ${i.blocks}, but ${why[0]}`, sources: [loose.rel, why[1]], fix: `mark ${i.id} done, drop it, or point it at what it blocks now (/kit:loose-ends)` });
+    if (why) out.push({ what: `${i.id} blocks ${i.blocks}, but ${why[0]}`, sources: [looseSrc(loose, i), why[1]], fix: `mark ${i.id} done, drop it, or point it at what it blocks now (/kit:loose-ends)` });
   }
   return out;
 }
@@ -303,10 +306,10 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
     return { text: `${h} ${subject}`, date };
   };
 
-  // The real path also when the file can't be read, so the source link still works (verify C3).
-  const looseRel = posix(path.relative(dir, path.join(kroot, 'loose-ends.md')));
+  // The real path also when a file can't be read, so the source link still works (verify C3).
+  const looseRel = posix(path.relative(dir, looseFolder(dir)));
   let loose;
-  try { loose = { ...readLooseEnds(dir), rel: looseRel }; } catch (e) { loose = { exists: true, items: [], error: e.message, rel: looseRel }; }
+  try { loose = { ...readLooseEnds(dir), rel: looseRel, dir }; } catch (e) { loose = { exists: true, items: [], error: e.message, rel: looseRel }; }
   const current = new Set([...(report.exists && report.current ? [report.current] : []), ...changes.map(c => c.name)]);
   const description = describe(dir);
   const ctx = { dir, roadmap, report, knowledge, changes, archived, roadmapRel, now, last };

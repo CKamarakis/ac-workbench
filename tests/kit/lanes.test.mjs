@@ -189,7 +189,7 @@ test('the real registry has a loose-ends phase, owned by the kit with /kit:loose
 
 test('the routing block carries the end-of-step loose ends rule', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { knowledgeDir: 'knowledge' });
-  assert.match(block, /- Loose ends: during a step .*At the end of the step, offer them once as one numbered list through `\/kit:loose-ends` \(`knowledge\/loose-ends\.md`\)/);
+  assert.match(block, /- Loose ends: during a step .*At the end of the step, offer them once as one numbered list through `\/kit:loose-ends` \(`knowledge\/loose-ends\/`, one file each\)/);
 });
 
 // explore-stage 3.1 (spec skill-routing "Explore rule in the routing block")

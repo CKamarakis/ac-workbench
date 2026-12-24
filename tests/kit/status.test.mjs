@@ -328,7 +328,7 @@ test('Loose ends: important and blocking-current as rows, the rest as counts, ac
   const sec = run(d).sections.loose;
   assert.deepEqual(sec.rows.map(r => [r.item, r.status, r.answer]), [['Canvas v1 mismatch', 'important', '/kit:loose-ends'], ['PATH friction', 'blocks M12a', '/kit:loose-ends']]);
   assert.deepEqual(sec.counts, [{ kind: 'idea', n: 2 }, { kind: 'debt', n: 1 }]);
-  assert.match(format(run(d)), /\nLoose ends\n  Canvas v1 mismatch \| check \| important \| knowledge\/loose-ends\.md \(L1\)[\s\S]*\+ 2 idea, 1 debt \(\/kit:loose-ends\)/);
+  assert.match(format(run(d)), /\nLoose ends\n  Canvas v1 mismatch \| check \| important \| knowledge\/loose-ends\/\d{4}-\d{2}-\d{2}-[0-9a-f]{6}\.md \(L1\)[\s\S]*\+ 2 idea, 1 debt \(\/kit:loose-ends\)/);
 });
 
 test('mismatch (d): a loose end blocking a done milestone, an archived change, or a dropped loose end', () => {

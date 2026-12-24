@@ -27,16 +27,6 @@ A project's loose ends SHALL live in `<knowledge>/loose-ends/`, one file per ite
 - **WHEN** an item is stored
 - **THEN** it has no rank, no due date and no other time field
 
-#### Scenario: Old file moved once
-- **GIVEN** `loose-ends.md` holds `L1` to `L55`
-- **WHEN** the updated kit first adds or changes a loose end
-- **THEN** `<knowledge>/loose-ends/` holds `L1.md` to `L55.md` plus the new item, `loose-ends.md` is gone, and every item, state and ID is the same as before
-
-#### Scenario: Two people move the old file
-- **GIVEN** Alice and Bob both update the kit and each add a loose end on their own branch
-- **WHEN** both branches are merged
-- **THEN** git reports no conflict: the moved files are the same on both branches
-
 #### Scenario: Two people edit different old items
 - **GIVEN** Alice closes `L12` and Bob closes `L30` on their own branches
 - **WHEN** both branches are merged
@@ -49,13 +39,18 @@ A project's loose ends SHALL live in `<knowledge>/loose-ends/`, one file per ite
 
 ## ADDED Requirements
 
-### Requirement: Old loose ends file moved once
-The first loose-end write after the update SHALL move every item of an old `<knowledge>/loose-ends.md` into its own file named by its ID, with every field kept, and remove `loose-ends.md`. The moved files SHALL be the same on every machine.
+### Requirement: Old loose ends file kept
+The kit SHALL NOT write an old `<knowledge>/loose-ends.md` again. Its items SHALL be read together with the folder. A change to one of its items SHALL be written to `<knowledge>/loose-ends/<ID>.md`, which every reader uses in place of that item's old row. An old item SHALL never be the one renumbered after a merge.
 
-#### Scenario: Moved files match
-- **GIVEN** the same `loose-ends.md` on two branches
-- **WHEN** each branch moves it
-- **THEN** both produce byte-identical files
+#### Scenario: Old item changed
+- **GIVEN** `loose-ends.md` holds `L1` to `L55`
+- **WHEN** the user closes `L12`
+- **THEN** `<knowledge>/loose-ends/L12.md` holds `L12` as done, `loose-ends.md` is unchanged, and the list shows the other 54 items as before
+
+#### Scenario: Old item in a clash
+- **GIVEN** `L56` is in `loose-ends.md` and a new item from another branch is also `L56`
+- **WHEN** the user says yes to the fix
+- **THEN** the new item gets the next free ID and the old one keeps `L56`
 
 ### Requirement: Duplicate loose end ID after a merge
 When two items share an ID, `/kit:loose-ends` and its list SHALL name the clash with both texts. On the user's yes, the item whose file was added later on the main branch (by git history, else by added date, else by file name) SHALL get the next free ID and a `was <old ID>` field, shown in the list. Nothing SHALL be renumbered without the yes.

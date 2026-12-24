@@ -25,7 +25,7 @@ The strategic view: **which item** to work on. `/kit:next` is the tactical one: 
        - Item in plain words, at most about 40 characters: shorten the `item` title. Milestone IDs, change names and branch names go only in Source.
        - Left is short: for a milestone, the count and the next task ("5 tasks (next: T2)"); never the whole task list. A loose end: its kind.
        - Status short ("paused, 1/6", "blocks M12").
-       - Source as a clickable relative link with a short label (`[M12](knowledge/roadmaps/milestones/m12-....md)`, `[L1](knowledge/loose-ends.md)`). In We said we'd do, add the `answer` command (e.g. `/kit:prd`) after it.
+       - Source as a clickable relative link with a short label (`[M12](knowledge/roadmaps/milestones/m12-....md)`, `[L1](knowledge/loose-ends/2026-12-20-a1b2c3.md)`). In We said we'd do, add the `answer` command (e.g. `/kit:prd`) after it.
      - A section with `more` gets a "+N more" row. An empty section: one row with `note` in Item (e.g. "none yet", or "none").
      - Loose ends: the rows are the important ones and those blocking current work; then, under the table, one line with the `counts` per kind (e.g. "+ 3 idea, 2 cleanup") and `/kit:loose-ends`.
      - Now can hold explore rows (`kind: explore`): Left is the number of open questions, or "ready for a PRD".

@@ -1,10 +1,10 @@
 ## 1. Loose ends, one file each
 
-- [ ] 1.1 Tests first: an add writes a file in `<knowledge>/loose-ends/`; the first write moves `loose-ends.md` into one file per ID with every field kept, and two moves give identical files; the next ID is the highest plus one; an update writes only its item's file; two branches closing different items merge without a conflict
-- [ ] 1.2 `loose-ends.mjs`: folder storage, the one-time move, next ID from the folder
-- [ ] 1.3 Tests first: two items with one ID are named by `list`; `renumber` on the later one gives the next free ID and `was`
-- [ ] 1.4 `loose-ends.mjs` `renumber` and the clash in `list`; the `/kit:loose-ends` skill asks once before renumbering
-- [ ] 1.5 Readers (`design-system.mjs`, `lanes.mjs`, `next.mjs`, `roadmap.mjs`, `status.mjs`) go through `readLooseEnds`; a test finds direct reads of `loose-ends.md`
+- [x] 1.1 Tests first: an add writes a file in `<knowledge>/loose-ends/`; `loose-ends.md` is never written and a changed old item goes to `<ID>.md`; the next ID is the highest plus one; an update writes only its item's file; two branches closing different items merge without a conflict
+- [x] 1.2 `loose-ends.mjs`: folder storage, old items changed into `<ID>.md`, next ID from the folder
+- [x] 1.3 Tests first: two items with one ID are named by `list`; `renumber` on the later one gives the next free ID and `was`
+- [x] 1.4 `loose-ends.mjs` `renumber` and the clash in `list`; the `/kit:loose-ends` skill asks once before renumbering
+- [x] 1.5 Readers (`design-system.mjs`, `lanes.mjs`, `next.mjs`, `roadmap.mjs`, `status.mjs`) go through `readLooseEnds`; a test finds direct reads of `loose-ends.md`
 
 ## 2. Drift entries, one file each
 

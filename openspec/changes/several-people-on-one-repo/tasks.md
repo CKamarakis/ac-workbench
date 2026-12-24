@@ -25,8 +25,8 @@
 
 ## 5. Generated pages
 
-- [ ] 5.1 Test first: a conflict in `knowledge/docs/index.html` makes `next` suggest the rebuild
-- [ ] 5.2 `next.mjs` rebuild suggestion
+- [x] 5.1 Test first: a conflict in `knowledge/docs/index.html` makes `next` suggest the rebuild
+- [x] 5.2 `next.mjs` rebuild suggestion
 
 ## 6. Solo projects and release
 

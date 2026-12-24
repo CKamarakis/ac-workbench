@@ -754,3 +754,47 @@ test('project-health: Never run', () => {
   const s = suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map });
   assert.doesNotMatch(format(s), /health/);
 });
+
+// ---------- several-people 5.1 (spec project-status "Rebuild advice for a generated page in conflict"; D6) ----------
+import { pageConflicts } from '../../plugins/kit/scripts/next.mjs';
+import { spawnSync as spawnGit } from 'node:child_process';
+import fsx from 'node:fs';
+import pathx from 'node:path';
+import { fileURLToPath as fup } from 'node:url';
+import { tmpDir as tmpx } from '../../tools/test-root.mjs';
+
+test('a generated page in conflict: next says to rebuild it with its command and mark it resolved, first', () => {
+  const conflicts = pageConflicts(['src/a.ts', 'knowledge/docs/index.html'], 'knowledge');
+  assert.deepEqual(conflicts.map(c => c.command), ['docs.mjs build']);
+  const s = suggest({ openspec: { root: {}, changes: [{ name: 'a-change', status: 'in-progress', lastModified: '2026-12-01' }] }, statusOf: () => null, map, conflicts });
+  assert.equal(s.use, 'docs.mjs build');
+  assert.match(s.reason, /knowledge\/docs\/index\.html has a merge conflict.*rebuild it.*docs\.mjs build.*git add knowledge\/docs\/index\.html/);
+  assert.deepEqual(pageConflicts(['knowledge/reports/index.html'], 'knowledge').map(c => c.command), ['report.mjs build']);
+  assert.deepEqual(pageConflicts(['src/a.ts'], 'knowledge'), []);
+});
+
+test('CLI: a real merge conflict in the docs page leads next to the rebuild', { skip: !spawnGit('git', ['--version']).stdout }, () => {
+  const d = tmpx('kit-next-conflict-');
+  const g = (...a) => spawnGit('git', a, { cwd: d, encoding: 'utf8' });
+  fsx.mkdirSync(pathx.join(d, 'knowledge', 'docs'), { recursive: true });
+  fsx.mkdirSync(pathx.join(d, 'openspec', 'changes'), { recursive: true });
+  const page = pathx.join(d, 'knowledge', 'docs', 'index.html');
+  fsx.writeFileSync(page, '<p>base</p>\n');
+  g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test'); g('config', 'core.autocrlf', 'false');
+  g('add', '-A'); g('commit', '-q', '-m', 'base');
+  g('checkout', '-q', '-b', 'b'); fsx.writeFileSync(page, '<p>from b</p>\n'); g('commit', '-q', '-am', 'b');
+  g('checkout', '-q', 'main'); fsx.writeFileSync(page, '<p>from main</p>\n'); g('commit', '-q', '-am', 'main');
+  assert.notEqual(g('merge', '-q', '--no-edit', 'b').status, 0);
+  const out = spawnGit(process.execPath, [fup(new URL('../../plugins/kit/scripts/next.mjs', import.meta.url)), '--dir', d, '--json'], { encoding: 'utf8' }).stdout;
+  assert.equal(JSON.parse(out).use, 'docs.mjs build', out);
+});
+
+test('group 5 review: knowledge at the project root, a reports page in a docs project, the track kept', () => {
+  assert.deepEqual(pageConflicts(['docs/index.html'], '.').map(c => c.file), ['docs/index.html']);
+  assert.deepEqual(pageConflicts(['docs/index.html'], '').map(c => c.file), ['docs/index.html']);
+  const r = pageConflicts(['knowledge/reports/index.html'], 'knowledge', { hasDocs: true });
+  assert.equal(r[0].command, 'docs.mjs build');
+  const s = suggest({ openspec: { root: {}, changes: [] }, statusOf: () => null, map, conflicts: r, track: { id: 'M2', title: 'Board', kind: 'milestone', source: 'remembered', changes: [] } });
+  assert.match(s.reason, /knowledge\/reports\/index\.html has a merge conflict.*docs\.mjs build.*The docs page holds the reports now, so the build removes this page/);
+  assert.equal(s.track?.id, 'M2');
+});

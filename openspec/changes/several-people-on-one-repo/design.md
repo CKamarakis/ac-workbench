@@ -57,6 +57,7 @@ Sorted with the session's track first (`resolveTrack`), at most 3, then "and N m
 
 ### D6 Generated pages in conflict
 `next.mjs` reads `git diff --name-only --diff-filter=U`. When it lists `<knowledge>/docs/index.html` or the reports page, the first suggestion is to rebuild it with its command (`docs.mjs build` or `report.mjs build`) and `git add` it.
+- From the group review: in a project with a docs page the reports page conflict also gets `docs.mjs build`, since the reports live in the docs page and its build removes the old reports page. A knowledge folder at the project root is matched too. The rebuild step keeps the session's track line.
 
 ### D7 Solo projects
 Every reader sees the same items, IDs and order as before. The visible differences: `loose-ends.md` becomes a folder, and a new drift entry or milestone place lives in its own file. Tests compare the output of `next`, `status` and the roadmap report on a fixture before and after.

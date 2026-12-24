@@ -175,7 +175,13 @@ export function oldSkillsLine(layout) {
  *   statusOf: name -> { artifacts: [{ id, status }], isPlanningComplete }               (openspec status --json)
  *   map: laneMap(registry)
  */
-export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null, track = null, activeMilestones = [], health = null }) {
+export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null, track = null, activeMilestones = [], health = null, conflicts = [] }) {
+  // several-people D6: a generated page in a merge conflict is rebuilt, never merged by hand. It comes first.
+  if (conflicts.length) {
+    const c = conflicts[0];
+    const more = conflicts.slice(1).map(x => `${x.file} (${x.command})`);
+    return tagged({ phase: 'rebuild', owner: 'kit', use: c.command, alternatives: [], reason: `${c.file} has a merge conflict. It's a generated page, so rebuild it instead of merging it by hand: run ${c.command} (${c.skill}), then git add ${c.file} to mark it resolved.${c.note ? ` ${c.note}` : ''}${more.length ? ` Then the same for ${more.join(', ')}.` : ''}` }, track);
+  }
   if (openspec?.unavailable) {
     return { phase: 'setup', owner: 'kit', use: openspec.unavailable === 'failed' ? 'openspec list' : '/kit:setup', alternatives: [], reason: openspec.unavailable === 'failed'
       ? "This project uses OpenSpec, and the openspec program is installed, but its answer couldn't be read (it may be slow, or printed an error). Run `openspec list` to see what it says."
@@ -385,6 +391,28 @@ export function format(s) {
   return lines.join('\n');
 }
 
+/** Generated pages among the conflicted files (paths relative to the project), each with the command that rebuilds it. */
+export function pageConflicts(files, knowledgeRel, { hasDocs = false } = {}) {
+  const k = String(knowledgeRel ?? '').replace(/\\/g, '/').replace(/^\.\/?$/, '').replace(/\/$/, '');
+  const at = f => (k ? `${k}/${f}` : f);
+  // With a docs page, the reports live in its Reports tab: the docs build removes the old reports-only page.
+  const pages = [
+    { file: at('docs/index.html'), command: 'docs.mjs build', skill: '/kit:docs' },
+    hasDocs
+      ? { file: at('reports/index.html'), command: 'docs.mjs build', skill: '/kit:docs', note: 'The docs page holds the reports now, so the build removes this page, and git add records that.' }
+      : { file: at('reports/index.html'), command: 'report.mjs build', skill: '/kit:report' },
+  ];
+  const set = new Set(files.map(f => f.replace(/\\/g, '/')));
+  return pages.filter(p => set.has(p.file));
+}
+
+/** Files git reports as conflicted (unmerged), relative to the project folder. */
+function conflictedFiles(dir) {
+  const git = locate('git')?.path ?? 'git';
+  const r = spawnSync(git, ['diff', '--name-only', '--diff-filter=U', '--relative'], { cwd: dir, encoding: 'utf8', timeout: 30000 });
+  return r.status === 0 ? r.stdout.split(/\r?\n/).filter(Boolean) : [];
+}
+
 /** Knowledge list plus every change's PRD link (active and archived), for prdSuggest. */
 export function readKnowledge(dir) {
   const kdir = knowledgeDir(dir);
@@ -515,7 +543,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } catch { /* no roadmap */ }
   const wts = worktreeState(dir);
   const wt = worktreeLine(wts);
-  const s = suggest({ track, activeMilestones, health: healthDue(dir), worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
+  const conflicts = pageConflicts(conflictedFiles(dir), path.relative(dir, knowledgeDir(dir)).split(path.sep).join('/'), { hasDocs: fs.existsSync(path.join(knowledgeDir(dir), 'docs')) });
+  const s = suggest({ conflicts, track, activeMilestones, health: healthDue(dir), worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return null; // folder names reach a shell string: kebab-case only
     const st = openspecJson(`status --change "${name}" --json`, dir);
     const files = planningFromFiles(path.join(dir, 'openspec', 'changes', name));

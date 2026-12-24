@@ -1,0 +1,17 @@
+import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
+const d = process.argv[2];
+const w = (rel, t) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), t); };
+const ms = (id, title, status, tasks) => `---\nid: ${id}\ntitle: ${title}\nstatus: ${status}\n---\n\nGoal of ${title}.\n\n## Tasks\n\n${tasks.join('\n')}\n\n## Notes\n`;
+w('knowledge/roadmaps/roadmap.md', ['# Roadmap', '', '## North star', '', 'Ship.', '', '## Principles', '', '- The user decides.', '', '## Order', '', '- M1', '- M2', '- M3', '', '## Now', '', 'Building M2.', '', '## Waiting on you', '', '- [M2] Which database? (proposed 2026-12-01)', ''].join('\n'));
+w('knowledge/roadmaps/milestones/m2-board.md', ms('M2', 'Board', 'active', ['- [x] T1 List (done 2026-12-02)', '- [ ] T2 Save']));
+w('knowledge/roadmaps/milestones/m3-share.md', ms('M3', 'Share', 'planned', ['- [ ] T1 Link']));
+w('knowledge/roadmaps/done/m1-setup.md', ms('M1', 'Setup', 'done', ['- [x] T1 Repo (done 2026-11-20)']));
+w('knowledge/roadmaps/drift-log.md', '# Drift log\n\n| Date | What changed | Why | On-plan alternative | Impact | Decided by |\n|---|---|---|---|---|---|\n| 2026-11-25 | Added M3 | asked | - | - | user |\n');
+const it = (n, text, kind, extra = {}) => ({ id: `L${n}`, text, kind, origin: 'chat', tags: [], important: null, blocks: null, source: 'chat', added: '2026-12-01', seen: ['2026-12-01'], state: 'open', closed: null, history: [], ...extra });
+const state = { next: 4, items: [it(1, 'PATH friction', 'friction', { important: { by: 'user', reason: 'twice', date: '2026-12-01' } }), it(2, 'Blocks board', 'check', { blocks: 'M2' }), it(3, 'Old idea', 'idea', { state: 'done', closed: { date: '2026-12-03', reason: 'done' } })] };
+w('knowledge/loose-ends.md', `# Loose ends\n\n| Id |\n|---|\n\n<!-- kit-loose-ends-data ${JSON.stringify(state)} -->\n`);
+w('knowledge/notes/2026-12-01-idea.md', '---\ntitle: Idea\ndate: 2026-12-01\n---\n\nAn idea.\n');
+w('CLAUDE.md', '# Acme\n\nA test app.\n');
+fs.mkdirSync(path.join(d, 'openspec', 'changes'), { recursive: true });
+const g = (...a) => spawnSync('git', a, { cwd: d });
+g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test'); g('add', '-A'); g('commit', '-q', '-m', 'base');

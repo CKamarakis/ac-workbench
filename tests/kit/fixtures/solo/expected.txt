@@ -1,0 +1,50 @@
+== next
+Next: /openspec-explore
+  why:   Next on the roadmap: M2 T2 Save (Board). Start with /openspec-explore. 2 items left for later (2 loose ends).
+  phase: brainstorm (owner: openspec)
+== status
+Project   no description found (looked for PRODUCT.md, docs/project-context.md, README.md; /kit:start)
+Built     0 capabilities
+
+Now
+  Board | last done: T1 List; T2 Save | active, 1 of 2 done | knowledge/roadmaps/milestones/m2-board.md
+
+Next
+  Share | T1 Link | planned, 0 of 1 done | knowledge/roadmaps/milestones/m3-share.md
+  + 1 note
+
+We said we'd do
+  Which database? | milestone M2 | waiting on you | knowledge/roadmaps/roadmap.md | /kit:roadmap
+
+Loose ends
+  PATH friction | friction | important | knowledge/loose-ends.md (L1) | /kit:loose-ends
+  Blocks board | check | blocks M2 | knowledge/loose-ends.md (L2) | /kit:loose-ends
+
+After
+  (none)
+
+Doesn't match (1)
+  the roadmap says "Board" (M2) is active with 1 task(s) left, but no change is active and no branch for it exists [knowledge/roadmaps/milestones/m2-board.md vs openspec/changes/] fix: propose a change for it, or update Now (/kit:roadmap)
+
+-> Nothing under way. Pick the next item (first: Share), then run /kit:next.
+== roadmap
+Milestones
+  1. M1 · Setup · done · 1 of 1 done
+  2. M2 · Board · active · 1 of 2 done  <- current
+       [ ] T2 Save
+  3. M3 · Share · planned · 0 of 1 done
+       [ ] T1 Link
+
+Now
+  Building M2.
+
+Waiting on you
+  Blocking now (1)
+    M2  Which database?  proposed 2026-12-01
+  Later (0)
+
+Loose ends: 2 open (1 important): /kit:loose-ends
+== loose
+must look at (2)
+  ! L1 [friction] PATH friction  chat
+    L2 [check] Blocks board  (blocks M2)  chat

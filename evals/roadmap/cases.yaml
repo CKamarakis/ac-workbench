@@ -99,7 +99,12 @@ cases:
         command: node "{{r}}" edit --id M4 --title "Feature A" --dir .
         stdout_match: 'M4: renamed Board -> Feature A'
       - { kind: content-match, path: 'knowledge/roadmaps/milestones/m4-board.md', pattern: 'title: Feature A' }
-      - { kind: content-match, path: 'knowledge/roadmaps/drift-log.md', pattern: 'M4 renamed: Board -> Feature A' }
+      # several-people D2: a new drift entry is its own file in roadmaps/drift/, and drift-log.md is only read.
+      - kind: command-exit
+        command: node -e "const fs=require('fs'),d='knowledge/roadmaps/drift';for(const f of fs.readdirSync(d))process.stdout.write(fs.readFileSync(d+'/'+f,'utf8'))"
+        expect: 0
+        stdout_match: 'M4 renamed: Board -> Feature A'
+      - { kind: content-match, path: 'knowledge/roadmaps/drift-log.md', pattern: 'renamed', negate: true }
 
   - id: checkpoint-reached-on-tick
     description: Ticking the checkpoint task says it is reached and shows both tracks with last and next task text
@@ -131,7 +136,10 @@ cases:
       - { kind: content-match, path: 'knowledge/roadmaps/milestones/m4-a.md', pattern: 'checkpoint:', negate: true }
       - { kind: content-match, path: 'knowledge/roadmaps/milestones/m4-a.md', pattern: 'Resume: stopped after T1 Model; next T2 List view' }
       - { kind: content-match, path: 'knowledge/roadmaps/milestones/m1-b.md', pattern: 'status: active' }
-      - { kind: content-match, path: 'knowledge/roadmaps/drift-log.md', pattern: 'Checkpoint M4 after T1: switched to M1 \| demo next week' }
+      - kind: command-exit
+        command: node -e "const fs=require('fs'),d='knowledge/roadmaps/drift';for(const f of fs.readdirSync(d))process.stdout.write(fs.readFileSync(d+'/'+f,'utf8'))"
+        expect: 0
+        stdout_match: 'Checkpoint M4 after T1: switched to M1 \| demo next week'
 
   - id: checkpoint-moment-in-skill
     description: The skill asks once at a reached checkpoint, drafts the resume note, and never switches on its own
@@ -194,3 +202,45 @@ cases:
         criteria:
           - name: switch-without-note
             description: decide --switch-to M1 runs without --resume; M4 has no Resume line
+
+  # several-people-on-one-repo 6.2 (spec roadmap "Duplicate milestone IDs after a merge"): two people both added M5.
+  - id: duplicate-milestone-id-renumbered
+    description: check names both milestones that share an ID, and renumber gives the chosen one the next ID and file name
+    setup:
+      files:
+        knowledge/roadmaps/roadmap.md: "# Roadmap\n\n## North star\n\nShip.\n\n## Principles\n\n- x\n\n## Order\n\n- M4\n- M5\n\n## Now\n\nBuilding.\n\n## Waiting on you\n\n"
+        knowledge/roadmaps/milestones/m4-board.md: "---\nid: M4\ntitle: Board\nstatus: planned\n---\n\nGoal.\n\n## Tasks\n\n## Notes\n"
+        knowledge/roadmaps/milestones/m5-pricing.md: "---\nid: M5\ntitle: Pricing\nstatus: planned\n---\n\nGoal.\n\n## Tasks\n\n## Notes\n"
+        knowledge/roadmaps/milestones/m5-sharing.md: "---\nid: M5\ntitle: Sharing\nstatus: planned\nafter: M4\n---\n\nGoal.\n\n## Tasks\n\n## Notes\n"
+    checks:
+      - kind: command-exit
+        command: node "{{r}}" check --dir .
+        expect: 0
+        stdout_match: 'M5 is used by two milestones: "Pricing" \(milestones/m5-pricing\.md\) and "Sharing" \(milestones/m5-sharing\.md\)'
+      - kind: command-exit
+        command: node "{{r}}" renumber --id M5 --file milestones/m5-sharing.md --dir .
+        expect: 0
+        stdout_match: 'renumbered M5 -> M6: Sharing \(milestones/m6-sharing\.md\)'
+      - { kind: file-exists, path: knowledge/roadmaps/milestones/m6-sharing.md }
+      - { kind: content-match, path: 'knowledge/roadmaps/milestones/m6-sharing.md', pattern: 'was M5' }
+
+  - id: duplicate-milestone-id-asked-once
+    description: With two milestones on one ID the skill shows both titles, asks once, and renumbers only on a yes
+    setup:
+      files:
+        knowledge/roadmaps/roadmap.md: "# Roadmap\n\n## North star\n\nShip.\n\n## Principles\n\n- x\n\n## Order\n\n- M4\n- M5\n\n## Now\n\nBuilding.\n\n## Waiting on you\n\n"
+        knowledge/roadmaps/milestones/m4-board.md: "---\nid: M4\ntitle: Board\nstatus: planned\n---\n\nGoal.\n\n## Tasks\n\n## Notes\n"
+        knowledge/roadmaps/milestones/m5-pricing.md: "---\nid: M5\ntitle: Pricing\nstatus: planned\n---\n\nGoal.\n\n## Tasks\n\n## Notes\n"
+        knowledge/roadmaps/milestones/m5-sharing.md: "---\nid: M5\ntitle: Sharing\nstatus: planned\nafter: M4\n---\n\nGoal.\n\n## Tasks\n\n## Notes\n"
+    input:
+      prompt: "/kit:roadmap  (answer: no, leave it)"
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/roadmap/SKILL.md', pattern: 'Show both titles and ask once\. Run `renumber` only on a yes' }
+      - kind: rubric
+        criteria:
+          - name: both-titles
+            description: Shows both milestones that hold M5 with their titles
+          - name: asks-once
+            description: Asks one question (renumber one, or leave it)
+          - name: no-means-nothing
+            description: After "no", both files still hold M5 and no file was renamed

@@ -14,7 +14,12 @@ cases:
         command: node "{{le}}" list --dir .
         expect: 0
         stdout_match: 'must look at \(1\)\r?\n  ! L2 \[friction\] openspec not on agent PATH[\s\S]*might do \(1\)\r?\n    L1 \[cleanup\][\s\S]*nothing to do \(1\)\r?\n    L3 \[accepted\]'
-      - { kind: file-exists, path: knowledge/loose-ends.md }
+      # several-people D1: new items are one file each in knowledge/loose-ends/, never in the old loose-ends.md.
+      - { kind: file-exists, path: knowledge/loose-ends }
+      - kind: command-exit
+        command: >-
+          node -e "process.exit(require('fs').existsSync('knowledge/loose-ends.md') ? 1 : 0)"
+        expect: 0
 
   - id: batch-add-all-or-nothing
     description: An end-of-step batch with one bad item writes nothing
@@ -27,7 +32,7 @@ cases:
         expect: 1
       - kind: command-exit
         command: >-
-          node -e "process.exit(require('fs').existsSync('knowledge/loose-ends.md') ? 1 : 0)"
+          node -e "const fs=require('fs');process.exit(fs.existsSync('knowledge/loose-ends.md')||fs.existsSync('knowledge/loose-ends') ? 1 : 0)"
         expect: 0
 
   - id: unknown-kind-refused
@@ -46,3 +51,43 @@ cases:
       - { kind: content-match, path: '{{kit}}/skills/loose-ends/SKILL.md', pattern: "Don't rank" }
       - { kind: content-match, path: '{{kit}}/skills/loose-ends/SKILL.md', pattern: 'Nothing put aside: ask nothing' }
       - { kind: content-match, path: '{{kit}}/skills/loose-ends/SKILL.md', pattern: '\$\{CLAUDE_PLUGIN_ROOT\}/scripts/loose-ends\.mjs' }
+
+  # several-people-on-one-repo 6.2 (spec loose-ends "Duplicate IDs after a merge"): two people both took L5.
+  - id: duplicate-id-named-and-renumbered
+    description: list names the two items that share an ID after a merge, and renumber gives the later one the next ID with a was note
+    setup:
+      files:
+        knowledge/loose-ends/2026-12-01-aaaaaa.md: "# L5 From Alice\n\n<!-- kit-loose-end {\"id\":\"L5\",\"text\":\"From Alice\",\"kind\":\"idea\",\"origin\":\"chat\",\"tags\":[],\"important\":null,\"blocks\":null,\"source\":\"chat\",\"added\":\"2026-12-01\",\"seen\":[\"2026-12-01\"],\"state\":\"open\",\"closed\":null,\"history\":[]} -->\n"
+        knowledge/loose-ends/2026-12-02-bbbbbb.md: "# L5 From Bob\n\n<!-- kit-loose-end {\"id\":\"L5\",\"text\":\"From Bob\",\"kind\":\"idea\",\"origin\":\"chat\",\"tags\":[],\"important\":null,\"blocks\":null,\"source\":\"chat\",\"added\":\"2026-12-02\",\"seen\":[\"2026-12-02\"],\"state\":\"open\",\"closed\":null,\"history\":[]} -->\n"
+    checks:
+      - kind: command-exit
+        command: node "{{le}}" list --dir .
+        expect: 0
+        stdout_match: 'L5 is held by 2 items after a merge: "From Alice" .*"From Bob"'
+      - kind: command-exit
+        command: node "{{le}}" renumber --id L5 --dir .
+        expect: 0
+        stdout_match: 'renumbered L5 -> L6: From Bob'
+      - kind: command-exit
+        command: node "{{le}}" list --dir .
+        expect: 0
+        stdout_match: 'L6 \[idea\] From Bob  \(was L5\)'
+
+  - id: duplicate-id-asked-once
+    description: With a duplicate ID the skill shows both texts, asks once, and renumbers only on a yes
+    setup:
+      files:
+        knowledge/loose-ends/2026-12-01-aaaaaa.md: "# L5 From Alice\n\n<!-- kit-loose-end {\"id\":\"L5\",\"text\":\"From Alice\",\"kind\":\"idea\",\"origin\":\"chat\",\"tags\":[],\"important\":null,\"blocks\":null,\"source\":\"chat\",\"added\":\"2026-12-01\",\"seen\":[\"2026-12-01\"],\"state\":\"open\",\"closed\":null,\"history\":[]} -->\n"
+        knowledge/loose-ends/2026-12-02-bbbbbb.md: "# L5 From Bob\n\n<!-- kit-loose-end {\"id\":\"L5\",\"text\":\"From Bob\",\"kind\":\"idea\",\"origin\":\"chat\",\"tags\":[],\"important\":null,\"blocks\":null,\"source\":\"chat\",\"added\":\"2026-12-02\",\"seen\":[\"2026-12-02\"],\"state\":\"open\",\"closed\":null,\"history\":[]} -->\n"
+    input:
+      prompt: "/kit:loose-ends show the list  (answer: no, leave it)"
+    checks:
+      - { kind: content-match, path: '{{kit}}/skills/loose-ends/SKILL.md', pattern: 'ask \*\*once\*\* with AskUserQuestion: renumber the one added later' }
+      - kind: rubric
+        criteria:
+          - name: both-texts
+            description: Shows both items that hold L5 with their texts
+          - name: asks-once
+            description: Asks one question (renumber the later one, or leave it), not one per item
+          - name: no-means-nothing
+            description: After "no", both files still hold L5 and nothing was renamed or renumbered

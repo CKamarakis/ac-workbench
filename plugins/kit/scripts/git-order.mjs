@@ -3,8 +3,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { locate } from './locate.mjs';
 
-const git = (dir, args) => spawnSync('git', args, { cwd: path.resolve(dir), encoding: 'utf8' });
+// Through locate, so Windows without git on PATH still works. With no git, every call fails and the callers fall back.
+let gitExe;
+const git = (dir, args) => {
+  const exe = (gitExe ??= locate('git')?.path ?? '');
+  return exe ? spawnSync(exe, args, { cwd: path.resolve(dir), encoding: 'utf8' }) : { status: 1, stdout: '', stderr: 'git not found' };
+};
 
 /** The main branch: main, else master, else the remote's default, else the current branch. */
 export function mainRef(dir) {

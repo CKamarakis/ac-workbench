@@ -8,8 +8,8 @@
 
 ## 2. Drift entries, one file each
 
-- [ ] 2.1 Tests first: a drift entry is a file in `roadmaps/drift/`; `drift-log.md` is unchanged; the report and check read both in date order
-- [ ] 2.2 `roadmap.mjs` `addDrift` and the drift read
+- [x] 2.1 Tests first: a drift entry is a file in `roadmaps/drift/`; `drift-log.md` is unchanged; the report and check read both in date order
+- [x] 2.2 `roadmap.mjs` `addDrift` and the drift read
 
 ## 3. Milestone IDs
 

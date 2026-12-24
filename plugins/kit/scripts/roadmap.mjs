@@ -25,6 +25,7 @@
 //   now      --id <ID> --text <t>                            (the milestone's own Now line)
 // Exit codes: 0 ok (also with findings), 1 error.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -172,8 +173,7 @@ export function parseRoadmap(root) {
     try { names = fs.readdirSync(dir).filter(n => n.endsWith('.md')).sort(); } catch { /* none */ }
     for (const n of names) milestones.push(readMilestone(path.join(dir, n), folder));
   }
-  const driftText = read(path.join(rdir(root), 'drift-log.md')) ?? '';
-  const drift = driftText.split('\n').filter(l => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l)).map(raw => ({ raw }));
+  const drift = readDrift(root);
   return { exists: true, root, text, lines: s.lines, headings: Object.keys(s.sections), order, now, waiting, milestones, drift };
 }
 
@@ -387,6 +387,20 @@ export function newRoadmap(root) {
   for (const f of ['roadmap.md', 'drift-log.md']) fs.copyFileSync(path.join(TEMPLATES, f), path.join(rdir(root), f));
   ensureUnion(root);
   return { created: 'roadmaps/', ...after(root) };
+}
+
+const DRIFT_ROW = /^\|\s*(\d{4}-\d{2}-\d{2})/;
+/** The drift log: drift-log.md's rows, then one file per entry in roadmaps/drift/ (several-people D2), as one log in
+ *  date order. Entries of one date keep the old file first, then the file name. */
+export function readDrift(root) {
+  const rows = [];
+  for (const raw of (read(path.join(rdir(root), 'drift-log.md')) ?? '').split('\n')) if (DRIFT_ROW.test(raw)) rows.push({ raw: raw.replace(/\r$/, ''), file: 'drift-log.md' });
+  const folder = path.join(rdir(root), 'drift');
+  let names = [];
+  try { names = fs.readdirSync(folder).filter(n => n.endsWith('.md')).sort(); } catch { /* none yet */ }
+  for (const n of names) for (const raw of (read(path.join(folder, n)) ?? '').split('\n')) if (DRIFT_ROW.test(raw)) rows.push({ raw: raw.replace(/\r$/, ''), file: `drift/${n}` });
+  const date = r => DRIFT_ROW.exec(r.raw)[1];
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => date(a.r).localeCompare(date(b.r)) || a.i - b.i).map(x => x.r);
 }
 
 /** roadmaps/.gitattributes keeps both sides when two branches add drift rows (agent-tracks D6). */
@@ -840,11 +854,23 @@ const cell = s => String(s ?? '').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').t
 export function addDrift(root, { date = today(), what, why, alt = '-', impact = '-', by = 'user' }) {
   need(root);
   if (!what?.trim()) throw new Error('--what is required');
-  const file = path.join(rdir(root), 'drift-log.md');
-  const cur = read(file) ?? read(path.join(TEMPLATES, 'drift-log.md'));
-  fs.writeFileSync(file, cur.replace(/\n*$/, '\n') + `| ${[date, what, why, alt, impact, by].map(cell).join(' | ')} |\n`);
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date));
+  const real = day && new Date(Date.UTC(+day[1], +day[2] - 1, +day[3])).toISOString().slice(0, 10) === date;
+  if (!real) throw new Error(`date must be YYYY-MM-DD, got "${date}"`);
+  // Its own file, so two branches never touch the same file (several-people D2): the date, a time that only goes up
+  // within the day (one person's entries keep the order they were written), and a random part.
+  const folder = path.join(rdir(root), 'drift');
+  fs.mkdirSync(folder, { recursive: true });
+  const t = new Date();
+  let stamp = ((t.getHours() * 100 + t.getMinutes()) * 100 + t.getSeconds()) * 1000 + t.getMilliseconds();
+  for (const n of fs.readdirSync(folder)) {
+    const m = new RegExp(`^${date}-(\\d{9})-`).exec(n);
+    if (m) stamp = Math.max(stamp, Number(m[1]) + 1);
+  }
+  const file = path.join(folder, `${date}-${String(stamp).padStart(9, '0')}-${crypto.randomBytes(3).toString('hex')}.md`);
+  fs.writeFileSync(file, `| ${[date, what, why, alt, impact, by].map(cell).join(' | ')} |\n`);
   ensureUnion(root);
-  return { appended: date, ...after(root) };
+  return { appended: date, file: `roadmaps/drift/${path.basename(file)}`, ...after(root) };
 }
 
 // ---------- output ----------
@@ -980,10 +1006,10 @@ function format(cmd, r) {
     status: () => `${r.id}: ${r.from ?? '(none)'} -> ${r.to}${r.folder === 'done' ? ' (moved to done/)' : ''}${r.resumeCleared ? `\nwhere it stopped (note removed): ${r.resumeCleared}` : ''}`,
     task: () => `${r.id}: added T${r.task}`,
     tick: () => `${r.id}: ${r.task} ${r.done ? 'ticked' : 'unticked'}${r.checkpoint ? `\n\nCheckpoint reached on ${r.id} (after ${r.checkpoint.after}). Continue or switch? (/kit:roadmap)\n${formatTracks(r.tracks, r.alternative).join('\n')}` : ''}`,
-    edit: () => `${r.id}: ${r.renamed ? `renamed ${r.from} -> ${r.title} (recorded in drift-log.md)` : 'title unchanged'}${r.goal ? '; goal changed' : ''}`,
+    edit: () => `${r.id}: ${r.renamed ? `renamed ${r.from} -> ${r.title} (recorded in the drift log)` : 'title unchanged'}${r.goal ? '; goal changed' : ''}`,
     checkpoint: () => (r.cleared ? `${r.id}: checkpoint cleared` : `${r.id}: checkpoint ${r.checkpoint}${r.reached ? ' (reached already: continue or switch? /kit:roadmap)' : ''}`),
     resume: () => `${r.id}: Resume: ${r.resume}`,
-    decide: () => `${r.id}: ${r.choice === 'switch' ? `switched to ${r.to} (${r.id} paused${r.resume ? ', resume note saved' : ''})` : `continued ${r.id}`}; checkpoint cleared (recorded in drift-log.md)${r.resumeCleared ? `\n${r.to}: where it stopped (note removed): ${r.resumeCleared}` : ''}`,
+    decide: () => `${r.id}: ${r.choice === 'switch' ? `switched to ${r.to} (${r.id} paused${r.resume ? ', resume note saved' : ''})` : `continued ${r.id}`}; checkpoint cleared (recorded in the drift log)${r.resumeCleared ? `\n${r.to}: where it stopped (note removed): ${r.resumeCleared}` : ''}`,
     'drop-task': () => `${r.id}: ${r.task} dropped`,
     'edit-task': () => `${r.id}: ${r.task} text changed`,
     order: () => `order: ${r.order.join(', ')}`,
@@ -991,9 +1017,9 @@ function format(cmd, r) {
     note: () => `${r.id}: note added`,
     track: () => formatTrack(r),
     wait: () => `waiting on you: ${r.waiting} item(s)`,
-    answer: () => `answered "${r.answered}" -> ${r.answer} (recorded in drift-log.md)`,
+    answer: () => `answered "${r.answered}" -> ${r.answer} (recorded in the drift log)`,
     link: () => `${r.id}: ${r.kind} = ${r[r.kind].join(', ')}`,
-    drift: () => `drift entry added (${r.appended})`,
+    drift: () => `drift entry added (${r.file})`,
   }[cmd]?.() ?? JSON.stringify(r, null, 2);
   const broken = r.broken?.length ? `\nBROKEN after this write (${r.broken.length}):\n${r.broken.map(f => `  ${where(f)}: ${f.problem}. Fix: ${f.fix}`).join('\n')}` : '';
   return head + broken;

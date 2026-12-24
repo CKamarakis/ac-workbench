@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Drift log merges cleanly
-Each new drift entry SHALL be written as its own file in `roadmaps/drift/`, named by its date and a short random part, holding the same row `drift-log.md` would hold. Rows already in `drift-log.md` SHALL stay there, and every reader SHALL read both as one log in date order. The helper SHALL keep `roadmaps/.gitattributes` with `drift-log.md merge=union` for the old file.
+Each new drift entry SHALL be written as its own file in `roadmaps/drift/`, named by its date, a time and a short random part, holding the same row `drift-log.md` would hold. Rows already in `drift-log.md` SHALL stay there, and every reader SHALL read both as one log in date order. The helper SHALL keep `roadmaps/.gitattributes` with `drift-log.md merge=union` for the old file.
 
 #### Scenario: Two branches add drift rows
 - **WHEN** two branches each add a drift entry and are merged, locally or through a GitHub pull request

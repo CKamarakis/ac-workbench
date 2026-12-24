@@ -174,7 +174,7 @@ test('drift writes and new roadmaps keep roadmaps/.gitattributes with merge=unio
   assert.ok(fs.readFileSync(path.join(e, 'knowledge', 'roadmaps', '.gitattributes'), 'utf8').includes(UNION_LINE));
 });
 
-test('two branches that each add a drift row merge with both rows kept', { skip: !spawnSync('git', ['--version']).stdout }, () => {
+test('two branches that each add a drift entry merge with no conflict and both kept', { skip: !spawnSync('git', ['--version']).stdout }, () => {
   const d = two();
   const g = (...a) => { const r = spawnSync('git', a, { cwd: d, encoding: 'utf8' }); assert.equal(r.status, 0, `${a.join(' ')}: ${r.stderr}`); return r.stdout; };
   g('init', '-q', '-b', 'main');
@@ -183,15 +183,15 @@ test('two branches that each add a drift row merge with both rows kept', { skip:
   g('add', '-A'); g('commit', '-q', '-m', 'base');
   g('checkout', '-q', '-b', 'a');
   addDrift(kroot(d), { date: '2026-12-02', what: 'from a', why: 'x' });
-  g('commit', '-q', '-am', 'a');
+  g('add', '-A'); g('commit', '-q', '-m', 'a');
   g('checkout', '-q', 'main');
   addDrift(kroot(d), { date: '2026-12-03', what: 'from main', why: 'x' });
-  g('commit', '-q', '-am', 'main');
+  g('add', '-A'); g('commit', '-q', '-m', 'main');
   g('merge', '-q', '--no-edit', 'a');
-  const log = fs.readFileSync(path.join(d, 'knowledge', 'roadmaps', 'drift-log.md'), 'utf8');
+  const log = parseRoadmap(kroot(d)).drift.map(x => x.raw).join('\n');
   assert.match(log, /from a/);
   assert.match(log, /from main/);
-  assert.doesNotMatch(log, /^<<<<<<<|^>>>>>>>/m);
+  assert.equal(g('status', '--porcelain'), '', 'clean merge');
 });
 
 test('an explore record that moved into a PRD is no longer a track', () => {

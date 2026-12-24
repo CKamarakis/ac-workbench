@@ -32,7 +32,7 @@ const kroot = d => path.join(d, 'knowledge');
 const check = d => checkRoadmap(parseRoadmap(kroot(d)));
 const has = (list, re) => list.some(f => re.test(`${f.file} ${f.problem} ${f.fix}`));
 const readR = (d, f) => fs.readFileSync(path.join(d, 'knowledge', 'roadmaps', f), 'utf8');
-const driftRows = d => readR(d, 'drift-log.md').split('\n').filter(l => /^\| \d{4}/.test(l));
+const driftRows = d => parseRoadmap(path.join(d, 'knowledge')).drift.map(x => x.raw);
 const cli = (d, ...a) => spawnSync(process.execPath, [SCRIPT, ...a, '--dir', d], { encoding: 'utf8' });
 // Every roadmap file, to show a refused write changed nothing.
 function snapshot(d) {

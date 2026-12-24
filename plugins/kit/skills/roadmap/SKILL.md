@@ -12,7 +12,8 @@ knowledge/roadmaps/
   roadmap.md       north star, principles, Order (IDs), Now (<= 5 lines), Waiting on you
   milestones/      one file per planned, active or paused milestone (frontmatter id, title, status; tasks T1, T2 ...)
   done/            finished or dropped milestones, whole file kept
-  drift-log.md     every change of direction, only ever added to
+  drift/           one file per change of direction (date-named), only ever added to
+  drift-log.md     older drift rows (kit 2.6 and before), read with drift/ as one log
 ```
 
 Every write goes through the script, never by hand. Run it from the project folder; if it prints `error:`, show it and stop.
@@ -71,7 +72,7 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 ## Rules
 
 - Show what a write will say in full in your message first. Never put that text in an option preview (the preview box cuts long text).
-- Never edit the roadmap files by hand, and never rewrite or delete a drift-log row.
+- Never edit the roadmap files by hand, and never rewrite or delete a drift entry (in `drift/` or `drift-log.md`).
 - IDs never change and are never reused; reorder with `order`, not by renaming. Rename with `edit` (never drop and re-add a milestone to rename it).
 - The check warns and never blocks. Don't hold up other work over a finding.
 - Don't commit, except an off-track note, which goes in the same commit as the fix it records when the user asked for that fix to be committed. Otherwise committing is the user's choice.

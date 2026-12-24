@@ -455,6 +455,20 @@ test('drift: rows are appended; earlier rows never change; pipes are escaped', (
   assert.match(first, /A \\\| B/);
 });
 
+test('drift entry is its own file in roadmaps/drift/; drift-log.md unchanged; old and new read as one log by date', () => {
+  const d = project({ order: [] });
+  const log = path.join(d, 'knowledge/roadmaps/drift-log.md');
+  fs.appendFileSync(log, '| 2026-10-10 | old one | w | - | - | user |\n| 2026-10-20 | old two | w | - | - | user |\n');
+  const before = fs.readFileSync(log, 'utf8');
+  addDrift(kroot(d), { date: '2026-10-25', what: 'new late', why: 'w' });
+  addDrift(kroot(d), { date: '2026-10-15', what: 'new early', why: 'w' });
+  assert.equal(fs.readFileSync(log, 'utf8'), before, 'drift-log.md is never written');
+  const files = fs.readdirSync(path.join(d, 'knowledge/roadmaps/drift'));
+  assert.equal(files.length, 2);
+  for (const f of files) assert.match(f, /^2026-10-(25|15)-\d{9}-[0-9a-f]{6}\.md$/);
+  assert.deepEqual(parseRoadmap(kroot(d)).drift.map(x => x.raw.split(' | ')[1]), ['old one', 'new early', 'old two', 'new late']);
+});
+
 test('link: adds notes, prd, changes or branches without duplicates', () => {
   const d = project({ order: ['M1'], milestones: { 'm1-a.md': ms('M1', 'A', 'planned') } });
   link(kroot(d), { id: 'M1', kind: 'changes', value: 'roadmap-structure' });
@@ -624,4 +638,28 @@ test('rc.2 feedback: a missing --id says so, and an unknown one lists the milest
   const d = project({ order: ['M1'], milestones: { 'm1-a.md': ms('M1', 'A', 'active') } });
   assert.throws(() => link(kroot(d), { kind: 'changes', value: 'x' }), /--id is required/);
   assert.throws(() => link(kroot(d), { id: 'M9', kind: 'changes', value: 'x' }), /no milestone M9 \(milestones: M1\)/);
+});
+
+test('several-people 2.2: no kit script but roadmap.mjs reads drift-log.md directly', () => {
+  const scripts = fileURLToPath(new URL('../../plugins/kit/scripts/', import.meta.url));
+  const direct = fs.readdirSync(scripts).filter(n => n.endsWith('.mjs') && n !== 'roadmap.mjs')
+    .filter(n => fs.readFileSync(path.join(scripts, n), 'utf8').includes('drift-log.md'));
+  assert.deepEqual(direct, [], `read the drift log through readDrift or parseRoadmap instead: ${direct.join(', ')}`);
+});
+
+test('drift entries: a bad date is refused with nothing written; one day keeps the order written; old CRLF rows read clean', () => {
+  const d = project({ order: [] });
+  const log = path.join(d, 'knowledge/roadmaps/drift-log.md');
+  fs.writeFileSync(log, fs.readFileSync(log, 'utf8').replace(/\n/g, '\r\n') + Array.from({ length: 40 }, (_, i) => `| 2026-09-${String((i % 28) + 1).padStart(2, '0')} | old ${i} | w | - | - | user |\r\n`).join(''));
+  const before = fs.readFileSync(log);
+  for (const date of ['../../escape', '2026/12/01', 'Dec 1', '2026-13-01']) {
+    assert.throws(() => addDrift(kroot(d), { date, what: 'x', why: 'y' }), /date must be YYYY-MM-DD/, date);
+  }
+  assert.equal(fs.existsSync(path.join(d, 'knowledge/roadmaps/drift')), false, 'nothing written');
+  for (const what of ['A', 'B', 'C', 'D', 'E']) addDrift(kroot(d), { date: '2026-12-01', what, why: 'w' });
+  assert.deepEqual(fs.readFileSync(log), before, 'drift-log.md byte-identical');
+  const drift = parseRoadmap(kroot(d)).drift;
+  assert.equal(drift.length, 45);
+  assert.ok(drift.every(x => !x.raw.includes('\r')));
+  assert.deepEqual(drift.slice(-5).map(x => x.raw.split(' | ')[1]), ['A', 'B', 'C', 'D', 'E']);
 });

@@ -236,9 +236,10 @@ The hooks ship in the kit plugin and do nothing outside kit projects.
    reports/      the reports page, only in a project without docs/ (each report lives in
                  its change's report.md)
    foundations/  cards for technical choices that shape more than one sub-feature
-   roadmaps/     the roadmap, one file per milestone, and the drift log (/kit:roadmap)
+   roadmaps/     the roadmap, one file per milestone, and the drift log, one file per
+                 entry in drift/ (/kit:roadmap)
    health/       health check pages (/kit:health), kept on your computer by default
-   loose-ends.md the loose ends list (/kit:loose-ends)
+   loose-ends/   the loose ends, one file each (/kit:loose-ends)
    archive/      moved here on request, and the kit never reads it
 ```
 

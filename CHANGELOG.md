@@ -2,6 +2,17 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.7.0 (2026-12-24)
+**In short:** several people can work on one project at the same time. The kit's own files no longer clash when branches are merged, and you hear when the plan changed on main.
+
+- **No more clashes in the kit's files.** Each new loose end and each new drift entry is now its own file, in `knowledge/loose-ends/` and `knowledge/roadmaps/drift/`. A new milestone keeps its place in its own file (`after:` or `before:`), so adding one no longer edits the shared order list. Two people working on separate branches no longer edit the same lines.
+- **Your old files stay.** `loose-ends.md` and `drift-log.md` are still read, together with the new files, and never written again. When you change an old loose end, it moves to a file of its own.
+- **When two people took the same number.** If a merge leaves two loose ends or two milestones with one ID (two L56, or two M32), the kit names both and asks once. On a yes, the one that reached main later gets the next free number, with a note saying what it was.
+- **A heads-up when the plan changed on main.** On a branch, `/kit:next` and `/kit:status` show up to three lines on what changed in the roadmap on main since you branched: a milestone moved, added or changed, or a new drift entry. Your own track comes first. When main lives on GitHub and wasn't fetched for a day, one more line suggests `git fetch`. The kit never fetches by itself.
+- **Generated pages rebuild instead of merging.** When the docs page or the reports page has a merge conflict, `/kit:next` says to rebuild it and mark it resolved, instead of fixing the conflict by hand.
+- **Solo projects look the same.** On a project with one person, every list, report and suggestion shows the same as before.
+- **Update together.** Everyone on a team should move to 2.7.0 at the same time. An older kit doesn't read the new folders, so items added there are invisible to it, and a loose end it adds to the old file can take a number that's already used. To go back to an older kit, first move any new loose ends and drift entries back by hand, or they won't show.
+
 ## 2.6.4 (2026-12-23)
 **In short:** a quick fix made off your session's track is recorded in the same commit as the fix.
 

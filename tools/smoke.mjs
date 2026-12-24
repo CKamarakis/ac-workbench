@@ -171,7 +171,7 @@ function main() {
     { name: 'report: moved with the archive', ...node('scripts/report.mjs', ['facts', ...c]), expect: { line: /^(?=[\s\S]*\(archived )(?=[\s\S]*report\.md: openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-smoke-change\/report\.md)/ } },
     { name: 'next: status', ...node('scripts/next.mjs', d), expect: { line: /Next: \/kit:status/ } },
     { name: 'status: report', ...node('scripts/status.mjs', d), expect: { line: /Built {5}2 capabilities/ } },
-    { name: 'loose-ends: add', ...node('scripts/loose-ends.mjs', ['add', ...d, '--text', 'Check the board on a phone', '--kind', 'check', '--origin', 'verify', '--important']), expect: { line: /added L1 \[check\] Check the board on a phone \(important\)/, file: 'knowledge/loose-ends.md' } },
+    { name: 'loose-ends: add', ...node('scripts/loose-ends.mjs', ['add', ...d, '--text', 'Check the board on a phone', '--kind', 'check', '--origin', 'verify', '--important']), expect: { line: /added L1 \[check\] Check the board on a phone \(important\)/, file: 'knowledge/loose-ends' } },
     { name: 'loose-ends: list', ...node('scripts/loose-ends.mjs', ['list', ...d]), expect: { line: /! L1 \[check\] Check the board on a phone/ } },
     { name: 'status: loose ends', ...node('scripts/status.mjs', d), expect: { line: /Check the board on a phone \| check \| important/ } },
     { name: 'next: archived decision', ...node('scripts/next.mjs', d), expect: { line: /1 decision still open in archived changes \(smoke-change\)/ } },

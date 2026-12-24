@@ -32,7 +32,7 @@
 
 - [x] 6.1 Test: a solo fixture's `next`, `status` and roadmap report output is the same before and after, apart from the new folders
 - [x] 6.2 Evals for the loose-ends and roadmap skills (renumber asked once); `npm test`, `npm run evals`
-- [ ] 6.3 Kit 2.7.0 (plugin.json, CHANGELOG with the rollback note and "everyone on a team updates the kit together"), `npm run smoke`
+- [x] 6.3 Kit 2.7.0 (plugin.json, CHANGELOG with the rollback note and "everyone on a team updates the kit together"), `npm run smoke`
 
 ## 7. Trial
 

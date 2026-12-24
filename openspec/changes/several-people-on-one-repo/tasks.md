@@ -20,8 +20,8 @@
 
 ## 4. Heads-up
 
-- [ ] 4.1 Tests first (a fixture repo with a main and a branch): order change, milestone file change, new drift entry, track first, more than 3, nothing changed, on main, no main, branch updated, fetch hint when the last fetch is over a day old
-- [ ] 4.2 The helper in `status.mjs`, shown by `/kit:next` and `/kit:status` (scripts and skills)
+- [x] 4.1 Tests first (a fixture repo with a main and a branch): order change, milestone file change, new drift entry, track first, more than 3, nothing changed, on main, no main, branch updated, fetch hint when the last fetch is over a day old
+- [x] 4.2 The helper in `status.mjs`, shown by `/kit:next` and `/kit:status` (scripts and skills)
 
 ## 5. Generated pages
 

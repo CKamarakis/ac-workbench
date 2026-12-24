@@ -32,6 +32,7 @@ The strategic view: **which item** to work on. `/kit:next` is the tactical one: 
      - Now lists every **track** (`kind: milestone`): each active milestone, and each paused one with a done task or a resume note. For a track, Left is short too: the last done and the next task with their text, and the resume note when there is one ("last: T3 List view; next: T4 Save; resume: weights open"). Status keeps "checkpoint reached: continue or switch" when the row has it.
      - Next with `noteCount`: one plain line "N notes", with no suggestion to read them (spec: project-status, flexible-handoffs). Never list notes as rows.
      - When rows have an `age` and there's no roadmap, show it as a hint ("waited 16 days"). Never sort or pick by it.
+   - **Main:** only when `headsUp.lines` or `headsUp.fetch` is set. Show each line as printed: what changed in the roadmap on the main branch since this branch started, and the hint when main may be out of date. Never run `git fetch` yourself.
    - **Doesn't match:** only when `mismatches` isn't empty. One line each: what, the sources involved, the fix. Never say which source is right.
    - **Missing:** one line per `missing` entry, with its fix. When `roadmap` is false, mention once that `/kit:roadmap` can set the order (optional).
    - **Last line (handoff):**

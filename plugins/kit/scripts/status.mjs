@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { knowledgeDir, listKnowledge, prdLink } from './knowledge.mjs';
 import { parseRoadmap, checkRoadmap, reportRoadmap, gitFindings, resolveTrack, FINISHED } from './roadmap.mjs';
 import { readKnowledge, isNewProject } from './next.mjs';
+import { headsUp } from './heads-up.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { readDecisions } from './decisions.mjs';
 import { locate } from './locate.mjs';
@@ -320,6 +321,8 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
   let track = null;
   // One active milestone and nothing remembered or named: no track, as before (agent-tracks "nothing changes").
   try { track = roadmap.exists ? resolveTrack(dir, roadmap, { named, ...trackOpts }) : null; } catch { track = null; }
+  // The heads-up still sorts by it: one active milestone is this session's work, even when no track is shown.
+  const headsTrack = track?.id ?? null;
   if (track?.source === 'only active') track = null;
   const mine = r => track && ((r.kind === 'milestone' && r.id === track.id) || (r.kind === 'explore' && r.explore === track.id));
   const nowAll = [...nowRows(ctx), ...exploreRows(explores, knowledge.dir)].map(r => (mine(r) ? { ...r, thisSession: true } : r))
@@ -352,6 +355,8 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
     },
     roadmap: roadmap.exists,
     track: track ? { id: track.id, title: track.title, kind: track.kind, source: track.source } : null,
+    // several-people D5: git only, never fetched.
+    headsUp: isRepo ? headsUp(dir, { git, track: headsTrack, now }) : { lines: [], fetch: null, main: null },
     sections,
     mismatches: mismatches({ roadmap, report, changes, knowledge, archived, branches, findings, roadmapRel, loose }),
     notes: [...(findings?.notes ?? []), ...explores.filter(r => r.state === 'unreadable').map(r => r.error)],
@@ -373,7 +378,8 @@ export function format(s) {
   const o = s.overview;
   const out = [`Project   ${o.description.path ?? (o.description.notDescribed ? `Project not described yet: ${o.description.fix}` : `no description found (looked for ${o.description.looked.join(', ')}; ${o.description.fix})`)}`,
     `Built     ${o.built.count} capabilities${o.built.newest.length ? `; newest: ${o.built.newest.join(', ')}` : ''}`,
-    ...(s.track ? [`Track     this session: ${s.track.id} ${s.track.title} (from ${s.track.source})`] : [])];
+    ...(s.track ? [`Track     this session: ${s.track.id} ${s.track.title} (from ${s.track.source})`] : []),
+    ...[...(s.headsUp?.lines ?? []), ...(s.headsUp?.fetch ? [s.headsUp.fetch] : [])].map(l => `Main      ${l}`)];
   for (const [k, title] of Object.entries(TITLES)) {
     const sec = s.sections[k];
     out.push('', title);

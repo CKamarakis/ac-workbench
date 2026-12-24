@@ -47,11 +47,12 @@ Today `add` writes a line under `## Order`, so two people adding at once conflic
 - Two people reordering at once still conflict in `## Order`. That is a real disagreement, two orders where one is needed, and git asks a person, like two edits to the same line of code. The heads-up (D5) then tells the other person.
 
 ### D5 Heads-up from git only
-A shared helper in `status.mjs` (used by `next.mjs` too): find main as `origin/HEAD`'s target, else `origin/main`, `origin/master`, `main`, `master`. On that branch itself, or with none, return nothing. Otherwise `base = git merge-base HEAD <main>`, then `git diff --name-status <base> <main> -- <knowledge>/roadmaps`:
+A shared helper, its own module `heads-up.mjs` (status.mjs already imports next.mjs, so a helper in either would make them import each other), used by `next.mjs` and `status.mjs`: find main as `origin/HEAD`'s target, else `origin/main`, `origin/master`, `main`, `master`. On that branch itself, or with none, return nothing. Otherwise `base = git merge-base HEAD <main>`, then `git diff --name-status <base> <main> -- <knowledge>/roadmaps`:
 - `roadmap.md` with a changed `## Order` section: "M6 moved before M7" from comparing the two Order lists, else "the order changed".
 - a changed or added milestone file: "M4 <title> changed" or "M32 <title> added".
 - new drift files or rows: "new drift entry <date>: <what>".
 Sorted with the session's track first (`resolveTrack`), at most 3, then "and N more". No fetch, nothing written. Uses the existing `locate('git')`.
+- From the group review: no rename guessing and unquoted names in the diff, so a deleted milestone plus a similar new one stay two lines and non-ASCII file names are read. A file removed and one added with the same ID (a move to `done/`) reads as "changed". With one active milestone and no track shown, that milestone still sorts first. Right after a clone the hint says git fetch hasn't run in this copy yet.
 - Fetch hint (decided at ready): when main is a remote branch and `.git/FETCH_HEAD` is missing or more than a day old, one line says main may be out of date and suggests `git fetch`. In a worktree, FETCH_HEAD is read from the common git folder (`git rev-parse --git-common-dir`). The hint is the same line whether or not there are heads-up lines, and it counts toward none of the 3.
 
 ### D6 Generated pages in conflict

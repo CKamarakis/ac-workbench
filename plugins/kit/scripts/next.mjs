@@ -17,6 +17,7 @@ import { readLooseEnds, isOpen as looseOpen } from './loose-ends.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { parseRoadmap, reportRoadmap, archivedNames, resolveTrack } from './roadmap.mjs';
 import { jsonFromOutput } from './json-output.mjs';
+import { headsUp } from './heads-up.mjs';
 
 const lane = (map, phase) => map.lanes.find(l => l.phase === phase) ?? { phase, owner: null, alternatives: [] };
 // The command a reason names for a phase: its lane owner's, not a hard-coded one; null when no tool owns it, and the
@@ -378,6 +379,8 @@ export function format(s) {
   if (s.choose?.length) lines.push(`  choose: ${s.choose.join(', ')}`);
   if (s.record) lines.push(`  record: ${s.record}`);
   for (const b of s.blocked ?? []) lines.push(`  blocked by: ${b} (/kit:loose-ends)`);
+  // several-people D5: what changed in the roadmap on main since this branch started, then the fetch hint.
+  for (const h of [...(s.headsUp ?? []), ...(s.fetchHint ? [s.fetchHint] : [])]) lines.push(`  main:  ${h}`);
   for (const w of s.warnings ?? []) lines.push(`  WARNING ${w}`);
   return lines.join('\n');
 }
@@ -499,13 +502,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const openspec = fs.existsSync(path.join(dir, 'openspec')) ? (openspecJson('list --json', dir) ?? { root: null, changes: [], unavailable: locate('openspec') ? 'failed' : 'missing' }) : { root: null, changes: [] };
   let docs = null;
   try { docs = docsLine(pageStatus(dir), pageStatus(dir, reportsPage(dir))); } catch { /* no docs reminder */ }
-  let track = null, activeMilestones = [];
+  let track = null, activeMilestones = [], headsTrack = null;
   try {
     const p = parseRoadmap(knowledgeDir(dir));
     if (p.exists) {
       const t = resolveTrack(dir, p, { named });
       // One active milestone and nothing remembered: today's behaviour (agent-tracks "nothing changes").
       track = t && t.source !== 'only active' ? t : null;
+      headsTrack = t?.id ?? null;
       activeMilestones = p.milestones.filter(m => m.status === 'active').map(m => ({ id: m.id, title: m.title }));
     }
   } catch { /* no roadmap */ }
@@ -517,6 +521,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const files = planningFromFiles(path.join(dir, 'openspec', 'changes', name));
     return st ? { ...st, files } : { isPlanningComplete: files.complete, files }; // status failed: the files decide
   }, map: laneMap(registry), knowledge: readKnowledge(dir), changedSince: gitChangedSince(dir), verifyOf: name => { try { return verifyStatus({ dir, change: name }).status; } catch { return null; } }, decisionsOf: name => decisionStatus({ dir, change: name }), docs, archived: archivedOpen(dir), change, ...looseFor(dir), explores: (() => { try { return listRecords(dir); } catch { return []; } })(), explore, roadmap: (() => { try { const p = parseRoadmap(knowledgeDir(dir)); return p.exists ? reportRoadmap(p, undefined, { archived: archivedNames(dir) }) : null; } catch { return null; } })() });
+  try { const h = headsUp(dir, { track: headsTrack }); if (h.lines.length) s.headsUp = h.lines; if (h.fetch) s.fetchHint = h.fetch; } catch { /* no heads-up */ }
   console.log(args.includes('--json') ? JSON.stringify(s, null, 2) : format(s));
   if (wt && s.worktree) wts.remember(wt.names);
 }

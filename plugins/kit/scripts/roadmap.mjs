@@ -203,11 +203,17 @@ function placeOrder(order, milestones) {
     placed.push({ id, m: m ?? null, via });
     for (const k of kids.get(`after ${lc(id)}`) ?? []) emit(k.id, k, `after ${id}`);
   };
-  // An Order line stands for every file with its ID: after a merge two can share one line, and both get a row.
+  // An Order line stands for every file with its ID: after a merge two can share one line, and both get a row. Two
+  // lines for one ID share the files out, one each, and the last line takes any left. A row takes the file's own ID.
+  const lines = new Map(), used = new Map();
+  for (const o of order.filter(x => x.id)) lines.set(lc(o.id), (lines.get(lc(o.id)) ?? 0) + 1);
   for (const o of order.filter(x => x.id)) {
-    const files = milestones.filter(m => m.id && lc(m.id) === lc(o.id) && !seen.has(m));
-    if (!files.length) emit(o.id, null, null);
-    for (const m of files) emit(o.id, m, null);
+    const key = lc(o.id), k = used.get(key) ?? 0;
+    used.set(key, k + 1);
+    const all = milestones.filter(m => m.id && lc(m.id) === key);
+    const mine = (k === lines.get(key) - 1 ? all.slice(k) : all.slice(k, k + 1)).filter(m => !seen.has(m));
+    if (!all.length) emit(o.id, null, null);
+    for (const m of mine) emit(m.id, m, null);
   }
   const unplaced = floating.filter(m => !seen.has(m));
   for (const m of unplaced) placed.push({ id: m.id, m, via: m.data.after ? `after ${m.data.after}` : `before ${m.data.before}` });
@@ -715,6 +721,7 @@ const resumeText = v => oneLine(v).replace(/^Resume:\s*/i, '');
 
 /** New title and/or goal for a milestone; its ID, file name, status, tasks and links stay (spec "Edit a milestone"; D9). */
 export function editMilestone(root, { id, title, goal, date = today() }) {
+  checkDate(date);
   if (title === undefined && goal === undefined) throw new Error('pass --title, --goal or both');
   for (const [k, v] of [['title', title], ['goal', goal]]) if (v !== undefined && !String(v).trim()) throw new Error(`--${k} is empty; nothing written`);
   const p = need(root);
@@ -813,6 +820,7 @@ function withoutResume(body) {
 
 /** The answer at a reached checkpoint: continue, or switch to another milestone (spec "Continue or switch at a checkpoint"; D3, D10). */
 export function decide(root, { id, cont = false, switchTo, why, resume, date = today(), archived = new Set() }) {
+  checkDate(date);
   if (cont === (switchTo !== undefined)) throw new Error('pass one of --continue or --switch-to <ID>');
   if (!String(why ?? '').trim()) throw new Error('--why is required; nothing written');
   const p = need(root);
@@ -863,6 +871,7 @@ export function setOrder(root, { ids }) {
 /** Two milestones with one ID after a merge: the one added later on main (or the one named by --file) gets the next
  *  free ID, in its frontmatter, file name and Order line, and a `was` note. Run on the user's yes (several-people D3). */
 export function renumberMilestone(root, { id, file = null, date = today() }) {
+  checkDate(date);
   const p = need(root);
   const want = String(id ?? '').trim();
   if (!want) throw new Error('--id is required (a milestone ID such as M32)');
@@ -874,7 +883,11 @@ export function renumberMilestone(root, { id, file = null, date = today() }) {
     const f = String(file).replace(/\\/g, '/');
     m = same.find(x => f === x.file || f.endsWith(`/${x.file}`) || path.basename(f) === path.basename(x.file));
     if (!m) throw new Error(`no milestone ${want} in ${file} (files: ${same.map(x => x.file).join(', ')})`);
-  } else m = laterOf(root, same, x => fileOf(root, x), (a, b) => a.file.localeCompare(b.file));
+  } else {
+    // Where it is and where it would have been: a milestone moved to done/ (or back) didn't arrive at the move.
+    const both = x => { const f = fileOf(root, x), other = path.basename(path.dirname(f)) === 'done' ? 'milestones' : 'done'; return [f, path.join(path.dirname(path.dirname(f)), other, path.basename(f))]; };
+    m = laterOf(root, same, both, (a, b) => a.file.localeCompare(b.file));
+  }
   const newId = nextId(p);
   const base = path.basename(m.file, '.md');
   const slug = base.toLowerCase().startsWith(`${want.toLowerCase()}-`) ? base.slice(want.length + 1) : slugify(m.title ?? newId);
@@ -892,7 +905,9 @@ export function renumberMilestone(root, { id, file = null, date = today() }) {
     const ids = p.order.filter(o => o.id).map(o => (o.id.toLowerCase() === old.toLowerCase() && k++ === 1 ? newId : o.id));
     setSection(root, 'Order', orderLines(p.order, ids));
   }
-  return { from: old, id: newId, title: m.title, file: path.relative(rdir(root), to).split(path.sep).join('/'), ...after(root) };
+  // Other milestones that stand after or before the old ID keep it (D3): name them, so the user can decide.
+  const mentions = p.milestones.filter(x => x !== m && x.ok).flatMap(x => ['after', 'before'].filter(k => x.data[k] != null && String(x.data[k]).toLowerCase() === old.toLowerCase()).map(k => `${x.file} (${k}: ${x.data[k]})`));
+  return { from: old, id: newId, title: m.title, file: path.relative(rdir(root), to).split(path.sep).join('/'), mentions, ...after(root) };
 }
 
 export function setNow(root, { text }) {
@@ -914,6 +929,7 @@ export function addWaiting(root, { milestone, question, date = today() }) {
 
 /** Answers one waiting item: it leaves roadmap.md and a drift-log row records it (readiness D6). */
 export function resolveWaiting(root, { match, answer, by = 'user', date = today() }) {
+  checkDate(date);
   // Without an answer the decision would be lost: refuse before anything is written (L10).
   if (!String(answer ?? '').trim()) throw new Error('--answer is required; the decision stays under Waiting on you');
   const p = need(root);
@@ -952,12 +968,17 @@ function prdRef(root, value) {
 
 const cell = s => String(s ?? '').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim() || '-';
 
+/** A real calendar date as YYYY-MM-DD, checked before a command writes anything (it goes into file names and rows). */
+function checkDate(date) {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date));
+  const real = day && new Date(Date.UTC(+day[1], +day[2] - 1, +day[3])).toISOString().slice(0, 10) === date;
+  if (!real) throw new Error(`date must be YYYY-MM-DD, got "${date}"; nothing written`);
+}
+
 export function addDrift(root, { date = today(), what, why, alt = '-', impact = '-', by = 'user' }) {
   need(root);
   if (!what?.trim()) throw new Error('--what is required');
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date));
-  const real = day && new Date(Date.UTC(+day[1], +day[2] - 1, +day[3])).toISOString().slice(0, 10) === date;
-  if (!real) throw new Error(`date must be YYYY-MM-DD, got "${date}"`);
+  checkDate(date);
   // Its own file, so two branches never touch the same file (several-people D2): the date, a time that only goes up
   // within the day (one person's entries keep the order they were written), and a random part.
   const folder = path.join(rdir(root), 'drift');
@@ -1115,7 +1136,7 @@ function format(cmd, r) {
     'drop-task': () => `${r.id}: ${r.task} dropped`,
     'edit-task': () => `${r.id}: ${r.task} text changed`,
     order: () => `order: ${r.order.join(', ')}`,
-    renumber: () => `renumbered ${r.from} -> ${r.id}: ${r.title} (${r.file})`,
+    renumber: () => [`renumbered ${r.from} -> ${r.id}: ${r.title} (${r.file})`, ...(r.mentions ?? []).map(x => `still names ${r.from}: ${x}`)].join('\n'),
     now: () => (r.id ? `${r.id}: Now: ${r.now}` : 'Now updated'),
     note: () => `${r.id}: note added`,
     track: () => formatTrack(r),

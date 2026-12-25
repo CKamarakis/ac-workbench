@@ -191,6 +191,36 @@ test('three items with one ID: the message counts them and says one run per late
   assert.throws(() => done(d, { id: 'L1', reason: 'x' }), /L1 is held by 3 items/);
 });
 
+test('a date not shaped YYYY-MM-DD is refused before anything is written, also in a batch', () => {
+  const d = project();
+  assert.throws(() => one(d, { date: '2026/12/25' }), /date/);
+  assert.throws(() => one(d, { date: '../x' }), /date/);
+  assert.throws(() => one(d, { date: '2026-13-40' }), /--date must be YYYY-MM-DD/);
+  const batch = path.join(d, 'batch.json');
+  fs.writeFileSync(batch, JSON.stringify([{ text: 'fine', kind: 'idea', origin: 'chat' }, { text: 'bad', kind: 'idea', origin: 'chat', date: '2026/12/25' }]));
+  assert.throws(() => add(d, { batch }), /item 2: .*date/);
+  assert.deepEqual(names(d), []);
+  assert.equal(fs.existsSync(path.join(d, 'knowledge', 'x.md')), false);
+});
+
+test('two people close the same old item: the only conflict is its own file, and the reader says to fix it from git', { skip: !hasGit }, () => {
+  const d = project({ 'knowledge/loose-ends.md': oldFile([{}, {}]) });
+  const g = repo(d);
+  g('add', '-A'); g('commit', '-q', '-m', 'base');
+  g('checkout', '-q', '-b', 'bob');
+  done(d, { id: 'L2', reason: 'bob fixed it' });
+  one(d, { text: 'from bob' });
+  g('add', '-A'); g('commit', '-q', '-m', 'bob');
+  g('checkout', '-q', 'main');
+  done(d, { id: 'L2', reason: 'alice fixed it' });
+  g('add', '-A'); g('commit', '-q', '-m', 'alice');
+  const m = spawnSync('git', ['merge', '--no-edit', 'bob'], { cwd: d, encoding: 'utf8' });
+  assert.notEqual(m.status, 0, 'a real conflict: two closing reasons for one item');
+  const conflicted = spawnSync('git', ['diff', '--name-only', '--diff-filter=U'], { cwd: d, encoding: 'utf8' }).stdout.trim().split('\n');
+  assert.deepEqual(conflicted, ['knowledge/loose-ends/L2.md']);
+  assert.throws(() => list(d), /loose-ends\/L2\.md can't be read \(merge conflict or hand edit\?\): fix it from git/);
+});
+
 test('an L<n>.md that replaces no old row is a normal item in a clash', () => {
   const d = project();
   one(d, { text: 'dated', date: '2026-12-01' });

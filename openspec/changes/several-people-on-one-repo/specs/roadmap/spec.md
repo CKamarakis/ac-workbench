@@ -99,6 +99,21 @@ A project's roadmap SHALL live in `<knowledge>/roadmaps/` as `roadmap.md`, one f
 - **WHEN** the user says yes
 - **THEN** Bob's milestone is `M33` with a `was M32` note, in its file name, frontmatter and Order line, and Alice's stays `M32`
 
+#### Scenario: Main merged into the branch before the push
+- **GIVEN** Alice's `M32` is on main, and Bob merges main into his branch and pushes it to main with his own `M32`
+- **WHEN** the user says yes to renumbering
+- **THEN** Bob's milestone gets the next free ID and Alice's keeps `M32`
+
+#### Scenario: Finished before the renumber
+- **GIVEN** the clash above, and Alice's `M32` is finished and moved to `done/` before anyone renumbers
+- **WHEN** the user says yes to renumbering
+- **THEN** Bob's milestone still gets the next free ID: a move to `done/` is not an arrival
+
+#### Scenario: Other milestones still name the old ID
+- **GIVEN** Carol's milestone has `after: M32`
+- **WHEN** Bob's `M32` is renumbered
+- **THEN** the result names Carol's file with its `after: M32`, and changes nothing in it
+
 ### Requirement: Adding a milestone leaves roadmap.md alone
 `add` SHALL write only the new milestone's file, with its place as `after: <ID>` or `before: <ID>` in its frontmatter (`after` the last milestone when none is given), and SHALL NOT change `roadmap.md`. Every reader SHALL place a milestone that isn't in `## Order` by that field, and two placed at the same spot in ID order. `order` SHALL write the full list into `## Order` and remove every `after` and `before` field.
 

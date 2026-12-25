@@ -7,9 +7,9 @@ import { locate } from './locate.mjs';
 
 // Through locate, so Windows without git on PATH still works. With no git, every call fails and the callers fall back.
 let gitExe;
-const git = (dir, args) => {
+const git = (dir, args, opts = {}) => {
   const exe = (gitExe ??= locate('git')?.path ?? '');
-  return exe ? spawnSync(exe, args, { cwd: path.resolve(dir), encoding: 'utf8' }) : { status: 1, stdout: '', stderr: 'git not found' };
+  return exe ? spawnSync(exe, args, { cwd: path.resolve(dir), encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts }) : { status: 1, stdout: '', stderr: 'git not found' };
 };
 
 /** The main branch: main, else master, else the remote's default, else the current branch. */
@@ -28,13 +28,24 @@ export function samePath(f) {
 // git's own message when main is merged into a branch: "Merge branch 'main' into x", "Merge remote-tracking branch
 // 'origin/main' into x", or git pull's "Merge branch 'main' of <url>". At such a commit main's own history is the second
 // parent, so a branch merged that way and then pushed to main doesn't look as if it was there first.
-const MAIN_INTO = /^Merge (?:remote-tracking )?branch '(?:[^'/]+\/)?(?:main|master)'(?: of \S+)?(?: into |$)/;
+// Only the real main branch's name counts: a branch called x/main, or master next to main, is an ordinary branch.
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const mainInto = name => new RegExp(`^Merge (?:branch '${esc(name)}'|remote-tracking branch 'origin/${esc(name)}')(?: of \\S+)?(?: into |$)`);
+
+/** The main branch's short name ("main"), following origin/HEAD to the branch it points at. */
+function mainName(dir, ref) {
+  if (ref.startsWith('refs/heads/')) return ref.slice('refs/heads/'.length);
+  const to = git(dir, ['symbolic-ref', '--quiet', ref]).stdout.trim();
+  return (to || ref).replace(/^refs\/remotes\/[^/]+\//, '');
+}
 
 /** Main's own line, newest first, each commit with the parent it follows: the first parent, but the second where the
  *  commit merged main into a branch. Null when git can't tell. */
 function mainLine(dir) {
-  const r = git(dir, ['log', mainRef(dir), '--format=%H %P%x09%s']);
+  const ref = mainRef(dir);
+  const r = git(dir, ['log', ref, '--format=%H %P%x09%s']);
   if (r.status !== 0) return null;
+  const MAIN_INTO = mainInto(mainName(dir, ref));
   const by = new Map();
   let tip = null;
   for (const line of r.stdout.split(/\r?\n/).filter(Boolean)) {
@@ -62,18 +73,19 @@ export function addedOrder(dir, files) {
   const line = mainLine(dir);
   if (!line) return null;
   const input = line.map(([c, from]) => (from ? `${c} ${from}` : c)).join('\n') + '\n';
-  const exe = (gitExe ??= locate('git')?.path ?? '');
-  if (!exe) return null;
-  const r = spawnSync(exe, ['diff-tree', '--stdin', '--root', '-r', '--name-only', '--diff-filter=A', '--no-renames', '--', ...files], { cwd: path.resolve(dir), encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  const r = git(dir, ['diff-tree', '--stdin', '--root', '-r', '--name-only', '--diff-filter=A', '--no-renames', '--', ...files], { input });
   if (r.status !== 0) return null;
   const top = git(dir, ['rev-parse', '--show-toplevel']).stdout.trim();
   return r.stdout.split(/\r?\n/).filter(n => n && !/^[0-9a-f]{40,64}$/.test(n)).map(n => samePath(path.resolve(top, n)));
 }
 
-/** Oldest first, by main's history (not on main yet is newest), then `tie` (a compare function). */
+/** Oldest first, by main's history (not on main yet is newest), then `tie` (a compare function). `fileOf` may give
+ *  several paths for one item (where it is and where it was, such as milestones/ and done/): the oldest add counts, so a
+ *  move is never an arrival. */
 export function byArrival(dir, list, fileOf, tie = () => 0) {
-  const order = addedOrder(dir, list.map(fileOf)) ?? [];
-  const rank = x => { const at = order.indexOf(samePath(fileOf(x))); return at === -1 ? Infinity : order.length - at; };
+  const paths = x => [].concat(fileOf(x));
+  const order = addedOrder(dir, list.flatMap(paths)) ?? [];
+  const rank = x => { const at = Math.max(...paths(x).map(f => order.lastIndexOf(samePath(f)))); return at === -1 ? Infinity : order.length - at; };
   return [...list].sort((a, b) => rank(a) - rank(b) || tie(a, b));
 }
 

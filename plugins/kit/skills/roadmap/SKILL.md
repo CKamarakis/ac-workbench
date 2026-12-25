@@ -42,7 +42,7 @@ After each write the script prints any **BROKEN** finding; show it with its fix 
 | A task not doing any more | `drop-task --id <ID> --task T<n> --reason <r>` (it stays, marked `- [-]` with the date and reason, and no longer counts as left) |
 | A task's wording | `edit-task --id <ID> --task T<n> --text <t>` (pass the text without the `T<n>` number) |
 | A different order | `order --ids <all IDs in the new order>` (writes the full list in roadmap.md and clears every `after`/`before` field) |
-| Two milestones with one ID after a merge (`check` names them) | `renumber --id <ID>` (the one added later on main gets the next free ID, file name and a `was` note, or `--file milestones/<file>.md` picks it. With three or more, once per later one) |
+| Two milestones with one ID after a merge (`check` names them) | `renumber --id <ID>` (the one added later on main gets the next free ID, file name and a `was` note, or `--file milestones/<file>.md` picks it. With three or more, once per later one. A `still names` line is a milestone whose `after:` or `before:` kept the old ID: show it, and offer `order` if it now stands next to the wrong one) |
 | Now updated | `now --text "<up to 5 lines>"` |
 | A decision for later | `wait --milestone <ID\|general> --question <q>` |
 | A decision answered | `answer --match <words of the question> --answer <a>` (moves it to the drift log) |

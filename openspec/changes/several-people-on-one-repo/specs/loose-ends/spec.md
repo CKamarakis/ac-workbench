@@ -60,6 +60,17 @@ When two items share an ID, `/kit:loose-ends` and its list SHALL name the clash 
 - **WHEN** the user lists loose ends and says yes to the fix
 - **THEN** Bob's item becomes `L57` with `was L56`, and Alice's stays `L56`
 
+#### Scenario: Three items with one ID
+- **GIVEN** Alice, Bob and Carol each added a loose end that took `L56`, and their work reached main in that order
+- **WHEN** the list is shown
+- **THEN** it names all three and says the 2 later ones are renumbered, one run each
+- **AND** on a yes, Bob's item gets the next free ID and then Carol's the one after, each with `was L56`, and Alice's keeps `L56`
+
+#### Scenario: An item file in a merge conflict
+- **GIVEN** Alice and Bob both closed old item `L12`, and the merge left `loose-ends/L12.md` with git's conflict markers
+- **WHEN** any kit step reads the loose ends
+- **THEN** it says the file can't be read and to fix it from git, and never shows one side or an empty list
+
 #### Scenario: Clash left as it is
 - **GIVEN** two items share `L56`
 - **WHEN** the user says no

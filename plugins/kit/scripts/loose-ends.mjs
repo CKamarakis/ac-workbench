@@ -34,6 +34,9 @@ export const GROUPS = [
 ];
 const DATA = /<!-- kit-loose-ends-data (\{[\s\S]*?\}) -->/;
 const ITEM = /<!-- kit-loose-end (\{[\s\S]*?\}) -->/;
+// git's conflict markers: a file in a merge conflict holds both sides, so reading one of them would hide the other.
+const CONFLICT = /^(?:<{7}|={7}|>{7})(?: |$)/m;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MOVED = /^L\d+\.md$/;
 const FILE = Symbol('file');
 const OLD = Symbol('old');
@@ -60,7 +63,8 @@ export function readLooseEnds(dir) {
   const items = [];
   let next = 1, legacy = false;
   if (fs.existsSync(file)) {
-    const m = DATA.exec(fs.readFileSync(file, 'utf8'));
+    const text = fs.readFileSync(file, 'utf8');
+    const m = CONFLICT.test(text) ? null : DATA.exec(text);
     let state = null;
     try { state = m ? JSON.parse(m[1]) : null; } catch { /* below */ }
     if (!state || !Array.isArray(state.items)) throw new Error(`${path.basename(path.dirname(file))}/loose-ends.md exists but its data can't be read (merge conflict or hand edit?): fix it from git, then re-run`);
@@ -76,7 +80,7 @@ export function readLooseEnds(dir) {
   for (const n of names) {
     const f = path.join(folder, n);
     let it = null;
-    try { const m = ITEM.exec(fs.readFileSync(f, 'utf8')); it = m ? JSON.parse(m[1]) : null; } catch { /* below */ }
+    try { const text = fs.readFileSync(f, 'utf8'); const m = CONFLICT.test(text) ? null : ITEM.exec(text); it = m ? JSON.parse(m[1]) : null; } catch { /* below */ }
     if (!it || !ID.test(String(it.id ?? ''))) throw new Error(`loose-ends/${n} can't be read (merge conflict or hand edit?): fix it from git, then re-run`);
     setFile(it, f);
     // <ID>.md is a changed old item: it takes the old row's place (spec "Old loose ends file kept").
@@ -180,6 +184,8 @@ function newItem(dir, state, o) {
   if (!text) throw new Error('--text is required');
   if (!KINDS.includes(o.kind)) throw new Error(`--kind must be one of: ${KINDS.join(', ')}`);
   if (!ORIGINS.includes(o.origin)) throw new Error(`--origin must be one of: ${ORIGINS.join(', ')}`);
+  // The date goes into the file name: anything but a real YYYY-MM-DD is refused before a single file is written.
+  if (o.date != null && !(DAY.test(String(o.date)) && new Date(Date.UTC(...String(o.date).split('-').map((x, i) => Number(x) - (i === 1 ? 1 : 0)))).toISOString().slice(0, 10) === String(o.date))) throw new Error(`--date must be YYYY-MM-DD, got "${o.date}"; nothing written`);
   const tags = (Array.isArray(o.tags) ? o.tags : String(o.tags ?? '').split(',')).map(s => String(s).trim()).filter(Boolean);
   const item = {
     id: `L${state.next}`, text, kind: o.kind, origin: o.origin, tags, important: null, blocks: null,

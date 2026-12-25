@@ -16,7 +16,7 @@
 - [x] 3.1 Tests first: `check` names two files with one ID; `renumber` changes the later one's frontmatter, file name, Order line and adds the `was` note, nothing else
 - [x] 3.2 `roadmap.mjs` check finding and `renumber`; the roadmap skill's IDs rule gets the exception
 - [x] 3.3 Tests first: `add` writes only the milestone file with `after`/`before`; the report places it; an unknown `after` ID goes at the end and `check` names it; two added after one milestone come in ID order; `order` writes the full list and clears the fields; two branches adding a milestone merge without a conflict
-- [ ] 3.4 `roadmap.mjs` `add`, the order read and `order`
+- [x] 3.4 `roadmap.mjs` `add`, the order read and `order`
 
 ## 4. Heads-up
 

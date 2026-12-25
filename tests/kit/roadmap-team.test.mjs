@@ -138,6 +138,32 @@ test('two branches each add a milestone: no conflict, both listed in ID order af
   assert.deepEqual(rows(d), ['M31', 'M32', 'M33']);
 });
 
+test('three people each merge main in and push in turn: the first one keeps M32, the others get new IDs in the order they arrived', { skip: !hasGit }, () => {
+  const d = project({ order: ['M31'], milestones: { 'm31-base.md': ms('M31', 'Base') } });
+  const g = (...a) => { const r = spawnSync('git', a, { cwd: d, encoding: 'utf8' }); assert.equal(r.status, 0, `${a.join(' ')}: ${r.stderr}`); return r.stdout; };
+  g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.com'); g('config', 'user.name', 'Test'); g('config', 'core.autocrlf', 'false');
+  g('add', '-A'); g('commit', '-q', '-m', 'base');
+  for (const who of ['alice', 'bob', 'carol']) { g('checkout', '-q', '-b', who, 'main~0'); g('checkout', '-q', 'main'); }
+  for (const who of ['alice', 'bob', 'carol']) {
+    g('checkout', '-q', who);
+    addMilestone(kroot(d), { title: who, after: 'M31' });
+    g('add', '-A'); g('commit', '-q', '-m', who);
+  }
+  for (const who of ['alice', 'bob', 'carol']) {
+    g('checkout', '-q', who);
+    g('merge', '-q', '--no-edit', 'main');
+    g('checkout', '-q', 'main');
+    g('merge', '-q', '--ff-only', who);
+  }
+  const f = check(d).broken.find(x => /M32 is used by 3 milestones/.test(x.problem));
+  assert.match(f.fix, /renumber the 2 added later, one run each: roadmap\.mjs renumber --id M32/);
+  assert.equal(renumberMilestone(kroot(d), { id: 'M32' }).title, 'bob');
+  assert.equal(renumberMilestone(kroot(d), { id: 'M32' }).title, 'carol');
+  assert.deepEqual(rows(d), ['M31', 'M32', 'M33', 'M34']);
+  assert.deepEqual(parseRoadmap(kroot(d)).milestones.filter(m => m.id !== 'M31').map(m => [m.id, m.title]).sort(), [['M32', 'alice'], ['M33', 'bob'], ['M34', 'carol']]);
+  assert.equal(parseRoadmap(kroot(d)).milestones.find(m => m.id === 'M32').title, 'alice');
+});
+
 test('two people reorder at once: a real conflict in ## Order', { skip: !hasGit }, () => {
   const d = base3();
   const g = (...a) => spawnSync('git', a, { cwd: d, encoding: 'utf8' });

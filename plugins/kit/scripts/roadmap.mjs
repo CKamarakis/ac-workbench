@@ -251,7 +251,7 @@ export function checkRoadmap(p) {
   for (const [id, files] of ids) if (files.length > 1) {
     const named = files.map(f => `"${p.milestones.find(m => m.file === f)?.title ?? '?'}" (${f})`);
     const count = files.length === 2 ? 'two' : String(files.length);
-    broken.push(finding(files[1], null, `${id} is used by ${count} milestones: ${named.slice(0, -1).join(', ')} and ${named.at(-1)}`, `on the user's yes, renumber the one added later: roadmap.mjs renumber --id ${id}`));
+    broken.push(finding(files[1], null, `${id} is used by ${count} milestones: ${named.slice(0, -1).join(', ')} and ${named.at(-1)}`, `on the user's yes, renumber ${files.length === 2 ? 'the one' : `the ${files.length - 1}`} added later${files.length === 2 ? '' : ', one run each'}: roadmap.mjs renumber --id ${id}`));
   }
   for (const m of p.unplaced ?? []) {
     const anchor = String(m.data.after ?? m.data.before);

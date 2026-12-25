@@ -21,7 +21,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/loose-ends.mjs" <command> --dir . [--json]
 | A different kind | `kind --id L1 --to <kind> --reason "..."` |
 | Finished / not doing it | `done --id L1 --reason "..."` / `drop --id L1 --reason "..."` |
 | See them | `list` · why they pile up: `analysis` |
-| Two items with one ID after a merge | `renumber --id L1` (the later one gets the next free ID, or `--file <path>` picks it) |
+| Two items with one ID after a merge | `renumber --id L1` (the later one gets the next free ID, or `--file <path>` picks it. With three or more, once per later item) |
 
 Kinds: `check` (an open question about correctness), `friction` (a recurring cost), `debt` (known wrong behaviour), `idea`, `cleanup`, `accepted` (decided not to fix; never shown in status, can't be important). Origins: `chat`, `build`, `review`, `verify`, `note`.
 
@@ -37,7 +37,7 @@ When a step (apply, verify, archive, a long chat) put things aside:
 
 ## Duplicate IDs after a merge
 
-When `list` starts with "L56 is held by 2 items after a merge", show both texts and ask **once** with AskUserQuestion: renumber the one added later (it gets the next free ID and keeps a `was L56` note), or leave it. Run `renumber --id L56` only on a yes. On a no, change nothing: the list names it again next time. Until then the script refuses changes to that ID.
+When `list` starts with "L56 is held by 2 items after a merge", show every text and ask **once** with AskUserQuestion: renumber the one added later (with three or more, each later one, a run each) (it gets the next free ID and keeps a `was L56` note), or leave it. Run `renumber --id L56` only on a yes. On a no, change nothing: the list names it again next time. Until then the script refuses changes to that ID.
 
 ## Cleanup (on request)
 

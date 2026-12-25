@@ -22,7 +22,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { knowledgeDir, parseFrontmatter, today } from './knowledge.mjs';
-import { laterOf } from './git-order.mjs';
+import { byArrival, laterOf } from './git-order.mjs';
 
 export const KINDS = ['check', 'friction', 'debt', 'idea', 'cleanup', 'accepted'];
 export const ORIGINS = ['chat', 'build', 'review', 'verify', 'note'];
@@ -134,7 +134,7 @@ function save(r, changed) {
 function find(state, id) {
   const same = state.items.filter(i => i.id === id);
   if (!same.length) throw new Error(`no loose end "${id}"`);
-  if (same.length > 1) throw new Error(`${id} is held by two items (after a merge): renumber it first (loose-ends.mjs renumber --id ${id})`);
+  if (same.length > 1) throw new Error(`${id} is held by ${same.length === 2 ? 'two' : same.length} items (after a merge): renumber it first (loose-ends.mjs renumber --id ${id})`);
   return same[0];
 }
 const needOpen = it => { if (!isOpen(it)) throw new Error(`${it.id} is ${it.state}`); };
@@ -224,16 +224,17 @@ export function clashes(dir, items) {
   return [...by].filter(([, xs]) => xs.length > 1).map(([id, xs]) => ({ id, items: xs.map(i => ({ text: i.text, file: path.relative(root, itemFile(i)).split(path.sep).join('/') })) }));
 }
 
-/** The item added later: old items are the oldest, then main's git history (not on main yet is newest), then the
- *  added date, then the file name. */
+/** The item to renumber, the second to arrive: old items are the oldest, then main's git history (not on main yet is
+ *  newest), then the added date, then the file name. */
 function later(dir, same) {
   const old = same.filter(isOld);
   const fresh = same.filter(i => !isOld(i));
   if (!fresh.length) return old.at(-1);
-  return laterOf(dir, fresh, itemFile, (a, b) => String(a.added).localeCompare(String(b.added)) || itemFile(a).localeCompare(itemFile(b)));
+  const tie = (a, b) => String(a.added).localeCompare(String(b.added)) || itemFile(a).localeCompare(itemFile(b));
+  return old.length ? byArrival(dir, fresh, itemFile, tie)[0] : laterOf(dir, fresh, itemFile, tie);
 }
 
-/** Gives the later of two items with one ID the next free ID and a `was` field, on the user's yes (the skill asks). */
+/** Gives the latest of the items with one ID the next free ID and a `was` field, on the user's yes (the skill asks). */
 export function renumber(dir, { id, file = null } = {}) {
   if (!ID.test(String(id ?? ''))) throw new Error('--id L<n> is required');
   const rd = readLooseEnds(dir);
@@ -314,7 +315,7 @@ const line = i => `  ${i.important ? '!' : ' '} ${i.id} [${i.kind}] ${i.text}${i
 function format(cmd, r) {
   if (cmd === 'list') {
     if (!r.exists) return 'No loose ends yet. Add them with /kit:loose-ends.';
-    const out = r.clashes.map(c => `${c.id} is held by ${c.items.length} items after a merge: ${c.items.map(i => `"${i.text}" (${i.file})`).join(', ')}. Renumber the later one: loose-ends.mjs renumber --id ${c.id}`);
+    const out = r.clashes.map(c => `${c.id} is held by ${c.items.length} items after a merge: ${c.items.map(i => `"${i.text}" (${i.file})`).join(', ')}. Renumber ${c.items.length === 2 ? 'the later one' : `the ${c.items.length - 1} later ones, one run each`}: loose-ends.mjs renumber --id ${c.id}`);
     for (const g of r.groups) if (g.items.length) out.push(`${g.name} (${g.items.length})`, ...g.items.map(line));
     return out.length ? out.join('\n') : 'No open loose ends.';
   }

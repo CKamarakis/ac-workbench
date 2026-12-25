@@ -14,9 +14,10 @@ Several people share one roadmap: an owner per track, Waiting on you per person,
 
 ## Tasks
 
-- [ ] T1 Explore and PRD for several people, building on M28
+- [x] T1 Explore and PRD for several people, building on M28 (done 2026-12-25)
 
 ## Notes
 
 - 2026-12-19 Parked here from loose end L6: research how others handle status, backlog and parallel work, as part of the T1 explore
-Now: Plan done: openspec change several-people-on-one-repo (kit 2.7.0). Next: build it, then the trial with three fake people and one real pull request
+Now: Built and trialled: several-people-on-one-repo (kit 2.7.0). Next: verify, archive, close, release 2.7.0
+- 2026-12-25 Trials done (evals/trials/m29-several-people.md): no merge conflicts with three people or with two pull requests, heads-up right, duplicate IDs named. Fixed from the trial: the one already on main keeps its number when people merge main in before pushing

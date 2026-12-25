@@ -164,6 +164,33 @@ test('the later item is judged on main, also when run on a branch that merged ma
   assert.equal(renumber(d, { id: 'L2' }).text, 'from bob', "alice's item is on main first, so bob's is the later one");
 });
 
+test('merge main into your branch, then push it to main: the one already on main keeps its ID', { skip: !hasGit }, () => {
+  const d = project();
+  const g = repo(d);
+  one(d, { text: 'base' });
+  g('add', '-A'); g('commit', '-q', '-m', 'base');
+  g('checkout', '-q', '-b', 'bob');
+  one(d, { text: 'from bob' });
+  g('add', '-A'); g('commit', '-q', '-m', 'bob');
+  g('checkout', '-q', 'main');
+  one(d, { text: 'from alice' });
+  g('add', '-A'); g('commit', '-q', '-m', 'alice');
+  g('checkout', '-q', 'bob');
+  g('merge', '-q', '--no-edit', 'main');
+  g('checkout', '-q', 'main');
+  g('merge', '-q', '--ff-only', 'bob');
+  assert.equal(renumber(d, { id: 'L2' }).text, 'from bob', "main's own line is the merge's second parent, where alice's item already was");
+});
+
+test('three items with one ID: the message counts them and says one run per later item', () => {
+  const d = project();
+  for (const text of ['a', 'b', 'c']) one(d, { text });
+  for (const n of names(d)) { const f = path.join(folder(d), n); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^# L\d+ /m, '# L1 ').replace(/"id":"L\d+"/, '"id":"L1"')); }
+  const r = spawnSync(process.execPath, [SCRIPT, 'list', '--dir', d], { encoding: 'utf8' });
+  assert.match(r.stdout, /L1 is held by 3 items after a merge: .*Renumber the 2 later ones, one run each: loose-ends\.mjs renumber --id L1/);
+  assert.throws(() => done(d, { id: 'L1', reason: 'x' }), /L1 is held by 3 items/);
+});
+
 test('an L<n>.md that replaces no old row is a normal item in a clash', () => {
   const d = project();
   one(d, { text: 'dated', date: '2026-12-01' });

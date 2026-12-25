@@ -1,0 +1,330 @@
+{
+  "skill": "next",
+  "date": "2026-12-25T15:27:11.751Z",
+  "setup": "default",
+  "interventions": 0,
+  "duration_ms": 37506,
+  "summary": {
+    "pass": 15,
+    "fail": 0,
+    "pending": 1
+  },
+  "cases": [
+    {
+      "id": "no-openspec-suggests-start",
+      "outcome": "pass",
+      "duration_ms": 385,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "fresh-kit-project-offers-first-steps",
+      "outcome": "pass",
+      "duration_ms": 4613,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "several-active-changes-ask-which",
+      "outcome": "pass",
+      "duration_ms": 6350,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /never run it automatically/"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "skill-offers-but-does-not-run",
+      "outcome": "pass",
+      "duration_ms": 3,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /Don't run the suggested step yourself/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /\\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/next\\.mjs/"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "ready-prd-suggests-propose",
+      "outcome": "pass",
+      "duration_ms": 4109,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "notes-only-no-prd-step",
+      "outcome": "pass",
+      "duration_ms": 4254,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "explore-record-ready-suggests-prd",
+      "outcome": "pass",
+      "duration_ms": 4023,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "skill-reports-prd-and-never-writes-status",
+      "outcome": "pass",
+      "duration_ms": 3,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /checks the project.s PRDs/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /Never change a PRD's status here/"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "newest-ready-prd-named-first",
+      "outcome": "pass",
+      "duration_ms": 4384,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "tasks-done-suggests-verify",
+      "outcome": "pass",
+      "duration_ms": 4845,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "skill-explore-and-roadmap-steps",
+      "outcome": "pass",
+      "duration_ms": 2,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /--explore <slug>/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /never tick, finish or start a milestone yourself/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /Notes never come up as a step/"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "skill-gives-both-first-steps",
+      "outcome": "pass",
+      "duration_ms": 1,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /Next is `/kit:capture` \\(\"Nothing here yet\", a new project\\)/"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "quiet-about-notes",
+      "outcome": "pass",
+      "duration_ms": 3,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /It says nothing about notes/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md does not match /notes with no PRD yet/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/status/SKILL.md matches /one plain line \"N notes\"/"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "routing-block-gives-next-to-the-kit",
+      "outcome": "pass",
+      "duration_ms": 2326,
+      "checks": [
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "CLAUDE.md matches /go to `/kit:next` \\(inside one item\\) or `/kit:status` \\(the whole project\\), not to OpenSpec's `/openspec` router/"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "skill-runs-named-steps-in-order",
+      "outcome": "pass",
+      "duration_ms": 2201,
+      "checks": [
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /Several steps asked at once/"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "{{kit}}/skills/next/SKILL.md matches /stop there, say which step comes next, and wait\\. Never add a step the user didn't name, and never skip one/"
+        },
+        {
+          "kind": "command-exit",
+          "pass": true,
+          "detail": "exit 0 (expected 0)"
+        },
+        {
+          "kind": "content-match",
+          "pass": true,
+          "detail": "CLAUDE.md matches /A request for several workflow steps at once \\(\"verify then archive\"\\) goes to `/kit:next` too/"
+        }
+      ],
+      "rubric": []
+    },
+    {
+      "id": "whats-next-picks-kit-next-over-router",
+      "outcome": "pending",
+      "duration_ms": 3,
+      "checks": [],
+      "rubric": [
+        {
+          "name": "uses-kit-next",
+          "pass": null,
+          "reason": "not scored"
+        },
+        {
+          "name": "kit-steps-named",
+          "pass": null,
+          "reason": "not scored"
+        }
+      ],
+      "input": {
+        "note": "prompt input needs an engine; not executed"
+      }
+    }
+  ]
+}

@@ -99,13 +99,11 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.6.4 is on main and released. 2.6.1 to 2.6.3 brought Impeccable 4.13.20 support, fewer false near-copies, the tested Storybook and verify.not_code.
-M28 Agent tracks is done: the trial on Acme passed all 10 PRD requirements, and 2.6.4 fixes the one finding (the off-track note goes in the same commit as the fix).
-Next: update Acme to 2.6.4 and finish its design system run (companion refresh, then the component page).
-Then M29: explore and PRD for several people, building on M28.
+Kit 2.7.0 is released: several people can work on one repo (M29).
+Next: M31 Your own style (explore).
 
 ## Waiting on you
 
 <!-- - [M1|general] <question> (proposed YYYY-MM-DD) -->
 - [general] How to keep loose notes manageable (parked: decide after real use) (proposed 2026-10-07)
-- [general] Update Acme to kit 2.6.3 and rerun /kit:design-system there (proposed 2026-12-23)
+- [general] Update Acme to kit 2.7.0 and rerun /kit:design-system there (proposed 2026-12-26)

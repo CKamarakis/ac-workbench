@@ -37,5 +37,5 @@
 ## 7. Trial
 
 - [x] 7.1 Three fake people (Alice, Bob, Carol) in `../temp`: one bare repo and three clones with their own git names, each adding loose ends, drift entries and a milestone on a branch, merged locally; record conflicts and duplicate IDs
-- [ ] 7.2 One merge through a real pull request on a throwaway private GitHub repo, asked before creating it, deleted after
+- [x] 7.2 One merge through a real pull request on a throwaway private GitHub repo, asked before creating it, deleted after
 - [x] 7.3 Trial notes in `evals/trials/`, M29 updated

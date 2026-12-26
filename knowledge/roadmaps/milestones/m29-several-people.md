@@ -19,5 +19,5 @@ Several people share one roadmap: an owner per track, Waiting on you per person,
 ## Notes
 
 - 2026-12-19 Parked here from loose end L6: research how others handle status, backlog and parallel work, as part of the T1 explore
-Now: Shipped in kit 2.7.0: several-people-on-one-repo archived and closed. Left: delete the throwaway trial repo (needs gh delete_repo)
+Now: Shipped in kit 2.7.0: several-people-on-one-repo archived and closed. Trial repo deleted.
 - 2026-12-25 Trials done (evals/trials/m29-several-people.md): no merge conflicts with three people or with two pull requests, heads-up right, duplicate IDs named. Fixed from the trial: the one already on main keeps its number when people merge main in before pushing

@@ -28,7 +28,7 @@ Checked in the Claude Code hooks reference (https://code.claude.com/docs/en/hook
 - Alternative: only reword today's message. Rejected, because it would still be sent before the archive and miss moves written with variables.
 - Alternative: a Stop hook that holds the agent until it asks. Rejected as too heavy for a suggestion.
 
-**D2. The command's text decides nothing about the change.** The first build read the change name from the text of the command. The group 1 review found seven ways that goes wrong (line breaks, `cd`, notes that quote a command, renames, older archives with the same name). Comparing folders has none of them. The text is used only to skip commands that don't mention an archive, and git commands that bring in an archive made elsewhere, such as the merge back.
+**D2. The command's text decides nothing about the change.** The first build read the change name from the text of the command. The group 1 review found seven ways that goes wrong (line breaks, `cd`, notes that quote a command, renames, older archives with the same name). Comparing folders has none of them. The text is used only to skip commands that don't mention an archive, and git commands that bring in an archive made elsewhere, such as a pull. A merge back is seen in the folders: another worktree already had that archive before the command.
 - The note waits in the system temp folder under the tool call's ID while the command runs, and is removed after it. One left by a command that never ran is removed after a day.
 
 **D3. The message asks for one question, then action.** It tells the agent to end its reply by asking whether to close the change now, and to run `/kit:close <change>` itself on a yes. When OpenSpec's after-archive action asks the same thing, that is the one question. When the user already asked to close, the agent runs it without asking.
@@ -78,7 +78,7 @@ The reason also names what comes after, so the user still sees where the roadmap
 - [The archive and everything else was committed by hand, but the roadmap wasn't updated] → Not seen as unclosed. The after-archive question is the main guard, and `roadmap.mjs check` already says "Now may be stale".
 - [An archive run as a background command] → The hook may look before it has finished, so no question comes. Next and status catch it.
 - [A pull request branch with no worktree, or work in a worktree with another name] → Not seen as unclosed once it's committed. The question right after the archive still comes. Accepted by the user at verify.
-- [A command that mixes an archive hidden in a variable with a git merge or checkout, or a merge back with a file move] → The question can be missed, or come once too often. Next catches a missed one.
+- [A command that mixes an archive hidden in a variable with a git merge or checkout, or a pull with text about an archive] → The question can be missed, or come once too often. Next catches a missed one.
 - [Two sessions archive at the same moment] → A change outside this session's folder counts only when the command names it or its worktree.
 - [The agent ignores the message] → Next and status catch it. An eval checks the wording.
 - [Both OpenSpec and the hook ask] → D3 names them as the same question. An eval covers it.

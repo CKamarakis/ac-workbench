@@ -785,3 +785,23 @@ test('verify C20: a change archived twice in its worktree is listed once, and a 
   notNow({ dir: d, change: unclosed(d).ref });
   assert.deepEqual(unclosedAll(d).map(u => u.declined), [true]);
 });
+
+// ---------- offer-close-after-archive verify round 4 (tests written before the fixes) ----------
+test('verify C22: an old archive that every worktree has does not make a new change of that name look archived', () => {
+  const d = repo({ verified: null });
+  archive(d, 'add-x', '2026-12-01'); addChange(d, 'add-w', null); archive(d, 'add-w', '2026-12-05'); addChange(d, 'add-x', null); commit(d, 'add-x again');
+  tree(d, 'calm-fox', 'calm-fox');
+  assert.equal(facts({ dir: d }).change, 'add-w');
+});
+
+test('verify C23: a project in a subfolder finds its change in a worktree of another name', () => {
+  const top = tmpDir('kit-close-sub-');
+  const d = path.join(top, 'app');
+  w(d, 'openspec/config.yaml', 'schema: spec-driven\n'); w(top, '.gitignore', '.claude/worktrees/\n');
+  git(top, 'init', '-q', '-b', 'main');
+  addChange(d, 'add-w', null); archive(d, 'add-w', '2026-12-01'); addChange(d, 'add-x', null); commit(top, 'one');
+  git(top, 'worktree', 'add', '-q', '.claude/worktrees/calm-fox', '-b', 'calm-fox');
+  const sub = path.join(top, '.claude/worktrees/calm-fox/app');
+  archive(sub, 'add-x', '2026-12-20'); commit(sub, 'archive add-x');
+  assert.equal(facts({ dir: d }).change, 'add-x');
+});

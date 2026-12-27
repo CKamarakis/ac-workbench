@@ -151,9 +151,10 @@ function pickChange(dir, change) {
   if (change) return { c: findChange(dir, change), pick: null };
   // An active change archived in a worktree with another name comes before an older one archived here (loose end from the
   // Acme trial). One in its own worktree never gets here: facts() finds it first.
-  const wts = worktrees(dir);
-  if (wts[0]?.path === path.resolve(git(dir, ['rev-parse', '--show-toplevel']) ?? dir)) {
-    const name = activeChanges(dir).find(n => wts.slice(1).some(w => archivedIn(w.path, n).length));
+  const wts = worktrees(dir), top = path.resolve(git(dir, ['rev-parse', '--show-toplevel']) ?? dir);
+  if (wts[0]?.path === top) {
+    const there = (w, n) => { const root = path.join(w.path, path.relative(top, dir)), had = archivedIn(dir, n); return !activeChanges(root).includes(n) && archivedIn(root, n).some(a => !had.includes(a)); };
+    const name = activeChanges(dir).find(n => wts.slice(1).some(w => there(w, n)));
     if (name) return { c: findChange(dir, name), pick: null };
   }
   const last = lastArchived(dir);

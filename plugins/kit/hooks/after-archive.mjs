@@ -16,20 +16,15 @@ const CLOSE = fileURLToPath(new URL('../scripts/close.mjs', import.meta.url)).re
 const DATED = /^\d{4}-\d{2}-\d{2}-([a-z0-9][a-z0-9-]*)$/;
 const dirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
 
-// Git commands that bring an archive made elsewhere into this checkout (a merge back) archive nothing themselves. They are
-// skipped only when the command has nothing that archives: a real archive next to a git command still counts, and
-// text in quotes doesn't, such as a merge message or an echo.
+// Git commands that bring an archive made elsewhere into this checkout archive nothing themselves. A merge back is seen
+// in the folders (justArchived). This skips the rest, such as a pull, unless the command also has something that archives.
 const GIT_MOVES = /\bgit(\.exe)?\b[^;&|\n]*\s(merge|pull|checkout|switch|rebase|reset|restore|stash|cherry-pick|revert)\b/i;
 const ARCHIVES = /\bopenspec\b[^;&|\n]*\sarchive\b|(^|[\s;&|(])(mv|move|move-item|mi)\s/i;
-
-// Quoted text that is run: the program itself (at the start of a command, or after node), or what bash -c gets.
-const QUOTED = /(^\s*|[;&|({\n]\s*|\bnode\s+|\s-(?:l?c|Command)\s+)?("[^"]*"|'[^']*')/gi;
-const run = command => command.replace(QUOTED, (all, runs) => (runs === undefined ? '""' : all));
 
 /** Whether a command is worth a look: Bash or PowerShell, and it mentions an archive. */
 export function mayArchive(event) {
   const command = String(event?.tool_input?.command ?? '');
-  return ['Bash', 'PowerShell'].includes(event?.tool_name) && /archive/i.test(command) && (!GIT_MOVES.test(command) || ARCHIVES.test(run(command)));
+  return ['Bash', 'PowerShell'].includes(event?.tool_name) && /archive/i.test(command) && (!GIT_MOVES.test(command) || ARCHIVES.test(command));
 }
 
 /** The active and archived change folders of the session's project, the project Claude Code was started in and its worktrees. */
@@ -47,15 +42,17 @@ export function snapshot(projectDir, env = process.env) {
 }
 
 /** Changes that went from active to archived between two snapshots: [{ name, ref, dir }]. ref is the name for commands:
- *  the dated folder when an older archive has the same name (verify C6). */
+ *  the dated folder when an older archive has the same name (verify C6). An archive another checkout already had before the
+ *  command came in with a merge, so it doesn't count. */
 export function justArchived(before, after) {
   const out = [];
+  const had = (folder, dir) => Object.entries(before ?? {}).some(([d, s]) => d !== dir && s.archived.includes(folder));
   for (const [dir, b] of Object.entries(before ?? {})) {
     const a = after[dir];
     if (!a) continue;
     for (const folder of a.archived) {
       const name = DATED.exec(folder)?.[1];
-      if (name && !b.archived.includes(folder) && b.active.includes(name) && !a.active.includes(name)) out.push({ name, ref: a.archived.filter(n => DATED.exec(n)?.[1] === name).length > 1 ? folder : name, dir });
+      if (name && !b.archived.includes(folder) && b.active.includes(name) && !a.active.includes(name) && !had(folder, dir)) out.push({ name, ref: a.archived.filter(n => DATED.exec(n)?.[1] === name).length > 1 ? folder : name, dir });
     }
   }
   return out;

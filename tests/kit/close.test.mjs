@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { facts, question, flowQuestion, summary, lastArchived, ci, ciLines, unclosed, unclosedLine, notNow } from '../../plugins/kit/scripts/close.mjs';
+import { facts, question, flowQuestion, summary, lastArchived, ci, ciLines, unclosed, unclosedAll, unclosedLine, notNow } from '../../plugins/kit/scripts/close.mjs';
 import { saveReportsSetting } from '../../plugins/kit/scripts/report.mjs';
 import { addDecision, later } from '../../plugins/kit/scripts/decisions.mjs';
 import { runVerify } from '../../plugins/kit/scripts/verify.mjs';
@@ -691,14 +691,15 @@ test('change-close: New change with an old name - the closed one stays closed (v
   assert.equal(unclosed(wt), null);
 });
 
-test('verify X3: two changes archived in their own worktrees - both are named as archived elsewhere, until a no', () => {
+test('verify X3, C11: two changes archived in their own worktrees - both are listed, the newest first, also after a no', () => {
   const d = repo({ verified: null });
   addChange(d, 'add-y', null); commit(d, 'plan add-y');
   for (const [n, date] of [['add-x', '2026-12-05'], ['add-y', '2026-12-06']]) { const wt = tree(d, n); archive(wt, n, date); commit(wt, `archive ${n}`); }
   assert.equal(unclosed(d).change, 'add-y');
-  assert.deepEqual([...unclosed(d).elsewhere].sort(), ['add-x', 'add-y']);
+  const all = () => unclosedAll(d).map(u => [u.change, u.elsewhere, u.declined]);
+  assert.deepEqual(all(), [['add-y', true, false], ['add-x', true, false]]);
   notNow({ dir: d, change: 'add-y' });
-  assert.deepEqual(unclosed(d).elsewhere, ['add-y'], 'add-x is not hidden behind a no to add-y');
+  assert.deepEqual(all(), [['add-y', true, true], ['add-x', true, false]], 'add-x is not hidden behind a no to add-y');
 });
 
 test('verify X5: a no given twice, from the worktree and from main, is one line; the next archive is asked about', () => {
@@ -712,4 +713,46 @@ test('verify X5: a no given twice, from the worktree and from main, is one line;
 test('skill-routing: No inside close - the close skill records it with not-now (verify C4)', () => {
   const skill = fs.readFileSync(new URL('../../plugins/kit/skills/close/SKILL.md', import.meta.url), 'utf8');
   assert.match(skill, /- \*\*No\*\*: [^\n]*close\.mjs" not-now --dir \. --change <folder>/);
+});
+
+// ---------- offer-close-after-archive verify round 2 (tests written before the fixes) ----------
+
+/** add-a archived in its worktree and still active in main, then add-b archived in main on a later date. */
+function olderInWorktree() {
+  const d = repo({ name: 'add-a', verified: null });
+  const wt = tree(d, 'add-a');
+  archive(wt, 'add-a', '2026-12-20'); commit(wt, 'archive add-a');
+  addChange(d, 'add-b', null); archive(d, 'add-b', '2026-12-27');
+  return { d, wt };
+}
+
+test('verify C9: close with no name takes the change archived last, not an older one waiting in its worktree', () => {
+  const { d } = olderInWorktree();
+  assert.equal(unclosed(d).change, 'add-b');
+  assert.equal(facts({ dir: d }).change, 'add-b');
+  assert.equal(facts({ dir: d, change: 'add-a' }).archived, true, 'the older one by name');
+});
+
+test('verify C9: a name also archived earlier in its worktree is not clear, so the dated folder is given', () => {
+  const d = repo({ verified: null });
+  const wt = tree(d, 'add-x');
+  archive(wt, 'add-x', '2026-12-05'); commit(wt, 'archive');
+  archive(d, 'add-x', '2026-12-27');
+  assert.equal(unclosed(d).ref, '2026-12-27-add-x');
+  assert.equal(facts({ dir: d, change: 'add-x' }).folder, '2026-12-27-add-x', 'the plain name takes the newest');
+});
+
+test('change-close: Worktree with no branch - not offered once its archive is in main, since close has no step for it (verify C10)', () => {
+  const { d, wt } = archivedInWorktree();
+  git(d, 'merge', '-q', '--ff-only', 'wt/add-x');
+  git(wt, 'checkout', '-q', '--detach');
+  assert.deepEqual(facts({ dir: d, change: 'add-x' }).left.filter(l => l !== 'push'), []);
+  assert.equal(unclosed(d), null);
+});
+
+test('change-close: Older change still active in main - listed even when the newest one is closed (verify C11)', () => {
+  const { d } = olderInWorktree();
+  commit(d, 'close add-b');
+  assert.equal(unclosed(d), null, 'the one archived last is closed');
+  assert.deepEqual(unclosedAll(d).map(u => [u.change, u.left, u.elsewhere]), [['add-a', ['merge', 'worktree'], true]]);
 });

@@ -18,3 +18,4 @@
 ## Verify
 
 - Round 1 (2026-12-27): tests pass, 17 findings (1 security, 3 spec, 8 code, 5 edge cases), all fixed with a failing test first. X5 was mostly right already and got its own test. Next, status and close now share one lookup, and next offers only what close can finish. The user accepted the narrower pull request rule.
+- Round 2 (2026-12-27): the review of the fixes gave 8 findings (C9 to C16), all fixed with a failing test first. An older change archived in its worktree but still active in main now gets "close it" instead of "archive it" (user decision). Also fixed: `/kit:next` ran git once per archived change, 13.7 s and 116 programs before, 2.0 to 2.6 s and 24 programs after, with the same order for all 59 archived changes.

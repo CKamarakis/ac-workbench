@@ -44,6 +44,9 @@ Checked in the Claude Code hooks reference (https://code.claude.com/docs/en/hook
 - It is narrower than `facts().left` on purpose. That list counts any uncommitted roadmap, docs or spec file, so an ordinary roadmap edit would look like an unclosed change. It also falls back to the worktree the session is in, which may belong to other work.
 - It reports only what close can finish, and close finds the change with the same lookup. "Its own" worktree is the one named after the change (`wt/<change>` or `.claude/worktrees/<change>`). A worktree with another name never counts: a new worktree made from GitHub while the local `main` is behind also holds old archives, and close must not offer to remove it. A branch with no worktree doesn't count either, since close has no step for it. (Verify, 2026-12-27, user.)
 - "Archived last" is seen from where the session is. The main folder also looks in each change's own worktree. A session in a worktree sees only the archives in that worktree.
+- An older change counts only when it is archived in its own worktree and the main checkout still has it active. Without this, next would say to verify and archive it again. (Verify round 2, 2026-12-27, user.)
+- A worktree with no branch checked out counts only while it holds the archive. Close then says it has no branch to merge.
+- Close with no name takes the change archived last by the same rule.
 - Commands name the dated folder when the plain name isn't clear, such as a name used before. Folder names that aren't kebab-case are ignored, because the name ends up in a command.
 - On the same date, an uncommitted archive counts as the last one, then the most recent commit.
 - Push alone is left out (user decision). A branch that isn't merged back counts, pushed or not (D8).
@@ -68,7 +71,7 @@ The reason also names what comes after, so the user still sees where the roadmap
 
 **D8. An open pull request still counts as not closed.** (Decision D2, user, 2026-12-27.) It counts while the change's worktree is there (narrowed at verify, 2026-12-27, user). No check for a pushed branch is made. A user who is waiting for a merge says no once, and D7 keeps it quiet. Close itself doesn't change: it offers its own local merge back.
 
-**D9. Finding the change archived last stays cheap.** `lastArchived` runs git once per archived change today. Next and status would pay for that on every run, so git is asked only about the folders that share the newest date.
+**D9. Finding the change archived last stays cheap.** `lastArchived` runs git once per archived change today. Next and status would pay for that on every run, so git is asked only about the folders that share the newest date. The docs page check had the same cost, one git call per archived change, and now makes one call for all of them. `/kit:next` in this repo went from about 13 s to about 2.5 s (59 archived changes).
 
 ## Risks / Trade-offs
 

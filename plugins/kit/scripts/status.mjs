@@ -13,7 +13,7 @@ import { headsUp } from './heads-up.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { readDecisions } from './decisions.mjs';
 import { locate } from './locate.mjs';
-import { unclosed, unclosedLine } from './close.mjs';
+import { unclosedAll, unclosedLine } from './close.mjs';
 import { readLooseEnds, isOpen as looseOpen, itemFile as looseFile, folderOf as looseFolder } from './loose-ends.mjs';
 
 export const CAP = 5;
@@ -326,9 +326,10 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
   const headsTrack = track?.id ?? null;
   if (track?.source === 'only active') track = null;
   const mine = r => track && ((r.kind === 'milestone' && r.id === track.id) || (r.kind === 'explore' && r.explore === track.id));
-  // offer-close-after-archive D6: the change archived last, while it isn't closed. One archived in its own worktree isn't under way.
-  const open = isRepo ? unclosed(dir) : null;
-  const nowAll = [...nowRows({ ...ctx, changes: changes.filter(c => !(open?.elsewhere ?? []).includes(c.name)) }), ...exploreRows(explores, knowledge.dir)].map(r => (mine(r) ? { ...r, thisSession: true } : r))
+  // offer-close-after-archive D6: what is archived but not closed. A change archived in its own worktree isn't under way.
+  const open = isRepo ? unclosedAll(dir) : [];
+  const underWayStill = name => !open.some(u => u.elsewhere && u.change === name);
+  const nowAll = [...nowRows({ ...ctx, changes: changes.filter(c => underWayStill(c.name)) }), ...exploreRows(explores, knowledge.dir)].map(r => (mine(r) ? { ...r, thisSession: true } : r))
     .sort((a, b) => Number(Boolean(b.thisSession)) - Number(Boolean(a.thisSession)));
   const sections = {
     now: cap(nowAll),
@@ -362,7 +363,7 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
     headsUp: isRepo ? headsUp(dir, { git, track: headsTrack, now }) : { lines: [], fetch: null, main: null },
     sections,
     unclosed: open,
-    mismatches: mismatches({ roadmap, report, changes, knowledge, archived, branches, findings, roadmapRel, loose }),
+    mismatches: mismatches({ roadmap, report, changes, knowledge, archived, branches, findings: findings && { ...findings, unplanned: findings.unplanned.filter(u => underWayStill(u.change)) }, roadmapRel, loose }),
     notes: [...(findings?.notes ?? []), ...explores.filter(r => r.state === 'unreadable').map(r => r.error)],
     missing,
     // A reached checkpoint is answered in /kit:roadmap; status never answers it (spec "Pending checkpoint in status").
@@ -398,7 +399,7 @@ export function format(s) {
     out.push('', `Doesn't match (${s.mismatches.length})`);
     for (const m of s.mismatches) out.push(`  ${m.what} [${m.sources.join(' vs ')}] fix: ${m.fix}`);
   }
-  if (s.unclosed) out.push('', `Not closed: ${unclosedLine(s.unclosed)}`);
+  if (s.unclosed?.length) out.push('', ...s.unclosed.map(u => `Not closed: ${unclosedLine(u)}`));
   for (const m of s.missing) out.push(`Missing: ${m.source} (${m.fix})`);
   for (const n of s.notes) out.push(`Note: ${n}`);
   const h = s.handoff;

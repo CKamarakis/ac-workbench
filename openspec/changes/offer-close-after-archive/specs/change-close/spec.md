@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Archived but not closed
-The kit SHALL treat the change archived last as not closed while any of these is left: its own files are uncommitted, or its own worktree (the one named after it) still exists, merged back or not. Work that only waits to be pushed, a branch with no worktree and older archived changes SHALL NOT count. This check SHALL change nothing.
+The kit SHALL treat the change archived last as not closed while any of these is left: its own files are uncommitted, or its own worktree (the one named after it) still exists, merged back or not. Work that only waits to be pushed, a branch with no worktree, a merged worktree with no branch and older archived changes SHALL NOT count. An older change SHALL still count when it is archived in its own worktree and the main checkout has it active. This check SHALL change nothing.
 
 #### Scenario: Archived and uncommitted
 - **GIVEN** `add-x` was archived last and its archived folder isn't committed
@@ -35,6 +35,16 @@ The kit SHALL treat the change archived last as not closed while any of these is
 - **WHEN** the kit checks for unclosed work
 - **THEN** nothing is reported, so `calm-fox` is never offered for a merge or removal
 
+#### Scenario: Worktree with no branch
+- **GIVEN** the archive of `add-x` is in `main`, and its worktree has no branch checked out
+- **WHEN** the kit checks for unclosed work
+- **THEN** nothing is reported, since close has nothing to finish
+
+#### Scenario: Older change still active in main
+- **GIVEN** `add-a` was archived in its own worktree and `main` still has it active, and `add-b` was archived later and closed
+- **WHEN** the kit checks from the main checkout
+- **THEN** `add-a` is not closed, with the merge and the worktree left
+
 #### Scenario: New change with an old name
 - **GIVEN** `add-x` was archived and closed, and a new change is planned under the same name
 - **WHEN** the kit checks for unclosed work
@@ -46,6 +56,6 @@ The kit SHALL treat the change archived last as not closed while any of these is
 - **THEN** nothing is reported
 
 #### Scenario: Older archived change
-- **GIVEN** `add-y` was archived last and is closed, and the older `add-x` still has a worktree
+- **GIVEN** `add-y` was archived last and is closed, and the older `add-x` is archived in `main` and still has a worktree
 - **WHEN** the kit checks for unclosed work
 - **THEN** nothing is reported for `add-x`

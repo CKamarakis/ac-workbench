@@ -810,7 +810,7 @@ const fmap = laneMap({
 });
 const U = (extra = {}) => ({ change: 'add-x', folder: '2026-12-27-add-x', left: ['commit'], declined: false, milestones: [], ...extra });
 const m14 = { exists: true, current: 'M14', next: null, rows: [{ id: 'M14', title: 'Outside test', status: 'active', total: 2, left: [{ n: 1, text: 'Two friends install' }, { n: 2, text: 'Fixes' }] }] };
-const inWt = extra => U({ elsewhere: ['add-x'], left: ['merge', 'worktree'], ...extra });
+const inWt = extra => U({ elsewhere: true, left: ['merge', 'worktree'], ...extra });
 const nx = extra => suggest({ openspec: os0, statusOf: () => ({ isPlanningComplete: true }), map: fmap, roadmap: m14, ...extra });
 
 test('skill-routing: Close comes before the roadmap, and what comes after is named', () => {
@@ -909,7 +909,7 @@ test('verify C6: next gives the dated name when the plain one is not clear', () 
 
 test('verify X3: a second change archived in its own worktree is not work under way', () => {
   const openspec = { root: {}, changes: [change('add-w', 3, 3), change('add-x', 3, 3)] };
-  assert.equal(nx({ openspec, unclosed: inWt({ elsewhere: ['add-w', 'add-x'] }) }).use, '/kit:close add-x');
+  assert.equal(nx({ openspec, unclosed: [inWt(), inWt({ change: 'add-w', folder: '2026-12-20-add-w' })] }).use, '/kit:close add-x');
 });
 
 test('verify X4: a PRD edited after planning does not bring back a change archived in its worktree', () => {
@@ -922,4 +922,37 @@ test('verify X4: a PRD edited after planning does not bring back a change archiv
 test('verify C5: after a no, the next skill runs next again for the full step', () => {
   const skill = fs.readFileSync(new URL('../../plugins/kit/skills/next/SKILL.md', import.meta.url), 'utf8');
   assert.match(skill, /Phase `finish`[^\n]*not-now[^\n]*run next again/);
+});
+
+// ---------- offer-close-after-archive verify round 2 (tests written before the fixes) ----------
+const older = extra => inWt({ change: 'add-a', folder: '2026-12-20-add-a', ...extra });
+
+test('skill-routing: Older change archived in its worktree - next says close it, never archive it again (verify C11)', () => {
+  const openspec = { root: {}, changes: [change('add-a', 3, 3)] };
+  const s = nx({ openspec, unclosed: [older()] });
+  assert.equal(s.use, '/kit:close add-a');
+  const declined = nx({ openspec, unclosed: [older({ declined: true })] });
+  assert.match(declined.reason, /M14 T1/);
+  assert.match(declined.unclosed, /^add-a is archived but not closed yet/);
+  const both = nx({ openspec, unclosed: [U({ declined: true }), older()] });
+  assert.equal(both.use, '/kit:close add-a', 'a no to the newest says nothing about the older one');
+  const lines = nx({ openspec, unclosed: [U({ declined: true }), older({ declined: true })] });
+  assert.match(format(lines), /\n  close: add-x is archived[^\n]*\n  close: add-a is archived/);
+});
+
+test('verify C12: next about the older of two archived changes answers with that one', () => {
+  const openspec = { root: {}, changes: [change('add-a', 3, 3), change('add-x', 3, 3)] };
+  assert.equal(nx({ openspec, change: 'add-a', unclosed: [inWt(), older()] }).use, '/kit:close add-a');
+  assert.equal(nx({ openspec, change: 'add-x', unclosed: [inWt(), older()] }).use, '/kit:close add-x');
+});
+
+test('verify C13: on a track, its own change archived in a worktree is closed, not archived again', () => {
+  const track = { kind: 'milestone', id: 'M14', title: 'Outside test', source: 'remembered', changes: ['add-a'], prd: [] };
+  const openspec = { root: {}, changes: [change('add-a', 3, 3), change('add-x', 3, 3)] };
+  const s = nx({ track, openspec, unclosed: [inWt({ milestones: ['M21'] }), older({ milestones: ['M14'] })] });
+  assert.equal(s.use, '/kit:close add-a');
+  const no = nx({ track, openspec, unclosed: [inWt({ milestones: ['M21'] }), older({ milestones: ['M14'], declined: true })] });
+  assert.match(no.unclosed, /^add-a/);
+  assert.doesNotMatch(no.unclosed, /add-x/);
+  assert.notEqual(no.change, 'add-a');
 });

@@ -17,15 +17,17 @@ const DATED = /^\d{4}-\d{2}-\d{2}-([a-z0-9][a-z0-9-]*)$/;
 const dirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
 
 // Git commands that bring an archive made elsewhere into this checkout (a merge back) archive nothing themselves. They are
-// skipped only when the command has nothing that archives: a real archive next to a git command still counts, and words
-// in quotes, such as a merge message, don't.
+// skipped only when the command has nothing that archives: a real archive next to a git command still counts, and the
+// words of a git message don't.
 const GIT_MOVES = /\bgit(\.exe)?\b[^;&|\n]*\s(merge|pull|checkout|switch|rebase|reset|restore|stash|cherry-pick|revert)\b/i;
 const ARCHIVES = /\bopenspec\b[^;&|\n]*\sarchive\b|(^|[\s;&|(])(mv|move|move-item|mi)\s/i;
+
+const MESSAGE = /\s(-[a-z]*m|--message)(\s*=?\s*)@?("[^"]*"|'[^']*')/gi;
 
 /** Whether a command is worth a look: Bash or PowerShell, and it mentions an archive. */
 export function mayArchive(event) {
   const command = String(event?.tool_input?.command ?? '');
-  return ['Bash', 'PowerShell'].includes(event?.tool_name) && /archive/i.test(command) && (!GIT_MOVES.test(command) || ARCHIVES.test(command.replace(/"[^"]*"|'[^']*'/g, '""')));
+  return ['Bash', 'PowerShell'].includes(event?.tool_name) && /archive/i.test(command) && (!GIT_MOVES.test(command) || ARCHIVES.test(command.replace(MESSAGE, ' ')));
 }
 
 /** The active and archived change folders of the session's project, the project Claude Code was started in and its worktrees. */

@@ -9,6 +9,7 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - **Tidy first, then the roadmap.** When the last archived change still has files to commit, a branch to merge back or a worktree to remove, `/kit:next` offers to close it first and says what comes after. While you work on another change, it's only a one-line reminder. Work that only waits to be pushed doesn't count. A worktree whose branch waits on a pull request does.
 - **A no is a no.** Say no once and nobody asks about that change again, also when you say no inside close. `/kit:next` keeps one small line about it until it's closed.
 - **`/kit:status` shows what you forgot.** One line when the last archived change isn't closed yet, and nothing otherwise.
+- **`/kit:next` and `/kit:status` are much faster** in projects with many archived changes. They ask git once instead of once per change.
 - **Re-sync to get all of it.** The question, next and status come with the update. Run `/kit:start` in each project to also refresh the rule in its `CLAUDE.md`.
 
 ## 2.7.0 (2026-12-24)

@@ -125,11 +125,17 @@ function sections(text) {
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
 const cmp = (a, b) => a.localeCompare(b, 'en'); // fixed locale: the same order on every machine (kit-followups D8)
 
-/** When an archive folder was first committed (seconds), or Infinity when it isn't committed yet (just archived). */
-function archivedAt(dir, name) {
-  const r = spawnSync(gitBin(), ['log', '--diff-filter=A', '--format=%ct', '--', path.join('openspec', 'changes', 'archive', name)], { cwd: dir, encoding: 'utf8' });
-  const times = r.status === 0 ? r.stdout.split(/\r?\n/).filter(Boolean).map(Number) : [];
-  return times.length ? Math.min(...times) : Infinity;
+/** When each archive folder was first committed: Map(folder -> seconds). One git call for all of them, since next and
+ *  status ask on every run (a call per folder took over 10 s with 59 archived changes). */
+function archivedTimes(dir) {
+  const r = spawnSync(gitBin(), ['-c', 'core.quotePath=false', 'log', '--diff-filter=A', '--no-renames', '--relative', '--name-only', '--format=%x01%ct', '--', 'openspec/changes/archive'], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const at = new Map();
+  let t = 0;
+  for (const l of r.status === 0 ? r.stdout.split(/\r?\n/) : []) {
+    if (l.startsWith('\x01')) t = Number(l.slice(1));
+    else if (l) { const n = l.split('/')[3]; at.set(n, Math.min(t, at.get(n) ?? Infinity)); }
+  }
+  return at;
 }
 
 /** Archive folder names, newest first: dated ones by date, same-day ones by when they were archived (then name), undated ones after, by name. */
@@ -138,8 +144,9 @@ function archiveFolders(dir) {
   const day = n => DATED.exec(n)?.[1] ?? null;
   const counts = {};
   for (const n of names) if (day(n)) counts[day(n)] = (counts[day(n)] ?? 0) + 1;
-  const at = {};
-  for (const n of names) if (day(n) && counts[day(n)] > 1) at[n] = archivedAt(dir, n); // git only for ties
+  // git only for ties. Not committed yet (just archived): the newest.
+  const times = Object.values(counts).some(c => c > 1) ? archivedTimes(dir) : new Map();
+  const at = Object.fromEntries(names.map(n => [n, times.get(n) ?? Infinity]));
   return names.sort((a, b) => {
     const da = day(a), db = day(b);
     if (da && db) return da !== db ? (da < db ? 1 : -1) : (at[b] - at[a]) || cmp(b, a);

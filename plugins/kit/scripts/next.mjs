@@ -18,7 +18,7 @@ import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { parseRoadmap, reportRoadmap, archivedNames, resolveTrack } from './roadmap.mjs';
 import { jsonFromOutput } from './json-output.mjs';
 import { headsUp } from './heads-up.mjs';
-import { unclosed as readUnclosed, unclosedLine, leftText } from './close.mjs';
+import { unclosedAll, unclosedLine, leftText } from './close.mjs';
 
 const lane = (map, phase) => map.lanes.find(l => l.phase === phase) ?? { phase, owner: null, alternatives: [] };
 // The command a reason names for a phase: its lane owner's, not a hard-coded one; null when no tool owns it, and the
@@ -177,21 +177,25 @@ export function oldSkillsLine(layout) {
  *   map: laneMap(registry)
  */
 export function suggest({ unclosed = null, ...input }) {
-  if (!unclosed || otherTracks(unclosed, input) || !lane(input.map, 'finish').owner) return suggestStep(input);
-  const { openspec, track = null, change = null, explore = null } = input;
+  const all = [unclosed ?? []].flat();
+  if (!all.length || !lane(input.map, 'finish').owner) return suggestStep(input);
+  const { track = null, change = null, explore = null } = input;
   // Archived in its own worktree, a change is still active in the main checkout: it's archived, not work under way.
-  const gone = unclosed.elsewhere ?? [];
-  const changes = (openspec?.changes ?? []).filter(c => !gone.includes(c.name));
-  const named = change === unclosed.folder || (change === unclosed.change && !changes.some(c => c.name === change));
+  const gone = all.filter(u => u.elsewhere).map(u => u.change);
+  const changes = (input.openspec?.changes ?? []).filter(c => !gone.includes(c.name));
   const knowledge = input.knowledge?.changes ? { ...input.knowledge, changes: input.knowledge.changes.map(c => (gone.includes(c.name) ? { ...c, archived: true } : c)) } : input.knowledge;
-  const s = suggestStep({ ...input, knowledge, change: named ? null : change, openspec: openspec?.changes ? { ...openspec, changes } : openspec });
-  if (['setup', 'rebuild'].includes(s.phase)) return s;
+  const openspec = input.openspec?.changes ? { ...input.openspec, changes } : input.openspec;
+  const mine = all.filter(u => !otherTracks(u, input));
+  const named = change ? mine.find(u => change === u.folder || (change === u.change && !changes.some(c => c.name === change))) : null;
+  const s = suggestStep({ ...input, knowledge, openspec, change: named ? null : change });
+  if (!mine.length || ['setup', 'rebuild'].includes(s.phase)) return s;
   const active = changes.filter(c => c.status !== 'archived' && (track?.kind !== 'milestone' || change || (track.changes ?? []).includes(c.name)));
-  if (!named && (unclosed.declined || active.length || explore || s.use === 'pick a track')) return { ...s, unclosed: unclosedLine(unclosed) };
+  const u = named ?? mine.find(x => !x.declined);
+  if (!named && (!u || active.length || explore || s.use === 'pick a track')) return { ...s, unclosed: mine.map(unclosedLine).join('\n') };
   // The step it would have been comes after; only the reminder lines ride along.
   const keep = Object.fromEntries(['track', 'questions', 'waiting', 'archived', 'docs', 'worktree', 'health', 'oldSkills', 'warnings'].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
-  const close = step(input.map, 'finish', `${unclosed.change} was archived but isn't closed yet. Left: ${leftText(unclosed)}.`, { change: unclosed.change });
-  return { ...close, use: `${close.use} ${unclosed.ref ?? unclosed.change}`, ...keep, after: s.reason };
+  const close = step(input.map, 'finish', `${u.change} was archived but isn't closed yet. Left: ${leftText(u)}.`, { change: u.change });
+  return { ...close, use: `${close.use} ${u.ref ?? u.change}`, ...keep, after: s.reason };
 }
 
 /** On a milestone track, an unclosed change linked only to other milestones belongs to another session (D5). */
@@ -393,7 +397,7 @@ function openspecStep({ active, statusOf, map, verifyOf, decisionsOf }) {
 export function format(s) {
   const lines = [...(s.track ? [`Track: ${s.track.id} ${s.track.title} (from ${s.track.source})`] : []), `Next: ${s.use}`, `  why:   ${s.reason}`, `  phase: ${s.phase}${s.owner ? ` (owner: ${s.owner})` : ''}`];
   if (s.after) lines.push(`  after: ${s.after}`);
-  if (s.unclosed) lines.push(`  close: ${s.unclosed}`);
+  for (const l of s.unclosed?.split('\n') ?? []) lines.push(`  close: ${l}`);
   if (s.prd) lines.push(`  prd:   ${s.prd}`);
   if (s.then) lines.push(`  then:  ${s.then}`);
   if (s.open) lines.push(`  open:  ${s.open}`);
@@ -555,8 +559,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const openspec = fs.existsSync(path.join(dir, 'openspec')) ? (openspecJson('list --json', dir) ?? { root: null, changes: [], unavailable: locate('openspec') ? 'failed' : 'missing' }) : { root: null, changes: [] };
   let docs = null;
   try { docs = docsLine(pageStatus(dir), pageStatus(dir, reportsPage(dir))); } catch { /* no docs reminder */ }
-  let u = null;
-  try { u = readUnclosed(dir); } catch { /* no close check */ }
+  let open = [];
+  try { open = unclosedAll(dir); } catch { /* no close check */ }
   let track = null, activeMilestones = [], headsTrack = null;
   try {
     const p = parseRoadmap(knowledgeDir(dir));
@@ -565,16 +569,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       // One active milestone and nothing remembered: today's behaviour (agent-tracks "nothing changes").
       track = t && t.source !== 'only active' ? t : null;
       headsTrack = t?.id ?? null;
-      if (u) u.milestones = p.milestones.filter(m => (m.links.changes ?? []).some(l => l === u.change || l === u.folder)).map(m => m.id);
+      for (const u of open) u.milestones = p.milestones.filter(m => (m.links.changes ?? []).some(l => l === u.change || l === u.folder)).map(m => m.id);
       activeMilestones = p.milestones.filter(m => m.status === 'active').map(m => ({ id: m.id, title: m.title }));
     }
   } catch { /* no roadmap */ }
   const map = laneMap(registry);
   const wts = worktreeState(dir);
+  const covered = lane(map, 'finish').owner ? open.filter(u => !otherTracks(u, { track, change })).map(u => u.change) : [];
   // The close step or line covers its change's worktree (spec: "Covered by the close step").
-  const wt = worktreeLine(u && lane(map, 'finish').owner && !otherTracks(u, { track, change }) ? { ...wts, worktrees: wts.worktrees.filter(w => w.name !== u.change) } : wts);
+  const wt = worktreeLine({ ...wts, worktrees: wts.worktrees.filter(w => !covered.includes(w.name)) });
   const conflicts = pageConflicts(conflictedFiles(dir), path.relative(dir, knowledgeDir(dir)).split(path.sep).join('/'), { hasDocs: fs.existsSync(path.join(knowledgeDir(dir), 'docs')) });
-  const s = suggest({ unclosed: u, conflicts, track, activeMilestones, health: healthDue(dir), worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
+  const s = suggest({ unclosed: open, conflicts, track, activeMilestones, health: healthDue(dir), worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return null; // folder names reach a shell string: kebab-case only
     const st = openspecJson(`status --change "${name}" --json`, dir);
     const files = planningFromFiles(path.join(dir, 'openspec', 'changes', name));

@@ -490,16 +490,17 @@ test('project-status: Forgotten close, Everything closed - one line while the la
   git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-q', '-m', 'a');
   git('worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
   const s = run(d, { git: GIT });
-  assert.equal(s.unclosed.change, 'add-x');
+  assert.equal(s.unclosed[0].change, 'add-x');
   assert.match(format(s), /\nNot closed: add-x is archived but not closed yet\. Left: remove its worktree\. Close it with \/kit:close add-x\n/);
   git('worktree', 'remove', '.claude/worktrees/add-x');
   const closed = run(d, { git: GIT });
-  assert.equal(closed.unclosed, null);
+  assert.deepEqual(closed.unclosed, []);
   assert.doesNotMatch(format(closed), /[Nn]ot closed/);
 });
 
 test('project-status: Archived in its worktree - the change is not listed as work under way too (verify C8)', () => {
-  const d = project({ 'README.md': '# Acme\n', '.gitignore': '.claude/worktrees/\n', 'openspec/changes/add-x/proposal.md': '# P\n', 'openspec/changes/add-x/tasks.md': '- [x] 1.1 a\n' });
+  const d = project({ 'README.md': '# Acme\n', '.gitignore': '.claude/worktrees/\n', 'openspec/changes/add-x/proposal.md': '# P\n', 'openspec/changes/add-x/tasks.md': '- [x] 1.1 a\n',
+    'knowledge/roadmaps/roadmap.md': '# Roadmap\n\n## North star\n\nV1.\n\n## Principles\n\n- The user decides.\n\n## Order\n\n- M1\n\n## Now\n\nWorking.\n\n## Waiting on you\n', 'knowledge/roadmaps/drift-log.md': '# Drift log\n', 'knowledge/roadmaps/milestones/m1-launch.md': '---\nid: M1\ntitle: Launch\nstatus: planned\n---\n\nA goal.\n\n## Tasks\n\n- [ ] T1 Try it\n' });
   const git = (cwd, ...a) => { const r = spawnSync(GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
   git(d, 'init', '-q', '-b', 'main'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'a');
   git(d, 'worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
@@ -508,7 +509,12 @@ test('project-status: Archived in its worktree - the change is not listed as wor
   fs.renameSync(path.join(wt, 'openspec/changes/add-x'), path.join(wt, 'openspec/changes/archive/2026-12-27-add-x'));
   git(wt, 'add', '-A'); git(wt, 'commit', '-q', '-m', 'archive');
   const s = run(d, { git: GIT });
-  assert.equal(s.unclosed.change, 'add-x');
+  assert.equal(s.unclosed[0].change, 'add-x');
   assert.deepEqual(s.handoff.underWay, []);
+  assert.doesNotMatch(format(s), /change add-x is under way/, 'verify C15');
   assert.doesNotMatch(format(s), /verify, then archive|Working on/);
+});
+
+test('verify C16: the status skill gives the name to use in the close command', () => {
+  assert.match(fs.readFileSync(new URL('../../plugins/kit/skills/status/SKILL.md', import.meta.url), 'utf8'), /\*\*Not closed:\*\*[^\n]*`\/kit:close <ref>`/);
 });

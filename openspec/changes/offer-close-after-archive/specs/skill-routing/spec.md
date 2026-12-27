@@ -43,6 +43,11 @@ When no change is active and the change archived last isn't closed yet, `/kit:ne
 - **WHEN** the user runs `/kit:next`
 - **THEN** the suggestion is `/kit:close add-x` with the commit named as left, and it says M14 T1 comes after
 
+#### Scenario: Older change archived in its worktree
+- **GIVEN** no other change is under way, `add-a` is archived in its own worktree while `main` still has it active, and a newer change is already closed
+- **WHEN** the user runs `/kit:next` from the main checkout
+- **THEN** the suggestion is `/kit:close add-a`, never to verify or archive it again, and after a no it is only a one-line reminder
+
 #### Scenario: Close comes before the PRD question
 - **GIVEN** `add-x` archived last and not closed, and its PRD still `Building`
 - **WHEN** the user runs `/kit:next`

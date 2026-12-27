@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { gate, reminder } from '../../plugins/kit/hooks/archive-gate.mjs';
+import { handle } from '../../plugins/kit/hooks/after-archive.mjs';
 import { addDecision, later } from '../../plugins/kit/scripts/decisions.mjs';
 import { runVerify, addFinding, addOverride } from '../../plugins/kit/scripts/verify.mjs';
 import { tmpDir } from '../../tools/test-root.mjs';
@@ -193,7 +194,7 @@ test('pass + 2 open decisions -> allowed, with a reminder; pass + 0 open -> no o
   assert.equal(reminder(bash('openspec archive add-x'), d), null, 'denied archives get no reminder');
   runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) });
   assert.equal(gate(bash('openspec archive add-x'), d), null);
-  assert.doesNotMatch(reminder(bash('openspec archive add-x'), d), /decisions still open/); // only the close suggestion (kit-close D3)
+  assert.equal(reminder(bash('openspec archive add-x'), d), null, 'nothing open: nothing to say before the archive');
   for (const t of ['a', 'b']) addDecision({ dir: d, change: 'add-x', kind: 'confirm', text: t, from: 'x' });
   later({ dir: d, change: 'add-x', id: 'D1' });
   assert.equal(gate(bash('openspec archive add-x'), d), null, 'open decisions never block');
@@ -205,45 +206,150 @@ test('pass + 2 open decisions -> allowed, with a reminder; pass + 0 open -> no o
   assert.match(j.hookSpecificOutput.additionalContext, /2 decisions still open/);
 });
 
-// kit-docs 5.1, kit-close 4.2 (spec: quality-gates "Docs page rebuild at archive"): the archive suggests /kit:close
+// offer-close-after-archive 1.2 (spec: quality-gates "Docs page rebuild at archive", "Close question only after a finished
+// archive"): once the change is archived, the agent is told to ask whether to close it now
 const passing = () => { const d = kitProject(); runVerify({ dir: d, change: 'add-x', registry: reg, run: () => ({ status: 0, out: '' }) }); return d; };
-test('quality-gates: Project with a docs page - the agent is told to suggest /kit:close, which rebuilds the docs page', () => {
-  const d = passing();
+let toolCall = 0;
+/** The hook around one command: before it, what it does to the folders (`act`), and after it. */
+function around(command, d, act = () => {}, { tool = 'Bash', cwd = d, root = d, after = 'PostToolUse' } = {}) {
+  const ev = { tool_name: tool, tool_input: { command }, cwd, tool_use_id: `toolu_test${process.pid}_${++toolCall}` };
+  const env = { CLAUDE_PROJECT_DIR: root };
+  assert.equal(handle({ ...ev, hook_event_name: 'PreToolUse' }, env), null, 'nothing is said before the command');
+  act();
+  return handle({ ...ev, hook_event_name: after }, env);
+}
+const moveIt = (d, date = '2026-12-27') => () => {
+  fs.mkdirSync(path.join(d, 'openspec/changes/archive'), { recursive: true });
+  fs.renameSync(path.join(d, 'openspec/changes/add-x'), path.join(d, `openspec/changes/archive/${date}-add-x`));
+};
+const CONFIG = 'schema: spec-driven\nlifecycle:\n  actions:\n    kit-close:\n      instructions: |\n        Run /kit:close.\n  triggers:\n    - on: change.archive.completed\n      action: kit-close\n      mode: suggest\n';
+
+test('quality-gates: Project with a docs page - after the archive the agent asks to close, which rebuilds the docs page', () => {
+  const d = kitProject();
   w(d, 'knowledge/docs/index.html', '<html></html>');
-  const r = reminder(bash('openspec archive add-x'), d);
-  assert.match(r, /suggest \/kit:close add-x to the user\. It rebuilds the docs page/);
-  assert.doesNotMatch(r, /docs\.mjs" build/);
+  const m = around('openspec archive add-x', d, moveIt(d));
+  assert.match(m, /"add-x" is archived now/);
+  assert.match(m, /ask once whether to close it now/);
+  assert.match(m, /On a yes, run \/kit:close add-x yourself/);
+  assert.match(m, /On a no, run `node ".*\/scripts\/close\.mjs" not-now --dir ".*" --change add-x`/);
+  assert.match(m, /rebuilds the docs page/);
 });
 
-test('quality-gates: Project without docs - /kit:close is suggested, with no docs page step', () => {
-  const d = passing();
-  const r = reminder(bash('openspec archive add-x'), d);
-  assert.match(r, /suggest \/kit:close add-x to the user\. It updates the roadmap/);
-  assert.doesNotMatch(r, /docs page/);
+test('quality-gates: Project without docs - the close question has no docs page step', () => {
+  const d = kitProject();
+  const m = around('openspec archive add-x', d, moveIt(d));
+  assert.match(m, /\/kit:close add-x/);
+  assert.doesNotMatch(m, /docs page|same question/);
 });
 
-test('quality-gates: Close action configured - suggest /kit:close only if the archive workflow did not offer it', () => {
-  const d = passing();
-  w(d, 'openspec/config.yaml', 'schema: spec-driven\nlifecycle:\n  actions:\n    kit-close:\n      instructions: |\n        Run /kit:close.\n  triggers:\n    - on: change.archive.completed\n      action: kit-close\n      mode: suggest\n');
-  const r = reminder(bash('openspec archive add-x'), d);
-  assert.match(r, /if OpenSpec's archive workflow didn't already offer the kit's close action, suggest \/kit:close add-x/);
+test('quality-gates: Close action configured - the archive workflow\'s own offer is the same question', () => {
+  const d = kitProject();
+  w(d, 'openspec/config.yaml', CONFIG);
+  assert.match(around('openspec archive add-x', d, moveIt(d)), /same question, so ask only once/);
 });
 
-test('kit-docs: pass + 2 open decisions + knowledge/docs -> both texts', () => {
+test('quality-gates: First step of the archive skill, Archive failed - nothing moved, so no close message', () => {
+  const d = kitProject();
+  assert.equal(around('openspec instructions archive --change add-x --json', d), null);
+  assert.equal(around('openspec archive add-x --yes', d, () => {}, { after: 'PostToolUseFailure' }), null);
+  w(d, 'openspec/changes/archive/2026-01-01-add-x/proposal.md', '# P\n');
+  assert.equal(around('mv "$ROOT" "$DIR/archive/2026-12-27-add-x" || true', d), null, 'an older archive of the same name');
+});
+
+test('quality-gates: Move written with variables - every way of writing the archive counts', () => {
+  for (const [c, tool] of [
+    ['mv "$ROOT" "$DIR/archive/2026-12-27-add-x"'],
+    ['mv "$ROOT" \\\n  "$DIR/archive/2026-12-27-add-x"'],
+    ['mv "$ROOT" "$DIR/archive/$(date +%F)-add-x"'],
+    ['if [ -e "$T" ]; then exit 1; else mv "$ROOT" "$DIR/archive/2026-12-27-add-x"; fi'],
+    ['git mv openspec/changes/add-x openspec/changes/archive/2026-12-27-add-x'],
+    ['openspec archive "$NAME" --yes'],
+    ['Move-Item -Destination "$dir\\archive\\2026-12-27-add-x" -Path $root', 'PowerShell'],
+  ]) { const d = kitProject(); assert.match(around(c, d, moveIt(d), { tool }) ?? '', /\/kit:close add-x/, c); }
+});
+
+test('quality-gates: Archive worked, a later part of the command failed - the close question still comes', () => {
+  const d = kitProject();
+  assert.match(around('openspec archive add-x --yes && npm test', d, moveIt(d), { after: 'PostToolUseFailure' }), /\/kit:close add-x/);
+});
+
+test('quality-gates: Reading the archive - reading, renaming or adding to an archived change sends nothing', () => {
+  const d = kitProject();
+  moveIt(d)();
+  const at = p => path.join(d, 'openspec/changes', p);
+  w(d, 'openspec/changes/add-y/proposal.md', '# P\n'); // something active, so the hook does look
+  assert.equal(around('ls openspec/changes/archive/2026-12-27-add-x', d), null);
+  assert.equal(around('openspec archive add-x --help', d), null);
+  assert.equal(around('mv "$NOTES" openspec/changes/archive/2026-12-27-add-x', d, () => w(d, 'openspec/changes/archive/2026-12-27-add-x/notes.md', 'n')), null);
+  assert.equal(around('mv "$D/archive/2026-12-27-add-x" "$D/archive/2026-12-28-add-x"', d, () => fs.renameSync(at('archive/2026-12-27-add-x'), at('archive/2026-12-28-add-x'))), null, 'a rename');
+  assert.equal(around('cp -r openspec/changes/add-y openspec/changes/archive/2026-12-28-add-y', d, () => fs.cpSync(at('add-y'), at('archive/2026-12-28-add-y'), { recursive: true })), null, 'a copy: still active');
+});
+
+test('after-archive: a merge back that brings the archive in is no new archive (this change\'s own name has "archive" in it)', () => {
+  const d = kitProject();
+  assert.equal(around('git merge --ff-only wt/offer-close-after-archive', d, moveIt(d)), null);
+  assert.equal(around('git -C . pull origin archive', kitProject()), null);
+});
+
+test('after-archive: a real archive next to a git command still counts (group 2 review)', () => {
+  for (const c of [
+    'openspec archive add-x --yes && git commit -m "archive add-x, ready to merge"',
+    'openspec archive add-x --yes && git checkout -b foo',
+    'mv "$ROOT" "$DIR/archive/2026-12-27-add-x"; git stash list',
+  ]) { const d = kitProject(); assert.match(around(c, d, moveIt(d)) ?? '', /\/kit:close add-x/, c); }
+});
+
+test('after-archive: another session\'s archive in its own worktree isn\'t reported here', () => {
+  const p = withWorktree();
+  assert.equal(around('grep -r archive docs', p.main, moveIt(p.wt)), null);
+  const q = withWorktree();
+  assert.match(around(`cd ${q.wt.replace(/\\/g, '/')} && mv "$ROOT" "$DIR/archive/2026-12-27-add-x"`, q.main, moveIt(q.wt)), /\/kit:close add-x/);
+});
+
+test('after-archive: silent outside kit projects, without a tool call ID and for other tools', () => {
+  const d = kitProject(false);
+  assert.equal(around('openspec archive add-x', d, moveIt(d)), null);
+  const e = kitProject();
+  const ev = { ...bash('openspec archive add-x'), cwd: e };
+  handle({ ...ev, hook_event_name: 'PreToolUse' }, {}); moveIt(e)();
+  assert.equal(handle({ ...ev, hook_event_name: 'PostToolUse' }, {}), null);
+  assert.equal(handle({ tool_name: 'Read', tool_input: { file_path: 'archive' }, tool_use_id: 'x', cwd: e, hook_event_name: 'PostToolUse' }, {}), null);
+  assert.equal(handle({ ...ev, tool_use_id: '../../x', hook_event_name: 'PreToolUse' }, {}), null, 'an ID that is not a plain name writes no file');
+});
+
+test('after-archive: a worktree archive is seen from a session in the worktree and from the main checkout', () => {
+  for (const from of ['wt', 'main']) {
+    const p = withWorktree();
+    const m = around('openspec archive add-x', p.wt, moveIt(p.wt), { cwd: p[from], root: p.main });
+    assert.equal((m.match(/is archived now/g) ?? []).length, 1, from);
+    assert.ok(m.includes(`--dir "${p.wt.replace(/\\/g, '/')}"`), from);
+  }
+});
+
+test('after-archive: through the hook itself, registered before and after the command, leaving no file behind', () => {
+  const d = kitProject();
+  const id = `toolu_test${process.pid}_run`;
+  const run = input => spawnSync(process.execPath, [path.join(hooks, 'after-archive.mjs')], { input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: d } });
+  const ev = { ...bash('openspec archive add-x'), cwd: d, tool_use_id: id };
+  assert.equal(run(JSON.stringify({ ...ev, hook_event_name: 'PreToolUse' })).stdout, '');
+  moveIt(d)();
+  const out = JSON.parse(run(JSON.stringify({ ...ev, hook_event_name: 'PostToolUse' })).stdout).hookSpecificOutput;
+  assert.equal(out.hookEventName, 'PostToolUse');
+  assert.match(out.additionalContext, /\/kit:close add-x/);
+  assert.equal(fs.readdirSync(os.tmpdir()).some(n => n.includes(id)), false);
+  const bad = run('not json');
+  assert.deepEqual([bad.stdout, bad.status], ['', 0], 'never breaks the session');
+  const cfg = JSON.parse(fs.readFileSync(path.join(hooks, 'hooks.json'), 'utf8')).hooks;
+  for (const e of ['PreToolUse', 'PostToolUse', 'PostToolUseFailure']) assert.ok(cfg[e].some(x => x.matcher === 'Bash|PowerShell' && x.hooks.some(h => /after-archive\.mjs/.test(h.command))), e);
+});
+
+test('quality-gates: the reminder before the archive no longer mentions close, and still names open decisions', () => {
   const d = passing();
   fs.mkdirSync(path.join(d, 'knowledge', 'docs'), { recursive: true });
   for (const t of ['a', 'b']) addDecision({ dir: d, change: 'add-x', kind: 'confirm', text: t, from: 'x' });
   const r = reminder(bash('openspec archive add-x'), d);
   assert.match(r, /2 decisions still open/);
-  assert.match(r, /docs page/);
-});
-
-test('C8: the archive reminder says the project uses the living docs, not that a page exists', () => {
-  const d = passing();
-  w(d, 'knowledge/docs/tools.md', '## x\n');
-  const r = reminder(bash('openspec archive add-x'), d);
-  assert.match(r, /uses the living docs/);
-  assert.doesNotMatch(r, /has a docs page/);
+  assert.doesNotMatch(r, /kit:close|docs page/);
 });
 
 // ---------- explore-stage 3.3: reminder hook (spec explore-record "Reminder when the next stage starts") ----------
@@ -260,7 +366,7 @@ test('L17: one shared "kit project" check and project-dir lookup for the hooks',
   assert.equal(projectDir({ cwd: '/from/event' }, { CLAUDE_PROJECT_DIR: '/from/env' }), '/from/env');
   assert.equal(projectDir({ cwd: '/from/event' }, {}), '/from/event');
   assert.equal(projectDir({}, {}), process.cwd());
-  for (const f of ['archive-gate.mjs', 'explore-reminder.mjs', 'tool-review-reminder.mjs']) {
+  for (const f of ['archive-gate.mjs', 'after-archive.mjs', 'explore-reminder.mjs', 'tool-review-reminder.mjs']) {
     const src = fs.readFileSync(path.join(hooks, f), 'utf8');
     assert.doesNotMatch(src, /CLAUDE_PROJECT_DIR \|\|/, `${f} uses projectDir()`);
     assert.doesNotMatch(src, /'kit\.json'/, `${f} uses isKitProject()`);
@@ -358,7 +464,7 @@ test('archive of a high-risk change without the OK: allowed, with an OK reminder
   assert.equal(gate(bash('openspec archive add-x'), d), null);
   assert.match(reminder(bash('openspec archive add-x'), d), /OK before merge isn't recorded yet .*the archive is not blocked/);
   setOk({ dir: d, change: 'add-x' });
-  assert.doesNotMatch(reminder(bash('openspec archive add-x'), d), /OK before merge/);
+  assert.doesNotMatch(reminder(bash('openspec archive add-x'), d) ?? '', /OK before merge/);
 });
 
 // build-safeguards 4.3 (spec: tool-review "Review reminder at session start")

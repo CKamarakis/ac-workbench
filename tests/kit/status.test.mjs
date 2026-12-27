@@ -482,3 +482,18 @@ test('change with every task done: "0 of 14 tasks open" and "tasks done: verify,
   assert.deepEqual([r.left, r.status], ['0 of 14 tasks open', 'tasks done: verify, then archive']);
   assert.match(format(s), /0 of 14 tasks open/);
 });
+
+// ---------- offer-close-after-archive 2.5 (spec: project-status "Unclosed change in status") ----------
+test('project-status: Forgotten close, Everything closed - one line while the last archived change isn\'t closed, none after', () => {
+  const d = project({ 'README.md': '# Acme\n', '.gitignore': '.claude/worktrees/\n', 'openspec/changes/archive/2026-10-16-add-x/proposal.md': '# P\n' });
+  const git = (...a) => { const r = spawnSync(GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: d, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
+  git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-q', '-m', 'a');
+  git('worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
+  const s = run(d, { git: GIT });
+  assert.equal(s.unclosed.change, 'add-x');
+  assert.match(format(s), /\nNot closed: add-x is archived but not closed yet\. Left: remove its worktree\. Close it with \/kit:close add-x\n/);
+  git('worktree', 'remove', '.claude/worktrees/add-x');
+  const closed = run(d, { git: GIT });
+  assert.equal(closed.unclosed, null);
+  assert.doesNotMatch(format(closed), /[Nn]ot closed/);
+});

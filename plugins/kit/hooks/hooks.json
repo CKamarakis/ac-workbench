@@ -1,5 +1,5 @@
 {
-  "description": "Kit hooks (inert outside kit projects): archive gate; reminder to save an explore record before the next stage; tool review reminder (kit repo only).",
+  "description": "Kit hooks (inert outside kit projects): archive gate; question to close a change once it is archived; reminder to save an explore record before the next stage; tool review reminder (kit repo only).",
   "hooks": {
     "SessionStart": [
       {
@@ -19,6 +19,35 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/archive-gate.mjs\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/after-archive.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/after-archive.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/after-archive.mjs\"",
             "timeout": 15
           }
         ]

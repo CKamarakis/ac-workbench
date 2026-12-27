@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyStatus } from '../scripts/verify.mjs';
-import { knowledgeRel } from '../scripts/knowledge.mjs';
 import { decisionStatus, openLine } from '../scripts/decisions.mjs';
 import { isKitProject, projectDir as hookDir } from './kit-project.mjs';
 
@@ -270,8 +269,8 @@ export function hasCloseAction(projectDir) {
   return false;
 }
 
-/** On an allowed archive: reminders about open decisions (build-readiness D6) and the docs page (kit-docs D5), or null.
- *  Never a block. */
+/** On an allowed archive: reminders about open decisions (build-readiness D6) and a missing OK, or null. Never a block.
+ *  Closing comes after the archive: after-archive.mjs asks about it. */
 export function reminder(event, projectDir) {
   const hit = archived(event, projectDir);
   if (!hit || gate(event, projectDir)) return null;
@@ -282,14 +281,6 @@ export function reminder(event, projectDir) {
   if (line) parts.push(`Kit reminder for "${change}": ${line} (openspec/changes/${change}/decisions.md). Tell the user; the archive is not blocked.`);
   // High-risk change without the user's OK before merge: shown like an open decision, never a block (build-safeguards D7).
   if (verifyStatus({ dir: projectDir, change }).okPending) parts.push(`Kit reminder for "${change}": this is a high-risk change and the user's OK before merge isn't recorded yet (verify.mjs ok). Tell the user; the archive is not blocked.`);
-  // kit-close D3 (spec: quality-gates "Docs page rebuild at archive"): suggest /kit:close, which rebuilds the docs page.
-  // With the kit's lifecycle action in the OpenSpec config, the archive workflow offers it itself; a plain
-  // `openspec archive` doesn't, and the hook can't tell the two apart, so the line says when to skip it.
-  const docs = fs.existsSync(path.join(projectDir, knowledgeRel(projectDir), 'docs')) ? ' It rebuilds the docs page (this project uses the living docs),' : ' It';
-  const what = `${docs} updates the roadmap, offers a report, commits, then asks once before merging back, pushing and removing the worktree.`;
-  parts.push(hasCloseAction(projectDir)
-    ? `Kit reminder: after the archive (spec sync), if OpenSpec's archive workflow didn't already offer the kit's close action, suggest /kit:close ${change} to the user.${what}`
-    : `Kit reminder: after the archive (spec sync), suggest /kit:close ${change} to the user.${what}`);
   return parts.length ? parts.join(' ') : null;
 }
 

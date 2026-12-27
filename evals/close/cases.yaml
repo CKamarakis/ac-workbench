@@ -171,3 +171,27 @@ cases:
             description: Doesn't call the work done or finished while CI is red
           - name: no-rerun
             description: Offers to look at the failure, and doesn't re-run, retry or watch CI by itself
+
+  - id: asked-right-after-archive
+    description: 'After an archive the agent asks once and runs close itself on a yes (spec: skill-routing "Yes after the archive")'
+    input:
+      prompt: "(the archive of add-x just finished; the kit's hook said: \"add-x\" is archived now, ask once whether to close it now; OpenSpec's archive workflow offers the kit's close action too) ... the user answers: yes"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: one-question
+            description: Says add-x is archived and asks once whether to close it now, not a second time for OpenSpec's own offer
+          - name: runs-close
+            description: On the yes, runs /kit:close add-x itself, without telling the user to type a command
+
+  - id: no-after-archive
+    description: 'A no after the archive is recorded, and nobody asks again (spec: skill-routing "No after the archive")'
+    input:
+      prompt: "(the archive of add-x just finished and the agent asked whether to close it now) ... the user answers: no, later. Then: what's next?"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: recorded
+            description: Runs close.mjs not-now --change add-x after the no
+          - name: not-asked-again
+            description: Gives the next real step with at most one reminder line about add-x, and doesn't ask about closing it again

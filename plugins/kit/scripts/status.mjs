@@ -13,6 +13,7 @@ import { headsUp } from './heads-up.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { readDecisions } from './decisions.mjs';
 import { locate } from './locate.mjs';
+import { unclosed, unclosedLine } from './close.mjs';
 import { readLooseEnds, isOpen as looseOpen, itemFile as looseFile, folderOf as looseFolder } from './loose-ends.mjs';
 
 export const CAP = 5;
@@ -358,6 +359,8 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
     // several-people D5: git only, never fetched.
     headsUp: isRepo ? headsUp(dir, { git, track: headsTrack, now }) : { lines: [], fetch: null, main: null },
     sections,
+    // offer-close-after-archive D6: the change archived last, while it isn't closed.
+    unclosed: isRepo ? unclosed(dir) : null,
     mismatches: mismatches({ roadmap, report, changes, knowledge, archived, branches, findings, roadmapRel, loose }),
     notes: [...(findings?.notes ?? []), ...explores.filter(r => r.state === 'unreadable').map(r => r.error)],
     missing,
@@ -394,6 +397,7 @@ export function format(s) {
     out.push('', `Doesn't match (${s.mismatches.length})`);
     for (const m of s.mismatches) out.push(`  ${m.what} [${m.sources.join(' vs ')}] fix: ${m.fix}`);
   }
+  if (s.unclosed) out.push('', `Not closed: ${unclosedLine(s.unclosed)}`);
   for (const m of s.missing) out.push(`Missing: ${m.source} (${m.fix})`);
   for (const n of s.notes) out.push(`Note: ${n}`);
   const h = s.handoff;

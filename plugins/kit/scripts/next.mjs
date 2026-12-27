@@ -18,6 +18,7 @@ import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { parseRoadmap, reportRoadmap, archivedNames, resolveTrack } from './roadmap.mjs';
 import { jsonFromOutput } from './json-output.mjs';
 import { headsUp } from './heads-up.mjs';
+import { unclosed as readUnclosed, unclosedLine, leftText } from './close.mjs';
 
 const lane = (map, phase) => map.lanes.find(l => l.phase === phase) ?? { phase, owner: null, alternatives: [] };
 // The command a reason names for a phase: its lane owner's, not a hard-coded one; null when no tool owns it, and the
@@ -175,7 +176,27 @@ export function oldSkillsLine(layout) {
  *   statusOf: name -> { artifacts: [{ id, status }], isPlanningComplete }               (openspec status --json)
  *   map: laneMap(registry)
  */
-export function suggest({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null, track = null, activeMilestones = [], health = null, conflicts = [] }) {
+export function suggest({ unclosed = null, ...input }) {
+  if (!unclosed || otherTracks(unclosed, input) || !lane(input.map, 'finish').owner) return suggestStep(input);
+  const { openspec, track = null, change = null, explore = null } = input;
+  const named = change === unclosed.change && (unclosed.inWorktree || !(openspec?.changes ?? []).some(c => c.name === change));
+  // Archived in its worktree, a change is still active in the main checkout: it's this one, not work under way.
+  const changes = (openspec?.changes ?? []).filter(c => !unclosed.inWorktree || c.name !== unclosed.change);
+  const s = suggestStep({ ...input, change: named ? null : change, openspec: openspec?.changes ? { ...openspec, changes } : openspec });
+  if (['setup', 'rebuild'].includes(s.phase)) return s;
+  const active = changes.filter(c => c.status !== 'archived' && (track?.kind !== 'milestone' || change || (track.changes ?? []).includes(c.name)));
+  if (!named && (unclosed.declined || active.length || explore || s.use === 'pick a track')) return { ...s, unclosed: unclosedLine(unclosed) };
+  // The step it would have been comes after; only the reminder lines ride along.
+  const keep = Object.fromEntries(['track', 'questions', 'waiting', 'archived', 'docs', 'worktree', 'health', 'oldSkills', 'warnings'].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
+  const close = step(input.map, 'finish', `${unclosed.change} was archived but isn't closed yet. Left: ${leftText(unclosed)}.`, { change: unclosed.change });
+  return { ...close, use: `${close.use} ${unclosed.change}`, ...keep, after: s.reason };
+}
+
+/** On a milestone track, an unclosed change linked only to other milestones belongs to another session (D5). */
+const otherTracks = (u, { track = null, change = null }) => track?.kind === 'milestone' && !change && (u.milestones ?? []).length > 0 && !u.milestones.includes(track.id);
+
+/** The step without the close check. */
+function suggestStep({ openspec, statusOf, map, knowledge = null, changedSince, verifyOf = () => null, decisionsOf = () => null, docs = null, archived = null, change = null, loose = [], looseWarning = null, explores = [], explore = null, roadmap = null, worktree = null, oldSkills = null, track = null, activeMilestones = [], health = null, conflicts = [] }) {
   // several-people D6: a generated page in a merge conflict is rebuilt, never merged by hand. It comes first.
   if (conflicts.length) {
     const c = conflicts[0];
@@ -369,6 +390,8 @@ function openspecStep({ active, statusOf, map, verifyOf, decisionsOf }) {
 
 export function format(s) {
   const lines = [...(s.track ? [`Track: ${s.track.id} ${s.track.title} (from ${s.track.source})`] : []), `Next: ${s.use}`, `  why:   ${s.reason}`, `  phase: ${s.phase}${s.owner ? ` (owner: ${s.owner})` : ''}`];
+  if (s.after) lines.push(`  after: ${s.after}`);
+  if (s.unclosed) lines.push(`  close: ${s.unclosed}`);
   if (s.prd) lines.push(`  prd:   ${s.prd}`);
   if (s.then) lines.push(`  then:  ${s.then}`);
   if (s.open) lines.push(`  open:  ${s.open}`);
@@ -530,6 +553,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const openspec = fs.existsSync(path.join(dir, 'openspec')) ? (openspecJson('list --json', dir) ?? { root: null, changes: [], unavailable: locate('openspec') ? 'failed' : 'missing' }) : { root: null, changes: [] };
   let docs = null;
   try { docs = docsLine(pageStatus(dir), pageStatus(dir, reportsPage(dir))); } catch { /* no docs reminder */ }
+  let u = null;
+  try { u = readUnclosed(dir); } catch { /* no close check */ }
   let track = null, activeMilestones = [], headsTrack = null;
   try {
     const p = parseRoadmap(knowledgeDir(dir));
@@ -538,18 +563,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       // One active milestone and nothing remembered: today's behaviour (agent-tracks "nothing changes").
       track = t && t.source !== 'only active' ? t : null;
       headsTrack = t?.id ?? null;
+      if (u) u.milestones = p.milestones.filter(m => (m.links.changes ?? []).some(l => l === u.change || l === u.folder)).map(m => m.id);
       activeMilestones = p.milestones.filter(m => m.status === 'active').map(m => ({ id: m.id, title: m.title }));
     }
   } catch { /* no roadmap */ }
+  const map = laneMap(registry);
   const wts = worktreeState(dir);
-  const wt = worktreeLine(wts);
+  // The close step or line covers its change's worktree (spec: "Covered by the close step").
+  const wt = worktreeLine(u && lane(map, 'finish').owner && !otherTracks(u, { track, change }) ? { ...wts, worktrees: wts.worktrees.filter(w => w.name !== u.change) } : wts);
   const conflicts = pageConflicts(conflictedFiles(dir), path.relative(dir, knowledgeDir(dir)).split(path.sep).join('/'), { hasDocs: fs.existsSync(path.join(knowledgeDir(dir), 'docs')) });
-  const s = suggest({ conflicts, track, activeMilestones, health: healthDue(dir), worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
+  const s = suggest({ unclosed: u, conflicts, track, activeMilestones, health: healthDue(dir), worktree: wt?.line ?? null, oldSkills: openspec?.root ? oldSkillsLine(openspecLayout(dir)) : null, openspec, statusOf: name => {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return null; // folder names reach a shell string: kebab-case only
     const st = openspecJson(`status --change "${name}" --json`, dir);
     const files = planningFromFiles(path.join(dir, 'openspec', 'changes', name));
     return st ? { ...st, files } : { isPlanningComplete: files.complete, files }; // status failed: the files decide
-  }, map: laneMap(registry), knowledge: readKnowledge(dir), changedSince: gitChangedSince(dir), verifyOf: name => { try { return verifyStatus({ dir, change: name }).status; } catch { return null; } }, decisionsOf: name => decisionStatus({ dir, change: name }), docs, archived: archivedOpen(dir), change, ...looseFor(dir), explores: (() => { try { return listRecords(dir); } catch { return []; } })(), explore, roadmap: (() => { try { const p = parseRoadmap(knowledgeDir(dir)); return p.exists ? reportRoadmap(p, undefined, { archived: archivedNames(dir) }) : null; } catch { return null; } })() });
+  }, map, knowledge: readKnowledge(dir), changedSince: gitChangedSince(dir), verifyOf: name => { try { return verifyStatus({ dir, change: name }).status; } catch { return null; } }, decisionsOf: name => decisionStatus({ dir, change: name }), docs, archived: archivedOpen(dir), change, ...looseFor(dir), explores: (() => { try { return listRecords(dir); } catch { return []; } })(), explore, roadmap: (() => { try { const p = parseRoadmap(knowledgeDir(dir)); return p.exists ? reportRoadmap(p, undefined, { archived: archivedNames(dir) }) : null; } catch { return null; } })() });
   try { const h = headsUp(dir, { track: headsTrack }); if (h.lines.length) s.headsUp = h.lines; if (h.fetch) s.fetchHint = h.fetch; } catch { /* no heads-up */ }
   console.log(args.includes('--json') ? JSON.stringify(s, null, 2) : format(s));
   if (wt && s.worktree) wts.remember(wt.names);

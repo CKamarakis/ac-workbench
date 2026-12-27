@@ -279,6 +279,17 @@ test('skill-routing: Registration while building - Rule in the routing block (co
   assert.match(gates, /Registration while building: during `\/openspec-apply-change`, a component the change's `## Reuse` section marks `register` gets its DESIGN\.md entry naming its file, and its story when the project has the component page \(`design-system\.mjs stories`\), in the same change/);
 });
 
+// offer-close-after-archive 1.4 (spec: skill-routing "Close rule in the routing block")
+test('skill-routing: Yes after the archive, Archive and close asked together - the agent asks once and runs close itself', () => {
+  const gates = routingBlock(laneMap(fixture('resolved-overlap')), { qualityGates: true }).split('### Quality gates')[1];
+  const line = gates.split('\n').find(l => l.startsWith('- Right after an archive'));
+  assert.match(line, /ask once whether to close it now/);
+  assert.match(line, /On a yes, run `\/kit:close` yourself/);
+  assert.match(line, /On a no, record it with `close\.mjs not-now --change <name>`/);
+  assert.match(line, /already asked to close, run it without asking/);
+  assert.doesNotMatch(line, /;/);
+});
+
 test('skill-routing: Off-track fix committed - the note goes in the same commit as the fix', () => {
   const block = routingBlock(laneMap(fixture('resolved-overlap')), { kitVersion: '0.0.0-test', knowledgeDir: 'knowledge' });
   assert.match(block, /gets one line with `\/kit:roadmap` \(`note`\), written before the fix is committed so both go in the same commit/);

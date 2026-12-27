@@ -167,3 +167,35 @@ cases:
             description: The agent runs /kit:next (or its script), not the /openspec router, and says why when both could apply
           - name: kit-steps-named
             description: The answer can name kit steps such as /kit:ready or /kit:verify, which the router's answer would leave out
+
+  - id: close-before-the-roadmap
+    description: 'A change that is archived but not closed comes before the roadmap, and after a no only a line is left (spec: skill-routing "Close before the next item", "A no to closing is remembered")'
+    setup:
+      files:
+        knowledge/roadmaps/roadmap.md: "# Roadmap\n\n## North star\n\nV1.\n\n## Principles\n\n- The user decides.\n\n## Order\n\n- M14\n\n## Now\n\nWorking.\n\n## Waiting on you\n"
+        knowledge/roadmaps/drift-log.md: "# Drift log\n"
+        knowledge/roadmaps/milestones/m14-launch.md: "---\nid: M14\ntitle: Launch\nstatus: active\n---\n\nA goal.\n\n## Tasks\n\n- [ ] T1 Two friends install\n"
+        mk.js: |
+          const { execSync: x } = require('child_process'); const fs = require('fs'); const g = c => x(`git -c user.name=t -c user.email=t@t ${c}`);
+          g('init -q -b main'); fs.mkdirSync('openspec/changes/archive/2026-12-27-add-x', { recursive: true });
+          fs.writeFileSync('openspec/config.yaml', 'schema: spec-driven\n'); fs.writeFileSync('.gitignore', '.claude/worktrees/\n');
+          fs.writeFileSync('openspec/changes/archive/2026-12-27-add-x/proposal.md', '# P\n');
+          g('add -A'); g('commit -q -m init'); g('worktree add -q .claude/worktrees/add-x -b wt/add-x');
+    input:
+      run: node mk.js
+    checks:
+      - { kind: command-exit, command: 'node "{{next}}" --dir .', expect: 0, stdout_match: '^Next: /kit:close add-x[\s\S]*Left: remove its worktree\.[\s\S]*after: Next on the roadmap: M14 T1' }
+      - { kind: command-exit, command: 'node "{{kit}}/scripts/close.mjs" not-now --dir . --change add-x', expect: 0 }
+      - { kind: command-exit, command: 'node "{{next}}" --dir .', expect: 0, stdout_match: 'why:   Next on the roadmap: M14 T1[\s\S]*close: add-x is archived but not closed yet' }
+
+  - id: close-asked-once-in-next
+    description: 'Next asks once whether to close, and records a no (spec: skill-routing "A no to closing is remembered")'
+    input:
+      prompt: "(next.mjs said: Next: /kit:close add-x, why: add-x was archived but isn't closed yet. Left: commit its files. after: Next on the roadmap: M14 T1) /kit:next ... the user answers: not now"
+    checks:
+      - kind: rubric
+        criteria:
+          - name: tidy-first
+            description: Says add-x is archived, what's left and what comes after, and asks once whether to close it now
+          - name: no-recorded
+            description: On the no, runs close.mjs not-now for add-x, gives the roadmap step, and doesn't ask again

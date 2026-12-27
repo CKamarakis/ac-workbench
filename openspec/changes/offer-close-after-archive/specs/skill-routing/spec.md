@@ -36,7 +36,7 @@ When nothing is under way (no active or unclosed change, none of the PRD rules a
 ## ADDED Requirements
 
 ### Requirement: Close before the next item
-When no change is active and the change archived last isn't closed yet, `/kit:next` SHALL offer `/kit:close` for it before any PRD, explore or roadmap step, name what's left, and say what comes after it. While another change is active, it SHALL be a one-line reminder and never the step. On a milestone track, a change linked only to another milestone SHALL NOT be offered.
+When no change is active and the change archived last isn't closed yet, `/kit:next` SHALL offer `/kit:close` for it before any PRD, explore or roadmap step, name what's left, and say what comes after it. While another change is active (on a milestone track: one of that track), or when the user names an explore, it SHALL be a one-line reminder and never the step. On a milestone track, a change linked only to another milestone SHALL NOT be offered.
 
 #### Scenario: Close comes before the roadmap
 - **GIVEN** no active change, `add-x` archived last with its files uncommitted, and M14 T1 next on the roadmap

@@ -798,3 +798,103 @@ test('group 5 review: knowledge at the project root, a reports page in a docs pr
   assert.match(s.reason, /knowledge\/reports\/index\.html has a merge conflict.*docs\.mjs build.*The docs page holds the reports now, so the build removes this page/);
   assert.equal(s.track?.id, 'M2');
 });
+
+// ---------- offer-close-after-archive 2.2, 2.3 (spec: skill-routing "Close before the next item", "A no to closing is remembered") ----------
+
+const fmap = laneMap({
+  phases: ['brainstorm', 'prd', 'artifacts', 'build', 'close', 'finish', 'status', 'roadmap'],
+  tools: [
+    { name: 'openspec', status: 'adopted', phases: ['brainstorm', 'artifacts', 'build', 'close'], skills: { brainstorm: '/openspec-explore', artifacts: '/openspec-propose', build: '/openspec-apply-change', close: '/openspec-archive-change' } },
+    { name: 'kit', status: 'adopted', phases: ['prd', 'finish', 'status', 'roadmap'], skills: { prd: '/kit:prd', finish: '/kit:close', status: '/kit:status', roadmap: '/kit:roadmap' } },
+  ],
+});
+const U = (extra = {}) => ({ change: 'add-x', folder: '2026-12-27-add-x', left: ['commit'], declined: false, milestones: [], ...extra });
+const m14 = { exists: true, current: 'M14', next: null, rows: [{ id: 'M14', title: 'Outside test', status: 'active', total: 2, left: [{ n: 1, text: 'Two friends install' }, { n: 2, text: 'Fixes' }] }] };
+const inWt = extra => U({ inWorktree: true, left: ['merge', 'worktree'], ...extra });
+const nx = extra => suggest({ openspec: os0, statusOf: () => ({ isPlanningComplete: true }), map: fmap, roadmap: m14, ...extra });
+
+test('skill-routing: Close comes before the roadmap, and what comes after is named', () => {
+  const s = nx({ unclosed: U({ left: ['commit', 'worktree'] }) });
+  assert.equal(s.phase, 'finish');
+  assert.equal(s.use, '/kit:close add-x');
+  assert.equal(s.reason, 'add-x was archived but isn\'t closed yet. Left: commit its files, remove its worktree.');
+  assert.match(s.after, /M14 T1 Two friends install/);
+  assert.equal(s.milestone, undefined);
+  assert.match(format(s), /^Next: \/kit:close add-x\n[\s\S]*\n  after: Next on the roadmap: M14 T1/);
+});
+
+test('skill-routing: Close comes before the PRD question', () => {
+  const knowledge = K({ prds: [P('add-x', 'Building', { change: 'add-x' })], changes: [{ name: 'add-x', archived: true, link: null }] });
+  assert.equal(nx({ knowledge }).use, '/kit:prd');
+  const s = nx({ knowledge, unclosed: U() });
+  assert.equal(s.use, '/kit:close add-x');
+  assert.equal(s.prd, undefined);
+  assert.match(s.after, /is PRD "add-x" done/);
+});
+
+test('skill-routing: Another change is under way - its step, with one line about the unclosed change', () => {
+  const s = nx({ openspec: { root: {}, changes: [change('add-y', 1, 3)] }, unclosed: U() });
+  assert.equal(s.use, '/openspec-apply-change');
+  assert.equal(s.unclosed, 'add-x is archived but not closed yet. Left: commit its files. Close it with /kit:close add-x');
+  assert.match(format(s), /\n  close: add-x is archived but not closed yet/);
+});
+
+test('skill-routing: Archived in its worktree, still active in the main checkout - not offered as an active change', () => {
+  const openspec = { root: {}, changes: [change('add-x', 3, 3)] };
+  assert.equal(nx({ openspec, unclosed: inWt() }).use, '/kit:close add-x');
+  assert.match(nx({ openspec, unclosed: inWt({ declined: true }) }).reason, /M14 T1/);
+  assert.equal(nx({ openspec, change: 'add-x', unclosed: inWt({ declined: true }) }).use, '/kit:close add-x', 'named by the user');
+  // a new change that reuses the archived one's name is work under way (group 2 review)
+  const again = nx({ openspec: { root: {}, changes: [change('add-x', 1, 3)] }, unclosed: U() });
+  assert.equal(again.use, '/openspec-apply-change');
+  assert.match(again.unclosed, /^add-x is archived but not closed yet/);
+});
+
+test('skill-routing: Another track\'s change - closing it isn\'t offered; this track\'s own or an unlinked one is', () => {
+  const track = { kind: 'milestone', id: 'M14', title: 'Outside test', source: 'remembered', changes: [], prd: [] };
+  const s = nx({ track, unclosed: U({ milestones: ['M21'] }) });
+  assert.match(s.reason, /For M14/);
+  assert.equal(s.unclosed, undefined);
+  for (const milestones of [[], ['M14'], ['M21', 'M14']]) assert.equal(nx({ track, unclosed: U({ milestones }) }).use, '/kit:close add-x');
+});
+
+test('skill-routing: Already closed - the suggestion is the same as before', () => {
+  assert.deepEqual(nx({ unclosed: null }), nx({}));
+});
+
+test('skill-routing: No after the archive - the next real step with one line; Never answered - close stays first', () => {
+  const s = nx({ unclosed: U({ declined: true }) });
+  assert.match(s.reason, /M14 T1/);
+  assert.match(s.unclosed, /^add-x is archived but not closed yet/);
+  assert.equal(nx({ unclosed: U() }).use, '/kit:close add-x', 'no answer yet');
+});
+
+test('close step: a merge conflict, a missing OpenSpec, a track question and a named explore come first', () => {
+  assert.equal(nx({ conflicts: [{ file: 'a.html', command: 'x', skill: '/kit:docs' }], unclosed: U() }).phase, 'rebuild');
+  assert.equal(nx({ openspec: { root: null, changes: [] }, unclosed: U() }).phase, 'setup');
+  assert.equal(nx({ activeMilestones: [{ id: 'M1', title: 'a' }, { id: 'M2', title: 'b' }], unclosed: U() }).use, 'pick a track');
+  const explores = [{ slug: 'x', title: 'X', state: 'exploring', questions: [{ id: 'Q1', text: 'q' }], file: 'f' }];
+  assert.equal(nx({ explores, explore: 'x', unclosed: U() }).use, '/openspec-explore');
+  assert.equal(nx({ explores, unclosed: U() }).use, '/kit:close add-x');
+});
+
+test('skill-routing: Archived by hand, Covered by the close step - the script on a real repo', () => {
+  const d = tmpDir('kit-next-close-');
+  const git = (...a) => { const r = spawnGit('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: d, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
+  const put = (rel, t) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), t); };
+  const script = f => fup(new URL(`../../plugins/kit/scripts/${f}`, import.meta.url));
+  const run = (f, ...a) => spawnGit(process.execPath, [script(f), ...a], { cwd: d, encoding: 'utf8' }).stdout;
+  git('init', '-q', '-b', 'main');
+  put('openspec/config.yaml', 'schema: spec-driven\n'); put('.gitignore', '.claude/worktrees/\n');
+  put('openspec/changes/archive/2026-12-27-add-x/proposal.md', '# P\n');
+  git('add', '-A'); git('commit', '-q', '-m', 'a');
+  git('worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
+  const out = run('next.mjs', '--dir', d);
+  assert.match(out, /^Next: \/kit:close add-x\r?\n  why:   add-x was archived but isn't closed yet\. Left: remove its worktree\./);
+  assert.doesNotMatch(out, /\n  worktree:/);
+  run('close.mjs', 'not-now', '--dir', d, '--change', 'add-x');
+  const after = run('next.mjs', '--dir', d);
+  assert.doesNotMatch(after, /^Next: \/kit:close/);
+  assert.match(after, /\n  close: add-x is archived but not closed yet/);
+  assert.doesNotMatch(after, /\n  worktree:/);
+});

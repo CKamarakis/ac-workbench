@@ -23,7 +23,7 @@ In a kit project, once a change has been archived, the kit SHALL tell the agent 
 ## ADDED Requirements
 
 ### Requirement: Close question only after a finished archive
-The close message SHALL be sent only when the change is in the archive folder and no longer active. It SHALL also be sent when the archive was a folder move whose source is written with variables, as long as the target names the archived folder.
+The close message SHALL be sent only when the command moved the change from active to archived, however the command is written, and also when a later part of the same command failed.
 
 #### Scenario: First step of the archive skill
 - **WHEN** the agent runs `openspec instructions archive --change add-x` and `add-x` is still active
@@ -36,6 +36,15 @@ The close message SHALL be sent only when the change is in the archive folder an
 #### Scenario: Move written with variables
 - **WHEN** the agent runs `mv "$ROOT" "$DIR/archive/2026-12-27-add-x"` and `add-x` is now archived
 - **THEN** the agent is told to ask whether to close `add-x` now
+
+#### Scenario: Archive worked, a later part of the command failed
+- **WHEN** the agent runs `openspec archive add-x --yes && npm test`, `add-x` is archived and the tests fail
+- **THEN** the agent is told to ask whether to close `add-x` now
+
+#### Scenario: Merge back brings the archive in
+- **GIVEN** `add-x` was archived in its worktree
+- **WHEN** the agent merges that branch into the main checkout
+- **THEN** no close message is sent
 
 #### Scenario: Reading the archive
 - **WHEN** the agent lists or reads `openspec/changes/archive/2026-12-27-add-x`

@@ -24,11 +24,12 @@ Checked in the Claude Code hooks reference (https://code.claude.com/docs/en/hook
 
 ## Decisions
 
-**D1. A PostToolUse hook sends the close message.** It looks at the result on disk: the change named in the command is now under `changes/archive/` and no longer active. The archive skill's first step leaves the change active, so it stays silent there. The close part leaves `archive-gate.mjs`. Its reminders about open decisions and the user's OK stay, since they matter before the archive.
+**D1. A hook compares the folders before and after the command.** Before a command that mentions "archive", it notes which changes are active. Afterwards, a change that went from active to archived is the one just archived, and only then the message is sent. It runs on PreToolUse, PostToolUse and PostToolUseFailure, so an archive that worked inside a command that later failed counts too. The close part leaves `archive-gate.mjs`. Its reminders about open decisions and the user's OK stay, since they matter before the archive.
 - Alternative: only reword today's message. Rejected, because it would still be sent before the archive and miss moves written with variables.
 - Alternative: a Stop hook that holds the agent until it asks. Rejected as too heavy for a suggestion.
 
-**D2. Names are also read from the move's target.** For a move command, a `<date>-<name>` folder under `archive/` in the target counts, so variables in the source don't hide it. The folder must exist and the change must not be active. Listing or reading an archived folder never counts.
+**D2. The command's text decides nothing about the change.** The first build read the change name from the text of the command. The group 1 review found seven ways that goes wrong (line breaks, `cd`, notes that quote a command, renames, older archives with the same name). Comparing folders has none of them. The text is used only to skip commands that don't mention an archive, and git commands that bring in an archive made elsewhere, such as the merge back.
+- The note waits in the system temp folder under the tool call's ID while the command runs, and is removed after it. One left by a command that never ran is removed after a day.
 
 **D3. The message asks for one question, then action.** It tells the agent to end its reply by asking whether to close the change now, and to run `/kit:close <change>` itself on a yes. When OpenSpec's after-archive action asks the same thing, that is the one question. When the user already asked to close, the agent runs it without asking.
 
@@ -41,6 +42,8 @@ Checked in the Claude Code hooks reference (https://code.claude.com/docs/en/hook
 | worktree | its own worktree is still there |
 
 - It is narrower than `facts().left` on purpose. That list counts any uncommitted roadmap, docs or spec file, so an ordinary roadmap edit would look like an unclosed change. It also falls back to the worktree the session is in, which may belong to other work.
+- "Its own" worktree is one named after the change, or one that holds its archive while the main checkout doesn't have it yet. A worktree with another name is no longer recognised once it's merged back.
+- On the same date, an uncommitted archive counts as the last one, then the most recent commit.
 - Push alone is left out (user decision). A branch that isn't merged back counts, pushed or not (D8).
 - No git, or a git error, gives nothing left.
 
@@ -54,7 +57,7 @@ merge conflict in a generated page
         -> PRD question -> explores -> roadmap
 ```
 
-The reason also names what comes after, so the user still sees where the roadmap goes. On a milestone track, a change linked to another milestone is not offered. The leftover-worktree line is left out when the close step or line already covers that worktree.
+The reason also names what comes after, so the user still sees where the roadmap goes. On a milestone track, a change linked to another milestone is not offered, and changes under way on other tracks don't hold the close step back: they belong to other sessions. When the user names an explore (`--explore`), that explore is the step and close is the line. When the user names the unclosed change itself (`--change`), close is the step, also after a no: they asked about it. The leftover-worktree line is left out when the close step or line already covers that worktree.
 
 **D6. Status shows a line, not a new section.** It sits with "Doesn't match", which is only shown when there is something to show.
 
@@ -68,6 +71,10 @@ The reason also names what comes after, so the user still sees where the roadmap
 ## Risks / Trade-offs
 
 - [The archive and everything else was committed by hand, but the roadmap wasn't updated] → Not seen as unclosed. The after-archive question is the main guard, and `roadmap.mjs check` already says "Now may be stale".
+- [An archive run as a background command] → The hook may look before it has finished, so no question comes. Next and status catch it.
+- [A pull request branch checked out in the main folder, with no worktree] → Not seen as unclosed: only the change's own worktree or `wt/<change>` branch is checked against the branch the main folder is on. Close has no merge step for this case either. Found in the group 3 review, for the user to decide.
+- [A command that mixes an archive hidden in a variable with a git merge or checkout, or a merge back with a file move] → The question can be missed, or come once too often. Next catches a missed one.
+- [Two sessions archive at the same moment] → A change outside this session's folder counts only when the command names it or its worktree.
 - [The agent ignores the message] → Next and status catch it. An eval checks the wording.
 - [Both OpenSpec and the hook ask] → D3 names them as the same question. An eval covers it.
 - [More git calls in next and status] → Only for the change archived last. Measure next before and after in task 2.3.

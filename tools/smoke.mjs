@@ -91,6 +91,7 @@ function main() {
   const local = (cmd, fn) => ({ cmd, run: () => { fn(); return { status: 0, out: '' }; } });
   const gate = { tool_name: 'Bash', tool_input: { command: `openspec archive ${CHANGE} -y` }, cwd: proj };
   const hook = () => node('hooks/archive-gate.mjs', [], { input: JSON.stringify(gate), env: { CLAUDE_PROJECT_DIR: proj } });
+  const after = event => node('hooks/after-archive.mjs', [], { input: JSON.stringify({ ...gate, hook_event_name: event, tool_use_id: `toolu_smoke${process.pid}` }), env: { CLAUDE_PROJECT_DIR: proj } });
   const change = path.join(proj, 'openspec', 'changes', CHANGE);
   const tasks = path.join(change, 'tasks.md');
   const d = ['--dir', '.'];
@@ -158,7 +159,10 @@ function main() {
     { name: 'docs: page with an open decision', ...local('mkdir knowledge/docs', () => fs.mkdirSync(path.join(proj, 'knowledge', 'docs'), { recursive: true })) },
     { name: 'docs: build (active change)', ...node('scripts/docs.mjs', ['build', ...d]), expect: { line: /^(?=[\s\S]*1 undecided, 1 report)(?=[\s\S]*removed knowledge\/reports\/index\.html)/, file: 'knowledge/docs/index.html' } },
     { name: 'gate: allows after verify', ...hook(), expect: { line: /decision still open/, noLine: /"deny"/ } },
+    // offer-close-after-archive 3.2: the question to close comes once the archive is done, and next offers close first
+    { name: 'after archive: silent before', ...after('PreToolUse'), expect: { noLine: /kit:close/ } },
     { name: 'openspec: archive', ...openspec(['archive', CHANGE, '-y']), expect: { line: /archived as/, file: 'openspec/specs/canvas/stickies/spec.md' } },
+    { name: 'after archive: asks to close', ...after('PostToolUse'), expect: { line: /is archived now[\s\S]*\/kit:close smoke-change/ } },
     { name: 'archive: flat spec', ...local('check flat spec', () => { if (!fs.existsSync(path.join(proj, 'openspec/specs/board/spec.md'))) throw new Error('missing openspec/specs/board/spec.md'); }) },
     // visual-check 4.1: working pictures in the archived change, the results page, git-ignored, and one kept at close
     { name: 'visual: pictures', ...local('write visual/', () => { const a = path.join(proj, 'openspec', 'changes', 'archive'); const v = path.join(a, fs.readdirSync(a).find(n => n.endsWith(`-${CHANGE}`)), 'visual'); fs.mkdirSync(v, { recursive: true }); fs.writeFileSync(path.join(v, 'manifest.json'), JSON.stringify({ screens: [{ name: 'Board', caption: 'The board with two notes', desktop: 'board-desktop.jpg', phone: 'board-phone.jpg' }], fixes: ['Notes no longer overlap on phone'] })); for (const f of ['board-desktop.jpg', 'board-phone.jpg']) fs.writeFileSync(path.join(v, f), 'jpg'); }) },
@@ -169,7 +173,13 @@ function main() {
     // kit-close 6.1: close facts on the archived change (spec: change-close); no remote here, so nothing to push
     { name: 'close: facts', ...node('scripts/close.mjs', ['facts', ...c]), expect: { line: /^(?=[\s\S]*change: smoke-change \(\d{4}-\d{2}-\d{2}-smoke-change\))(?=[\s\S]*verify: pass)(?=[\s\S]*push: none \(no remote\))(?=[\s\S]*left: commit)/ } },
     { name: 'report: moved with the archive', ...node('scripts/report.mjs', ['facts', ...c]), expect: { line: /^(?=[\s\S]*\(archived )(?=[\s\S]*report\.md: openspec\/changes\/archive\/\d{4}-\d{2}-\d{2}-smoke-change\/report\.md)/ } },
-    { name: 'next: status', ...node('scripts/next.mjs', d), expect: { line: /Next: \/kit:status/ } },
+    { name: 'next: close first', ...node('scripts/next.mjs', d), expect: { line: /^Next: \/kit:close smoke-change[\s\S]*Left: commit its files\.[\s\S]*after: Nothing open/ } },
+    { name: 'status: not closed', ...node('scripts/status.mjs', d), expect: { line: /Not closed: smoke-change is archived but not closed yet/ } },
+    { name: 'close: not now', ...node('scripts/close.mjs', ['not-now', ...c]), expect: { line: /won't ask about closing smoke-change again/ } },
+    { name: 'next: a line after a no', ...node('scripts/next.mjs', d), expect: { line: /^Next: \/kit:status[\s\S]*close: smoke-change is archived but not closed yet/ } },
+    { name: 'close: commit', ...local('git commit', () => { for (const a of [['add', '-A'], ['-c', 'user.name=smoke', '-c', 'user.email=smoke@example.invalid', 'commit', '-q', '-m', 'Close smoke-change']]) { const r = spawnSync('git', a, { cwd: proj, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr || r.stdout); } }) },
+    { name: 'next: status', ...node('scripts/next.mjs', d), expect: { line: /Next: \/kit:status/, noLine: /isn't closed yet|not closed yet/ } },
+    { name: 'status: closed', ...node('scripts/status.mjs', d), expect: { noLine: /Not closed/ } },
     { name: 'status: report', ...node('scripts/status.mjs', d), expect: { line: /Built {5}2 capabilities/ } },
     { name: 'loose-ends: add', ...node('scripts/loose-ends.mjs', ['add', ...d, '--text', 'Check the board on a phone', '--kind', 'check', '--origin', 'verify', '--important']), expect: { line: /added L1 \[check\] Check the board on a phone \(important\)/, file: 'knowledge/loose-ends' } },
     { name: 'loose-ends: list', ...node('scripts/loose-ends.mjs', ['list', ...d]), expect: { line: /! L1 \[check\] Check the board on a phone/ } },

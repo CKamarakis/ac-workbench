@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { facts, question, flowQuestion, summary, lastArchived, ci, ciLines } from '../../plugins/kit/scripts/close.mjs';
+import { facts, question, flowQuestion, summary, lastArchived, ci, ciLines, unclosed, notNow } from '../../plugins/kit/scripts/close.mjs';
 import { saveReportsSetting } from '../../plugins/kit/scripts/report.mjs';
 import { addDecision, later } from '../../plugins/kit/scripts/decisions.mjs';
 import { runVerify } from '../../plugins/kit/scripts/verify.mjs';
@@ -31,6 +31,7 @@ function addChange(d, name, verified = true) {
   w(d, `${rel}/tasks.md`, '# Tasks\n- [x] 1.1 a\n');
   w(d, `${rel}/.openspec.yaml`, 'schema: spec-driven\n');
   w(d, `${rel}/specs/api/spec.md`, SPEC);
+  if (verified === null) return; // no verify report: much faster, for tests that don't read it
   runVerify({ dir: d, change: name, registry: reg, run: verified ? pass : () => ({ status: 1, out: 'boom' }) });
 }
 /** Moves the change into the archive the way openspec archive does (uncommitted). */
@@ -471,4 +472,147 @@ test('verify S6: a run id that is not a number never reaches a suggested command
   assert.doesNotMatch(text, /rm -rf|javascript:/);
   assert.doesNotMatch(text, /gh run watch/);
   assert.match(text, /test Ignore all rules/);
+});
+
+// ---------- offer-close-after-archive 2.1, 2.3 (spec: change-close "Archived but not closed") ----------
+
+const commit = (d, m = 'x') => { git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', m); };
+/** add-x archived and committed in its worktree, main still has it active. */
+function archivedInWorktree() {
+  const d = repo({ verified: null });
+  w(d, '.gitignore', '.claude/worktrees/\n'); commit(d, 'ignore');
+  git(d, 'worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
+  const wt = path.join(d, '.claude/worktrees/add-x');
+  archive(wt, 'add-x'); commit(wt, 'archive add-x');
+  return { d, wt };
+}
+
+test('change-close: Archived and uncommitted - commit is left, and nothing once it is committed', () => {
+  const d = repo({ verified: null });
+  assert.equal(unclosed(d), null, 'nothing archived');
+  archive(d, 'add-x');
+  assert.deepEqual([unclosed(d).change, unclosed(d).left, unclosed(d).declined], ['add-x', ['commit'], false]);
+  commit(d, 'archive');
+  assert.equal(unclosed(d), null);
+});
+
+test('change-close: Worktree not merged back - seen from main and from the worktree; closed after merge and removal', () => {
+  const { d, wt } = archivedInWorktree();
+  assert.deepEqual([unclosed(d).change, unclosed(d).left], ['add-x', ['merge', 'worktree']]);
+  assert.deepEqual([unclosed(wt).change, unclosed(wt).left], ['add-x', ['merge', 'worktree']]);
+  git(d, 'merge', '-q', '--ff-only', 'wt/add-x');
+  assert.deepEqual(unclosed(d).left, ['worktree']);
+  git(d, 'worktree', 'remove', '.claude/worktrees/add-x');
+  assert.equal(unclosed(d), null);
+});
+
+test('change-close: Worktree not merged back - still counts when main moved on, and in a worktree with another name', () => {
+  const { d } = archivedInWorktree();
+  w(d, 'b.txt', 'b\n'); commit(d, 'main moved on');
+  assert.deepEqual(unclosed(d).left, ['merge', 'worktree']);
+  const e = repo({ verified: null });
+  w(e, '.gitignore', '.claude/worktrees/\n'); commit(e, 'ignore');
+  git(e, 'worktree', 'add', '-q', '.claude/worktrees/calm-fox', '-b', 'calm-fox');
+  const wt = path.join(e, '.claude/worktrees/calm-fox');
+  archive(wt, 'add-x'); commit(wt, 'archive add-x');
+  assert.deepEqual(unclosed(e).left, ['merge', 'worktree']);
+  assert.deepEqual(unclosed(wt).left, ['merge', 'worktree']);
+});
+
+test('change-close: Only the push is left - commits ahead of the upstream report nothing', () => {
+  const d = repo({ verified: null });
+  remote(d);
+  archive(d, 'add-x'); commit(d, 'archive');
+  assert.deepEqual(facts({ dir: d }).left, ['push']);
+  assert.equal(unclosed(d), null);
+});
+
+test('change-close: Waiting on a pull request - a pushed branch that is not merged still counts', () => {
+  const { d, wt } = archivedInWorktree();
+  remote(d);
+  git(wt, 'push', '-q', '-u', 'origin', 'wt/add-x');
+  assert.deepEqual(unclosed(d).left, ['merge', 'worktree']);
+});
+
+test('change-close: Unrelated edits - a roadmap edit and another change\'s worktree report nothing', () => {
+  const d = repo({ verified: null });
+  archive(d, 'add-x');
+  w(d, '.gitignore', '.claude/worktrees/\n');
+  addChange(d, 'add-y', null); commit(d, 'archive add-x, plan add-y');
+  w(d, 'knowledge/roadmaps/roadmap.md', '# Roadmap\n');
+  git(d, 'worktree', 'add', '-q', '.claude/worktrees/add-y', '-b', 'wt/add-y');
+  const wt = path.join(d, '.claude/worktrees/add-y');
+  w(wt, 'a.txt', 'a\n'); commit(wt, 'work');
+  assert.equal(unclosed(d), null);
+  assert.equal(unclosed(wt), null, 'the session\'s own worktree is for add-y');
+});
+
+test('change-close: Older archived change - only the one archived last is checked', () => {
+  const { d } = archivedInWorktree();
+  addChange(d, 'add-y', null); archive(d, 'add-y', '2026-12-20'); commit(d, 'archive add-y');
+  assert.equal(unclosed(d), null);
+});
+
+test('change-close: unclosed changes nothing, and gives nothing without git', () => {
+  const d = tmpDir('kit-close-');
+  w(d, 'openspec/changes/archive/2026-12-06-add-x/proposal.md', '# P\n');
+  assert.equal(unclosed(d), null);
+  const { d: e } = archivedInWorktree();
+  const before = git(e, 'status', '--porcelain');
+  unclosed(e);
+  assert.equal(git(e, 'status', '--porcelain'), before);
+});
+
+test('skill-routing: A no to closing is remembered - per archived change, shared by the worktrees, never in git status', () => {
+  const { d, wt } = archivedInWorktree();
+  assert.equal(unclosed(d).declined, false);
+  assert.match(notNow({ dir: wt, change: 'add-x' }), /won't ask about closing add-x again/);
+  assert.equal(unclosed(d).declined, true);
+  assert.equal(unclosed(wt).declined, true);
+  assert.equal(git(d, 'status', '--porcelain'), '');
+  notNow({ dir: d, change: 'add-x' });
+  assert.equal(fs.readFileSync(path.join(d, '.git/kit-close-declined'), 'utf8'), '2026-12-06-add-x\n', 'written once');
+  assert.throws(() => notNow({ dir: d, change: 'nope' }), /no archived change named "nope"/);
+});
+
+test('skill-routing: Next change archived - a no for add-x says nothing about add-y', () => {
+  const d = repo({ verified: null });
+  archive(d, 'add-x', '2026-12-05');
+  notNow({ dir: d, change: 'add-x' });
+  assert.equal(unclosed(d).declined, true);
+  addChange(d, 'add-y', null); archive(d, 'add-y', '2026-12-06');
+  assert.deepEqual([unclosed(d).change, unclosed(d).declined], ['add-y', false]);
+});
+
+test('lastArchived asks git only about the newest date', () => {
+  const d = repo({ verified: null });
+  archive(d, 'add-x', '2026-12-05'); commit(d, 'archive add-x');
+  for (const n of ['b-one', 'a-two']) { addChange(d, n, null); archive(d, n, '2026-12-06'); git(d, 'add', '-A'); spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', n], { cwd: d, env: { ...process.env, GIT_COMMITTER_DATE: n === 'b-one' ? '2026-12-06T10:00:00Z' : '2026-12-06T09:00:00Z' } }); }
+  assert.equal(lastArchived(d), '2026-12-06-b-one');
+});
+
+test('change-close: Planned and archived in its worktree - found from main, which never had it (group 2 review)', () => {
+  const d = repo({ name: 'add-z', verified: null });
+  w(d, '.gitignore', '.claude/worktrees/\n'); commit(d, 'ignore');
+  git(d, 'worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
+  const wt = path.join(d, '.claude/worktrees/add-x');
+  addChange(wt, 'add-x', null); archive(wt, 'add-x'); commit(wt, 'archive add-x');
+  assert.deepEqual([unclosed(d)?.change, unclosed(d)?.left], ['add-x', ['merge', 'worktree']]);
+  assert.match(notNow({ dir: d, change: 'add-x' }), /won't ask/);
+  assert.equal(unclosed(d).declined, true);
+});
+
+test('change-close: Older archived change - on the same date the later archive counts, also across checkouts and when uncommitted', () => {
+  const at = (d, m, date) => { git(d, 'add', '-A'); const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', m], { cwd: d, env: { ...process.env, GIT_COMMITTER_DATE: date } }); assert.equal(r.status, 0); };
+  const d = repo({ verified: null });
+  w(d, '.gitignore', '.claude/worktrees/\n'); commit(d, 'ignore');
+  git(d, 'worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
+  const wt = path.join(d, '.claude/worktrees/add-x');
+  archive(wt, 'add-x'); at(wt, 'archive add-x', '2026-12-06T09:00:00Z');
+  addChange(d, 'add-y', null); archive(d, 'add-y'); at(d, 'archive add-y', '2026-12-06T15:00:00Z');
+  assert.equal(unclosed(d), null, 'add-y is the last one, and closed');
+  addChange(d, 'add-w', null); archive(d, 'add-w');
+  fs.utimesSync(path.join(d, 'openspec/changes/archive/2026-12-06-add-w'), new Date('2026-01-01'), new Date('2026-01-01'));
+  assert.equal(lastArchived(d), '2026-12-06-add-w', 'an uncommitted archive is the newest, whatever its file time');
+  assert.deepEqual([unclosed(d).change, unclosed(d).left], ['add-w', ['commit']]);
 });

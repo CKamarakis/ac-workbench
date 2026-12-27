@@ -66,11 +66,11 @@ export function prdSuggest({ knowledge, map, activeCount = 0, activeName = null,
   for (const p of building) {
     const c = changeFor(p);
     // A PRD can be built across several changes, so this asks rather than advising Shipped (L1).
-    if (c?.archived) return at('prd', `Change "${c.name}" is archived: is PRD "${nm(p)}" done, or does it continue in another change? Mark it Shipped, or link the next change (only on your yes).`, p, { change: c.name });
+    if (c?.archived && !c.waiting) return at('prd', `Change "${c.name}" is archived: is PRD "${nm(p)}" done, or does it continue in another change? Mark it Shipped, or link the next change (only on your yes).`, p, { change: c.name });
   }
   for (const p of building) {
     const c = changeFor(p);
-    if (!c?.link) continue;
+    if (!c?.link || c.waiting) continue; // waiting: archived in its worktree, so its PRD comes up once it's closed
     const changed = c.link.commit === 'uncommitted' ? null : changedSince(full(p.path), c.link.commit);
     if (changed === null) warnings.push(`could not check whether PRD "${nm(p)}" changed since "${c.name}" was planned`);
     if (changed) return at('plan', `PRD "${nm(p)}" changed after change "${c.name}" was planned (at ${c.link.commit}): review the plan against it.`, p, { change: c.name });
@@ -183,7 +183,7 @@ export function suggest({ unclosed = null, ...input }) {
   // Archived in its own worktree, a change is still active in the main checkout: it's archived, not work under way.
   const gone = all.filter(u => u.elsewhere).map(u => u.change);
   const changes = (input.openspec?.changes ?? []).filter(c => !gone.includes(c.name));
-  const knowledge = input.knowledge?.changes ? { ...input.knowledge, changes: input.knowledge.changes.map(c => (gone.includes(c.name) ? { ...c, archived: true } : c)) } : input.knowledge;
+  const knowledge = input.knowledge?.changes ? { ...input.knowledge, changes: input.knowledge.changes.map(c => (gone.includes(c.name) ? { ...c, archived: true, waiting: true } : c)) } : input.knowledge;
   const openspec = input.openspec?.changes ? { ...input.openspec, changes } : input.openspec;
   const mine = all.filter(u => !otherTracks(u, input));
   const named = change ? mine.find(u => change === u.folder || (change === u.change && !changes.some(c => c.name === change))) : null;

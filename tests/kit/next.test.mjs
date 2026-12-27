@@ -916,7 +916,7 @@ test('verify X4: a PRD edited after planning does not bring back a change archiv
   const knowledge = K({ prds: [P('add-x', 'Building', { change: 'add-x' })], changes: [{ name: 'add-x', archived: false, link: { path: 'knowledge/prds/add-x.md', commit: '1a2b3c4', status: null } }] });
   const s = nx({ knowledge, changedSince: () => true, openspec: { root: {}, changes: [change('add-x', 3, 3)] }, unclosed: inWt({ declined: true }) });
   assert.doesNotMatch(s.reason, /changed after|review the plan/i);
-  assert.match(s.reason, /is PRD "add-x" done/);
+  assert.match(s.reason, /M14 T1/, 'the PRD question waits until it is closed');
 });
 
 test('verify C5: after a no, the next skill runs next again for the full step', () => {
@@ -955,4 +955,12 @@ test('verify C13: on a track, its own change archived in a worktree is closed, n
   assert.match(no.unclosed, /^add-a/);
   assert.doesNotMatch(no.unclosed, /add-x/);
   assert.notEqual(no.change, 'add-a');
+});
+
+test('verify C21: a change waiting in its worktree never takes over with its PRD question while another is under way', () => {
+  const knowledge = K({ prds: [P('add-a', 'Building', { change: 'add-a' })], changes: [{ name: 'add-a', archived: false, link: null }] });
+  const s = nx({ knowledge, openspec: { root: {}, changes: [change('add-a', 3, 3), change('add-y', 1, 3)] }, unclosed: [older()] });
+  assert.equal(s.use, '/openspec-apply-change');
+  assert.equal(s.change, 'add-y');
+  assert.match(s.unclosed, /^add-a is archived but not closed yet/);
 });

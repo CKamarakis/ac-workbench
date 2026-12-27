@@ -149,6 +149,13 @@ function uncommitted(top, project, c) {
 /** Picks the change (spec: change-close "Close runs when the user asks"): named, else archived last, else the only active one. */
 function pickChange(dir, change) {
   if (change) return { c: findChange(dir, change), pick: null };
+  // An active change archived in a worktree with another name comes before an older one archived here (loose end from the
+  // Acme trial). One in its own worktree never gets here: facts() finds it first.
+  const wts = worktrees(dir);
+  if (wts[0]?.path === path.resolve(git(dir, ['rev-parse', '--show-toplevel']) ?? dir)) {
+    const name = activeChanges(dir).find(n => wts.slice(1).some(w => archivedIn(w.path, n).length));
+    if (name) return { c: findChange(dir, name), pick: null };
+  }
   const last = lastArchived(dir);
   if (last) return { c: findChange(dir, last), pick: null };
   const active = activeChanges(dir);
@@ -166,11 +173,13 @@ export function facts({ dir, change, pushTo }) {
   const here = path.resolve(top);
 
   // Archived in its worktree, close run from the main checkout: work on the worktree (spec: "Archived in a worktree").
-  // The one archived last wins, here or there, as next says it (verify C9).
-  const there = archivedInOwnWorktree(dir).filter(x => !change || x.n === change || DATED.exec(x.n)[2] === change);
-  const hit = there.length ? newestArchive([...archivedIn(dir, change).map(n => ({ n, dir, wt: null })), ...there]) : null;
+  // With no name, close takes what next offers: what isn't closed yet (verify C9, C17). A plain name takes the newest archive.
+  const open = change ? [] : unclosedAll(dir);
+  const want = change ?? (open.find(u => !u.declined) ?? open[0])?.folder;
+  const there = want ? archivedInOwnWorktree(dir).filter(x => x.n === want || DATED.exec(x.n)[2] === want) : [];
+  const hit = there.length ? newestArchive([...archivedIn(dir, want).map(n => ({ n, dir, wt: null })), ...there]) : null;
   if (hit?.wt) return { ...facts({ dir: hit.dir, change: hit.n, pushTo }), archivedIn: posix(hit.wt.path) };
-  const { c, pick } = hit ? { c: findChange(dir, hit.n), pick: null } : pickChange(dir, change);
+  const { c, pick } = hit ? { c: findChange(dir, hit.n), pick: null } : pickChange(dir, want);
 
   const branch = git(dir, ['symbolic-ref', '--short', '-q', 'HEAD']);
   const kit = kitJson(dir, main);
@@ -306,7 +315,10 @@ export function unclosedAll(dir) {
     const same = new Set([...archivedIn(dir, change), ...archivedIn(at.dir, change), ...outside.map(x => x.n).filter(n => DATED.exec(n)[2] === change)]);
     return { change, folder: at.n, ref: same.size === 1 && !activeAgain ? change : at.n, left, elsewhere: !!at.wt, last: at === last, declined: declined.includes(at.n) };
   };
-  const older = outside.filter(x => x.n !== last.n && active.includes(DATED.exec(x.n)[2])).sort((a, b) => b.n.localeCompare(a.n, 'en'));
+  // One entry per change, its newest archive.
+  const nameOf = x => DATED.exec(x.n)[2];
+  const older = outside.filter(x => active.includes(nameOf(x)) && nameOf(x) !== nameOf(last)).sort((a, b) => b.n.localeCompare(a.n, 'en'))
+    .filter((x, i, xs) => xs.findIndex(y => nameOf(y) === nameOf(x)) === i);
   return [last, ...older].map(state).filter(Boolean);
 }
 

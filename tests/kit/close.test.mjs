@@ -756,3 +756,32 @@ test('change-close: Older change still active in main - listed even when the new
   assert.equal(unclosed(d), null, 'the one archived last is closed');
   assert.deepEqual(unclosedAll(d).map(u => [u.change, u.left, u.elsewhere]), [['add-a', ['merge', 'worktree'], true]]);
 });
+
+// ---------- offer-close-after-archive verify round 3 (tests written before the fixes) ----------
+test('verify C17: close with no name takes what next offers, past a newest change that is already closed', () => {
+  const { d } = olderInWorktree();
+  commit(d, 'close add-b');
+  const f = facts({ dir: d });
+  assert.deepEqual([f.change, f.archived], ['add-a', true]);
+  assert.match(f.blocked.join(), /Merge main into wt\/add-a first/, 'main moved on, so close says what to do');
+  notNow({ dir: d, change: 'add-a' });
+  assert.equal(facts({ dir: d }).change, 'add-a', 'the user asked to close, also after a no');
+});
+
+test('verify C19: close with no name still finds a change archived in a worktree of another name', () => {
+  const d = repo({ name: 'add-w', verified: null });
+  archive(d, 'add-w', '2026-12-01'); addChange(d, 'add-x', null); commit(d, 'old archive, plan add-x');
+  const wt = tree(d, 'calm-fox', 'calm-fox');
+  archive(wt, 'add-x', '2026-12-20'); commit(wt, 'archive add-x');
+  assert.equal(unclosed(d), null);
+  assert.equal(facts({ dir: d }).change, 'add-x');
+});
+
+test('verify C20: a change archived twice in its worktree is listed once, and a no to it is enough', () => {
+  const d = repo({ verified: null });
+  const wt = tree(d, 'add-x');
+  archive(wt, 'add-x', '2026-12-20'); addChange(wt, 'add-x', null); archive(wt, 'add-x', '2026-12-22'); commit(wt, 'archive twice');
+  assert.deepEqual(unclosedAll(d).map(u => u.folder), ['2026-12-22-add-x']);
+  notNow({ dir: d, change: unclosed(d).ref });
+  assert.deepEqual(unclosedAll(d).map(u => u.declined), [true]);
+});

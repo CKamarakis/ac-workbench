@@ -46,7 +46,7 @@ Checked in the Claude Code hooks reference (https://code.claude.com/docs/en/hook
 - "Archived last" is seen from where the session is. The main folder also looks in each change's own worktree. A session in a worktree sees only the archives in that worktree.
 - An older change counts only when it is archived in its own worktree and the main checkout still has it active. Without this, next would say to verify and archive it again. (Verify round 2, 2026-12-27, user.)
 - A worktree with no branch checked out counts only while it holds the archive. Close then says it has no branch to merge.
-- Close with no name takes the change archived last by the same rule.
+- Close with no name takes what next would offer, by the same rule. When everything is closed, it takes the change archived last.
 - Commands name the dated folder when the plain name isn't clear, such as a name used before. Folder names that aren't kebab-case are ignored, because the name ends up in a command.
 - On the same date, an uncommitted archive counts as the last one, then the most recent commit.
 - Push alone is left out (user decision). A branch that isn't merged back counts, pushed or not (D8).
@@ -62,7 +62,7 @@ merge conflict in a generated page
         -> PRD question -> explores -> roadmap
 ```
 
-The reason also names what comes after, so the user still sees where the roadmap goes. On a milestone track, a change linked to another milestone is not offered, and changes under way on other tracks don't hold the close step back: they belong to other sessions. When the user names an explore (`--explore`), that explore is the step and close is the line. When the user names the unclosed change itself (`--change`), close is the step, also after a no: they asked about it. The leftover-worktree line is left out when the close step or line already covers that worktree.
+The reason also names what comes after, so the user still sees where the roadmap goes. On a milestone track, a change linked to another milestone is not offered, and changes under way on other tracks don't hold the close step back: they belong to other sessions. When the user names an explore (`--explore`), that explore is the step and close is the line. When the user names the unclosed change itself (`--change`), close is the step, also after a no: they asked about it. The PRD of a change that waits in its own worktree comes up once that change is closed. The leftover-worktree line is left out when the close step or line already covers that worktree.
 
 **D6. Status shows a line, not a new section.** It sits with "Doesn't match", which is only shown when there is something to show.
 

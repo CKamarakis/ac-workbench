@@ -326,6 +326,16 @@ test('after-archive: an archive command in quotes still counts next to a git com
   for (const c of ["git merge wt/add-x --message='openspec archive add-x'", "git pull && git commit -am 'mv x archive'"]) { const d = kitProject(); assert.equal(around(c, d, moveIt(d)), null, c); }
 });
 
+test('after-archive: a merge back next to quoted text about an archive sends nothing (verify C18)', () => {
+  for (const c of [
+    'git merge --ff-only wt/add-x && echo "openspec archive of add-x merged"',
+    'git merge wt/add-x; grep -rn "openspec archive" docs',
+    "git log --grep='openspec archive' && git merge wt/add-x",
+  ]) { const d = kitProject(); assert.equal(around(c, d, moveIt(d)), null, c); }
+  const d = kitProject();
+  assert.match(around('git pull; & "C:/tools/openspec.cmd" archive add-x', d, moveIt(d), { tool: 'PowerShell' }) ?? '', /\/kit:close add-x/);
+});
+
 test('after-archive: a change name used before gets its dated folder in both commands (verify C6)', () => {
   const d = kitProject();
   w(d, 'openspec/changes/archive/2026-01-01-add-x/proposal.md', '# P\n');

@@ -1,0 +1,13 @@
+# Decisions: offer-close-after-archive
+
+Written by the kit (`decisions.mjs`); edits to this table are overwritten.
+
+open: 0
+readiness check: 2026-12-27 at 2666770 (2 items)
+
+| Id | Kind | Question or finding | From | Options | Status | Answer | Written to | Dates |
+|---|---|---|---|---|---|---|---|---|
+| D1 | confirm | After the user says no to closing, does /kit:next keep putting close first? | openspec/changes/offer-close-after-archive/design.md (D7) | **First once, then a small reminder line** (recommended) / Always first until it is closed / Later | decided | Offer close after every archive. After a no, don't ask again: only a small line in next. Unanswered, close stays first | openspec/changes/offer-close-after-archive/specs/skill-routing/spec.md | opened 2026-12-27, decided 2026-12-27 |
+| D2 | gap | Does an archived change whose branch is pushed and waiting on a pull request count as not closed? | openspec/changes/offer-close-after-archive/specs/change-close/spec.md | **No, stay quiet until it is merged** (recommended) / Yes, keep offering close / Later | decided | Yes, a branch waiting on a pull request counts as not closed | openspec/changes/offer-close-after-archive/specs/change-close/spec.md | opened 2026-12-27, decided 2026-12-27 |
+
+<!-- kit-decisions-data {"change":"offer-close-after-archive","next":3,"items":[{"id":"D1","kind":"confirm","text":"After the user says no to closing, does /kit:next keep putting close first?","from":"openspec/changes/offer-close-after-archive/design.md (D7)","status":"decided","dates":{"opened":"2026-12-27","decided":"2026-12-27"},"options":["First once, then a small reminder line","Always first until it is closed","Later"],"recommended":"First once, then a small reminder line","answer":"Offer close after every archive. After a no, don't ask again: only a small line in next. Unanswered, close stays first","written":"openspec/changes/offer-close-after-archive/specs/skill-routing/spec.md"},{"id":"D2","kind":"gap","text":"Does an archived change whose branch is pushed and waiting on a pull request count as not closed?","from":"openspec/changes/offer-close-after-archive/specs/change-close/spec.md","status":"decided","dates":{"opened":"2026-12-27","decided":"2026-12-27"},"options":["No, stay quiet until it is merged","Yes, keep offering close","Later"],"recommended":"No, stay quiet until it is merged","answer":"Yes, a branch waiting on a pull request counts as not closed","written":"openspec/changes/offer-close-after-archive/specs/change-close/spec.md"}],"readyAt":{"date":"2026-12-27","commit":"2666770","items":2}} -->

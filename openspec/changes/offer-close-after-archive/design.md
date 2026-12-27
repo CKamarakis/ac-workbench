@@ -1,0 +1,96 @@
+# Design
+
+## Context
+
+See proposal.md for the motivation. What exists today:
+
+- `archive-gate.mjs` runs before a command (PreToolUse). Its close message says "after the archive, if OpenSpec didn't already offer it, suggest /kit:close". It is sent with the archive skill's first step and again with the final move, before either has run.
+- The hook reads change names from the command text. A move written with variables, such as `mv "$ROOT" "$DIR/archive/2026-12-27-add-x"`, gives no name and so no message (checked 2026-12-27).
+- OpenSpec's own after-archive action exists only in projects whose `openspec/config.yaml` has it. This repo doesn't.
+- `next.mjs` has no rule for a change that is archived but not closed. `close.mjs facts` already works out what is left.
+
+Checked in the Claude Code hooks reference (https://code.claude.com/docs/en/hooks, 2026-12-27): PostToolUse runs after a tool succeeds, receives `tool_name`, `tool_input`, `tool_response` and `cwd`, and can return `additionalContext`, which is added "alongside the tool result". **Unverified:** that it behaves this way on Windows for both Bash and PowerShell. Task 1.1 checks it before anything is built on it.
+
+## Goals / Non-Goals
+
+**Goals:**
+- One clear question at the moment the archive is done, in every kit project.
+- The same definition of "not closed" in next and status.
+
+**Non-Goals:**
+- Any change to what `/kit:close` does or to its one question before a merge or push.
+- Blocking anything.
+- A new session-start reminder.
+
+## Decisions
+
+**D1. A PostToolUse hook sends the close message.** It looks at the result on disk: the change named in the command is now under `changes/archive/` and no longer active. The archive skill's first step leaves the change active, so it stays silent there. The close part leaves `archive-gate.mjs`. Its reminders about open decisions and the user's OK stay, since they matter before the archive.
+- Alternative: only reword today's message. Rejected, because it would still be sent before the archive and miss moves written with variables.
+- Alternative: a Stop hook that holds the agent until it asks. Rejected as too heavy for a suggestion.
+
+**D2. Names are also read from the move's target.** For a move command, a `<date>-<name>` folder under `archive/` in the target counts, so variables in the source don't hide it. The folder must exist and the change must not be active. Listing or reading an archived folder never counts.
+
+**D3. The message asks for one question, then action.** It tells the agent to end its reply by asking whether to close the change now, and to run `/kit:close <change>` itself on a yes. When OpenSpec's after-archive action asks the same thing, that is the one question. When the user already asked to close, the agent runs it without asking.
+
+**D4. One function decides "not closed".** `close.mjs` gets a read-only function used by next and status. It takes the change archived last, as close does, and returns the steps left:
+
+| Step | Counts when |
+|---|---|
+| commit | files of the change's own folder (active or archived path) are uncommitted |
+| merge | its own `wt/<change>` branch or `.claude/worktrees/<change>` worktree isn't merged back, also when it can't fast-forward |
+| worktree | its own worktree is still there |
+
+- It is narrower than `facts().left` on purpose. That list counts any uncommitted roadmap, docs or spec file, so an ordinary roadmap edit would look like an unclosed change. It also falls back to the worktree the session is in, which may belong to other work.
+- Push alone is left out (user decision). A branch that isn't merged back counts, pushed or not (D8).
+- No git, or a git error, gives nothing left.
+
+**D5. Next puts close after the work under way and before everything else.**
+
+```
+merge conflict in a generated page
+  -> several tracks or changes: choose
+    -> active change's own step      (close shown as a reminder line)
+      -> archived but not closed     <- new
+        -> PRD question -> explores -> roadmap
+```
+
+The reason also names what comes after, so the user still sees where the roadmap goes. On a milestone track, a change linked to another milestone is not offered. The leftover-worktree line is left out when the close step or line already covers that worktree.
+
+**D6. Status shows a line, not a new section.** It sits with "Doesn't match", which is only shown when there is something to show.
+
+**D7. A no is remembered, silence isn't.** (Decision D1, user, 2026-12-27.) Close stays the first suggestion in next until the user answers. On a no, given after the archive or in next, the agent records it with one `close.mjs` command, and next then shows only a one-line reminder and asks nothing. The answer is kept per archived change in the git folder, shared by all worktrees and never committed, like the leftover-worktree reminders. Status never asks, so its line stays while something is left.
+- An archive the user ran in their own terminal sends no hook message. Next then says the change was archived and offers close.
+
+**D8. An open pull request still counts as not closed.** (Decision D2, user, 2026-12-27.) No check for a pushed branch is made. A user who is waiting for a merge says no once, and D7 keeps it quiet. Close itself doesn't change: it offers its own local merge back.
+
+**D9. Finding the change archived last stays cheap.** `lastArchived` runs git once per archived change today. Next and status would pay for that on every run, so git is asked only about the folders that share the newest date.
+
+## Risks / Trade-offs
+
+- [The archive and everything else was committed by hand, but the roadmap wasn't updated] → Not seen as unclosed. The after-archive question is the main guard, and `roadmap.mjs check` already says "Now may be stale".
+- [The agent ignores the message] → Next and status catch it. An eval checks the wording.
+- [Both OpenSpec and the hook ask] → D3 names them as the same question. An eval covers it.
+- [More git calls in next and status] → Only for the change archived last. Measure next before and after in task 2.3.
+
+- [A pull request merged by squash never shows the branch as merged] → The change counts as not closed until its worktree and branch are gone. One no keeps it quiet.
+- [The agent forgets to record a no] → Next offers close once more, and records the answer then. An eval covers it.
+
+## Migration Plan
+
+Ships as a normal kit update. Projects get the hook, next and status with it. The routing block changes on the next `/kit:start` re-sync. To roll back, go back to the earlier kit version. No files change format.
+
+## Safeguards
+
+Written by `/kit:ready` (`ready.mjs safeguards`) on 2026-12-27. Re-run the readiness check to change it.
+
+| Dimension | Rating | Why |
+|---|---|---|
+| Reach | high | changes what a hook does in every kit project, next's output and four specs |
+| Undo | low | reverting the commits undoes it, and the remembered no is a small local file |
+| Safety | high | edits archive-gate.mjs, the hook that blocks unverified archives |
+
+- **Recommended:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge, spec review after each task group
+- **Chosen:** scenario-to-test check, worktree for the build, review against the spec, edge-case probes, medium security findings block, your OK before merge, spec review after each task group
+- **Group review because:** reach rated high; safety rated high
+
+<!-- kit-safeguards-data {"date":"2026-12-27","ratings":{"reach":{"level":"high","why":"changes what a hook does in every kit project, next's output and four specs"},"undo":{"level":"low","why":"reverting the commits undoes it, and the remembered no is a small local file"},"safety":{"level":"high","why":"edits archive-gate.mjs, the hook that blocks unverified archives"}},"recommended":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","group-review"],"chosen":["scenario-check","worktree","spec-review","probes","security-weighted","user-ok","group-review"],"groupWhy":"reach rated high; safety rated high"} -->

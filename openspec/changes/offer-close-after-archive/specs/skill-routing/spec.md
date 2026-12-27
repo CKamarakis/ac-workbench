@@ -64,12 +64,17 @@ When no change is active and the change archived last isn't closed yet, `/kit:ne
 - **THEN** the suggestion is the same as before this change
 
 ### Requirement: A no to closing is remembered
-When the user says no to closing a change, after its archive or in `/kit:next`, the kit SHALL remember it for that change on this machine and SHALL NOT ask again. `/kit:next` SHALL then show the next real step, with one reminder line until the change is closed. With no answer yet, close SHALL stay the first suggestion.
+When the user says no to closing a change, after its archive, in `/kit:next` or inside close itself, the kit SHALL remember it for that change on this machine and SHALL NOT ask again. `/kit:next` SHALL then show the next real step, with one reminder line until the change is closed. With no answer yet, close SHALL stay the first suggestion.
 
 #### Scenario: No after the archive
 - **GIVEN** `add-x` was just archived, the agent asked whether to close it, and the user said no
 - **WHEN** the user runs `/kit:next` later
 - **THEN** the step is the next real one, with one line saying `add-x` isn't closed yet and no question about it
+
+#### Scenario: No inside close
+- **GIVEN** the user runs `/kit:close add-x` and says no to merging back and removing the worktree
+- **WHEN** the user runs `/kit:next` later
+- **THEN** there is one line saying `add-x` isn't closed yet and no question about it
 
 #### Scenario: Never answered
 - **GIVEN** `add-x` is archived and not closed, and the user never answered the question

@@ -46,6 +46,11 @@ The close message SHALL be sent only when the command moved the change from acti
 - **WHEN** the agent merges that branch into the main checkout
 - **THEN** no close message is sent
 
+#### Scenario: Name with shell characters
+- **GIVEN** a cloned project has a change folder whose name isn't plain lowercase letters, digits and hyphens
+- **WHEN** it is archived
+- **THEN** no close message is sent, so the name never reaches a command
+
 #### Scenario: Reading the archive
 - **WHEN** the agent lists or reads `openspec/changes/archive/2026-12-27-add-x`
 - **THEN** no close message is sent

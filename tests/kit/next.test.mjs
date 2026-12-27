@@ -810,7 +810,7 @@ const fmap = laneMap({
 });
 const U = (extra = {}) => ({ change: 'add-x', folder: '2026-12-27-add-x', left: ['commit'], declined: false, milestones: [], ...extra });
 const m14 = { exists: true, current: 'M14', next: null, rows: [{ id: 'M14', title: 'Outside test', status: 'active', total: 2, left: [{ n: 1, text: 'Two friends install' }, { n: 2, text: 'Fixes' }] }] };
-const inWt = extra => U({ inWorktree: true, left: ['merge', 'worktree'], ...extra });
+const inWt = extra => U({ elsewhere: ['add-x'], left: ['merge', 'worktree'], ...extra });
 const nx = extra => suggest({ openspec: os0, statusOf: () => ({ isPlanningComplete: true }), map: fmap, roadmap: m14, ...extra });
 
 test('skill-routing: Close comes before the roadmap, and what comes after is named', () => {
@@ -897,4 +897,29 @@ test('skill-routing: Archived by hand, Covered by the close step - the script on
   assert.doesNotMatch(after, /^Next: \/kit:close/);
   assert.match(after, /\n  close: add-x is archived but not closed yet/);
   assert.doesNotMatch(after, /\n  worktree:/);
+});
+
+// ---------- offer-close-after-archive verify findings (tests written before the fixes) ----------
+test('verify C6: next gives the dated name when the plain one is not clear', () => {
+  const u = U({ ref: '2026-12-27-add-x' });
+  assert.equal(nx({ unclosed: u }).use, '/kit:close 2026-12-27-add-x');
+  assert.match(nx({ unclosed: { ...u, declined: true } }).unclosed, /\/kit:close 2026-12-27-add-x$/);
+  assert.equal(nx({ change: '2026-12-27-add-x', unclosed: { ...u, declined: true } }).use, '/kit:close 2026-12-27-add-x', 'named with its date');
+});
+
+test('verify X3: a second change archived in its own worktree is not work under way', () => {
+  const openspec = { root: {}, changes: [change('add-w', 3, 3), change('add-x', 3, 3)] };
+  assert.equal(nx({ openspec, unclosed: inWt({ elsewhere: ['add-w', 'add-x'] }) }).use, '/kit:close add-x');
+});
+
+test('verify X4: a PRD edited after planning does not bring back a change archived in its worktree', () => {
+  const knowledge = K({ prds: [P('add-x', 'Building', { change: 'add-x' })], changes: [{ name: 'add-x', archived: false, link: { path: 'knowledge/prds/add-x.md', commit: '1a2b3c4', status: null } }] });
+  const s = nx({ knowledge, changedSince: () => true, openspec: { root: {}, changes: [change('add-x', 3, 3)] }, unclosed: inWt({ declined: true }) });
+  assert.doesNotMatch(s.reason, /changed after|review the plan/i);
+  assert.match(s.reason, /is PRD "add-x" done/);
+});
+
+test('verify C5: after a no, the next skill runs next again for the full step', () => {
+  const skill = fs.readFileSync(new URL('../../plugins/kit/skills/next/SKILL.md', import.meta.url), 'utf8');
+  assert.match(skill, /Phase `finish`[^\n]*not-now[^\n]*run next again/);
 });

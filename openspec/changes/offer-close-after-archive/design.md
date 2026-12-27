@@ -38,11 +38,13 @@ Checked in the Claude Code hooks reference (https://code.claude.com/docs/en/hook
 | Step | Counts when |
 |---|---|
 | commit | files of the change's own folder (active or archived path) are uncommitted |
-| merge | its own `wt/<change>` branch or `.claude/worktrees/<change>` worktree isn't merged back, also when it can't fast-forward |
+| merge | the branch of its own worktree isn't merged back, also when it can't fast-forward |
 | worktree | its own worktree is still there |
 
 - It is narrower than `facts().left` on purpose. That list counts any uncommitted roadmap, docs or spec file, so an ordinary roadmap edit would look like an unclosed change. It also falls back to the worktree the session is in, which may belong to other work.
-- "Its own" worktree is one named after the change, or one that holds its archive while the main checkout doesn't have it yet. A worktree with another name is no longer recognised once it's merged back.
+- It reports only what close can finish, and close finds the change with the same lookup. "Its own" worktree is the one named after the change (`wt/<change>` or `.claude/worktrees/<change>`). A worktree with another name never counts: a new worktree made from GitHub while the local `main` is behind also holds old archives, and close must not offer to remove it. A branch with no worktree doesn't count either, since close has no step for it. (Verify, 2026-12-27, user.)
+- "Archived last" is seen from where the session is. The main folder also looks in each change's own worktree. A session in a worktree sees only the archives in that worktree.
+- Commands name the dated folder when the plain name isn't clear, such as a name used before. Folder names that aren't kebab-case are ignored, because the name ends up in a command.
 - On the same date, an uncommitted archive counts as the last one, then the most recent commit.
 - Push alone is left out (user decision). A branch that isn't merged back counts, pushed or not (D8).
 - No git, or a git error, gives nothing left.
@@ -64,7 +66,7 @@ The reason also names what comes after, so the user still sees where the roadmap
 **D7. A no is remembered, silence isn't.** (Decision D1, user, 2026-12-27.) Close stays the first suggestion in next until the user answers. On a no, given after the archive or in next, the agent records it with one `close.mjs` command, and next then shows only a one-line reminder and asks nothing. The answer is kept per archived change in the git folder, shared by all worktrees and never committed, like the leftover-worktree reminders. Status never asks, so its line stays while something is left.
 - An archive the user ran in their own terminal sends no hook message. Next then says the change was archived and offers close.
 
-**D8. An open pull request still counts as not closed.** (Decision D2, user, 2026-12-27.) No check for a pushed branch is made. A user who is waiting for a merge says no once, and D7 keeps it quiet. Close itself doesn't change: it offers its own local merge back.
+**D8. An open pull request still counts as not closed.** (Decision D2, user, 2026-12-27.) It counts while the change's worktree is there (narrowed at verify, 2026-12-27, user). No check for a pushed branch is made. A user who is waiting for a merge says no once, and D7 keeps it quiet. Close itself doesn't change: it offers its own local merge back.
 
 **D9. Finding the change archived last stays cheap.** `lastArchived` runs git once per archived change today. Next and status would pay for that on every run, so git is asked only about the folders that share the newest date.
 
@@ -72,7 +74,7 @@ The reason also names what comes after, so the user still sees where the roadmap
 
 - [The archive and everything else was committed by hand, but the roadmap wasn't updated] → Not seen as unclosed. The after-archive question is the main guard, and `roadmap.mjs check` already says "Now may be stale".
 - [An archive run as a background command] → The hook may look before it has finished, so no question comes. Next and status catch it.
-- [A pull request branch checked out in the main folder, with no worktree] → Not seen as unclosed: only the change's own worktree or `wt/<change>` branch is checked against the branch the main folder is on. Close has no merge step for this case either. Found in the group 3 review, for the user to decide.
+- [A pull request branch with no worktree, or work in a worktree with another name] → Not seen as unclosed once it's committed. The question right after the archive still comes. Accepted by the user at verify.
 - [A command that mixes an archive hidden in a variable with a git merge or checkout, or a merge back with a file move] → The question can be missed, or come once too often. Next catches a missed one.
 - [Two sessions archive at the same moment] → A change outside this session's folder counts only when the command names it or its worktree.
 - [The agent ignores the message] → Next and status catch it. An eval checks the wording.

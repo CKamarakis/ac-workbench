@@ -23,12 +23,15 @@ import { locate } from './locate.mjs';
 let gitPath; // git through locate: on Windows it may not be on the agent's PATH
 const gitBin = () => (gitPath ??= locate('git')?.path ?? 'git');
 
-const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/;
+// Change names are kebab-case. Any other folder name is ignored: the name ends up in commands the agent runs (verify S1).
+const DATED = /^(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]*)$/;
 const BRANCH = /^(?!-)[A-Za-z0-9._/-]+$/; // no leading "-": never read as a git option (security review S1)
 const PASSED = ['pass', 'overridden'];
 const WORKING_PICTURES = /(^|\/)openspec\/changes\/(archive\/)?[^/]+\/visual\//;
 const posix = p => p.split(path.sep).join('/');
 const git = (dir, args) => { const r = spawnSync(gitBin(), args, { cwd: dir, encoding: 'utf8' }); return r.status === 0 ? r.stdout.replace(/\s+$/, '') : null; }; // leading spaces are status columns
+/** The real path, so a project opened through a link or a Windows short path compares with git's paths. */
+const real = dir => { try { return fs.realpathSync.native(path.resolve(dir)); } catch { return path.resolve(dir); } };
 const ok = (dir, args) => spawnSync(gitBin(), args, { cwd: dir, encoding: 'utf8' }).status === 0;
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const dirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
@@ -59,6 +62,26 @@ function newestArchive(items) {
 /** The archived change folder named last (see newestArchive). */
 export function lastArchived(dir) {
   return newestArchive(dirs(path.join(dir, 'openspec', 'changes', 'archive')).filter(n => DATED.test(n)).map(n => ({ n, dir })))?.n ?? null;
+}
+
+/** The archived folders in a checkout, optionally only one change's (its name, or the dated folder), oldest first. */
+const archivedIn = (dir, name = null) => dirs(path.join(dir, 'openspec', 'changes', 'archive')).filter(n => DATED.test(n) && (!name || n === name || DATED.exec(n)[2] === name)).sort();
+
+/** A change's own worktree is the one named after it: branch wt/<change>, or folder .claude/worktrees/<change>. */
+const isOwn = (w, name) => w.branch === `wt/${name}` || posix(w.path).endsWith(`/.claude/worktrees/${name}`);
+
+/** Changes archived in their own worktree that the main checkout doesn't have archived yet: [{ n, dir, wt }]. Only from
+ *  the main checkout. next, status and close all use it, so next never offers a close that close can't find. */
+function archivedInOwnWorktree(dir) {
+  const wts = worktrees(dir).filter(w => fs.existsSync(w.path));
+  const top = git(dir, ['rev-parse', '--show-toplevel']);
+  if (top == null || wts[0]?.path !== path.resolve(top)) return [];
+  const sub = path.relative(path.resolve(top), dir);
+  const had = archivedIn(dir);
+  return wts.slice(1).flatMap(wt => {
+    const root = path.join(wt.path, sub), active = activeChanges(root);
+    return archivedIn(root).filter(n => !had.includes(n) && isOwn(wt, DATED.exec(n)[2]) && !active.includes(DATED.exec(n)[2])).map(n => ({ n, dir: root, wt }));
+  });
 }
 
 /** Active change folders (not the archive). */
@@ -144,21 +167,17 @@ function pickChange(dir, change) {
 
 /** Everything close needs to know before it writes anything (spec: change-close). */
 export function facts({ dir, change, pushTo }) {
-  dir = path.resolve(dir);
+  dir = real(dir);
   const top = git(dir, ['rev-parse', '--show-toplevel']);
   if (top == null) return { change: null, stop: 'this folder isn\'t in a git repository' };
   const wts = worktrees(dir);
   const main = wts[0]?.path ?? path.resolve(top);
   const here = path.resolve(top);
 
-  let { c, pick } = pickChange(dir, change);
   // Archived in its worktree, close run from the main checkout: work on the worktree (spec: "Archived in a worktree").
-  if (c && !c.archived && here === main) {
-    const wt = wts.slice(1).find(w => w.branch === `wt/${c.change}` || posix(w.path).endsWith(`/.claude/worktrees/${c.change}`));
-    if (wt && dirs(path.join(wt.path, 'openspec', 'changes', 'archive')).some(n => DATED.exec(n)?.[2] === c.change)) {
-      return { ...facts({ dir: wt.path, change: c.change, pushTo }), archivedIn: posix(wt.path) };
-    }
-  }
+  const hit = newestArchive(archivedInOwnWorktree(dir).filter(x => !change || x.n === change || DATED.exec(x.n)[2] === change));
+  if (hit) return { ...facts({ dir: hit.dir, change: hit.n, pushTo }), archivedIn: posix(hit.wt.path) };
+  const { c, pick } = pickChange(dir, change);
 
   const branch = git(dir, ['symbolic-ref', '--short', '-q', 'HEAD']);
   const kit = kitJson(dir, main);
@@ -177,7 +196,7 @@ export function facts({ dir, change, pushTo }) {
   // The worktree to merge back: the change's wt/<change> branch or .claude/worktrees/<change> folder, else the one this session is in.
   const name = c?.change;
   const others = wts.slice(1);
-  const wt = (name && others.find(w => w.branch === `wt/${name}` || posix(w.path).endsWith(`/.claude/worktrees/${name}`))) || others.find(w => w.path === here) || null;
+  const wt = (name && others.find(w => isOwn(w, name))) || others.find(w => w.path === here) || null;
   const into = wt ? wts[0]?.branch ?? null : null;
   let merge = null;
   if (wt && wt.branch && into) {
@@ -248,10 +267,7 @@ const LEFT = { commit: 'commit its files', merge: 'merge its branch back', workt
 /** What's left of an unclosed change, in words. */
 export const leftText = u => u.left.map(l => LEFT[l]).join(', ');
 /** The one line next and status show. */
-export const unclosedLine = u => `${u.change} is archived but not closed yet. Left: ${leftText(u)}. Close it with /kit:close ${u.change}`;
-
-/** The archived folders in a checkout, optionally only those of one change, oldest first. */
-const archivedIn = (dir, name = null) => dirs(path.join(dir, 'openspec', 'changes', 'archive')).filter(n => DATED.test(n) && (!name || DATED.exec(n)[2] === name)).sort();
+export const unclosedLine = u => `${u.change} is archived but not closed yet. Left: ${leftText(u)}. Close it with /kit:close ${u.ref ?? u.change}`;
 
 /** The file with the changes the user said no to closing: in the git folder, so every worktree shares it and it's never committed. */
 function declinedFile(dir) {
@@ -261,64 +277,51 @@ function declinedFile(dir) {
 const readDeclined = f => { try { return fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(Boolean); } catch { return []; } };
 
 /**
- * The change archived last when it isn't closed yet: { change, folder, left: [commit, merge, worktree], inWorktree, declined }, or
- * null. Narrower than facts().left on purpose: only the change's own files, branch and worktree count, never a push, a
- * roadmap edit or the worktree of other work. Read-only. No git, or a git error: null.
+ * The change archived last when it isn't closed yet, or null: { change, folder, ref, left: [commit, merge, worktree],
+ * elsewhere, declined }. ref is the name to use in commands: the dated folder when the plain name isn't clear.
+ * elsewhere: changes that are archived in their own worktree, though the main checkout may still list them as active.
+ * It reports only what close can finish: the change's own files, and its own worktree with that branch. Never a push, a
+ * roadmap edit, a branch with no worktree or the worktree of other work. Read-only. No git, or a git error: null.
  */
 export function unclosed(dir) {
-  dir = path.resolve(dir);
-  const top = git(dir, ['rev-parse', '--show-toplevel']);
-  if (top == null) return null;
-  const here = path.resolve(top);
-  const sub = path.relative(here, dir);
+  dir = real(dir);
   const wts = worktrees(dir).filter(w => fs.existsSync(w.path));
   const main = wts[0];
   if (!main) return null;
-
-  // Archived here, or in a worktree the main checkout doesn't have it from yet: its own (by name), or any worktree while
-  // the main checkout still has the change active. The one archived last wins.
-  const isOwn = (w, name) => w.branch === `wt/${name}` || posix(w.path).endsWith(`/.claude/worktrees/${name}`);
-  const found = [];
+  const outside = archivedInOwnWorktree(dir);
   const last = lastArchived(dir);
-  if (last) found.push({ n: last, dir, wt: null });
-  if (main.path === here) {
-    const active = activeChanges(dir), had = archivedIn(dir);
-    for (const w of wts.slice(1)) {
-      const root = path.join(w.path, sub);
-      for (const n of archivedIn(root)) if (!had.includes(n) && (isOwn(w, DATED.exec(n)[2]) || active.includes(DATED.exec(n)[2]))) found.push({ n, dir: root, wt: w });
-    }
-  }
-  const hit = newestArchive(found);
-  if (!hit) return null;
-  const at = { folder: hit.n, root: hit.dir, wt: hit.wt };
-  const change = DATED.exec(at.folder)[2];
+  const at = newestArchive([...(last ? [{ n: last, dir, wt: null }] : []), ...outside]);
+  if (!at) return null;
+  const change = DATED.exec(at.n)[2];
 
-  const own = wts.slice(1).find(w => isOwn(w, change));
-  // A worktree with another name is the change's own when it holds the archive and the main checkout doesn't.
-  const holds = here !== main.path && !archivedIn(path.join(main.path, sub)).includes(at.folder) ? wts.find(w => w.path === here) : null;
-  const wt = at.wt ?? own ?? holds ?? null;
-  const branch = wt ? wt.branch : ok(dir, ['show-ref', '--verify', '--quiet', `refs/heads/wt/${change}`]) ? `wt/${change}` : null;
+  // A worktree that has this archive and the same name active again was made for a new change with an old name.
+  const again = w => { const root = path.join(w.path, path.relative(path.resolve(git(dir, ['rev-parse', '--show-toplevel']) ?? dir), dir)); return archivedIn(root).includes(at.n) && activeChanges(root).includes(change); };
+  const wt = at.wt ?? wts.slice(1).find(w => isOwn(w, change) && !again(w)) ?? null;
+  const activeAgain = activeChanges(at.dir).includes(change);
 
   const left = [];
-  const status = git(at.root, ['status', '--porcelain', '-uall', '--', `openspec/changes/${change}`, `openspec/changes/archive/${at.folder}`]) ?? '';
+  const paths = [`openspec/changes/archive/${at.n}`, ...(activeAgain ? [] : [`openspec/changes/${change}`])];
+  const status = git(at.dir, ['status', '--porcelain', '-uall', '--', ...paths]) ?? '';
   if (status.split(/\r?\n/).some(l => l && !WORKING_PICTURES.test(l.slice(3).replace(/^"|"$/g, '')))) left.push('commit');
-  if (branch && main.branch && branch !== main.branch && !ok(dir, ['merge-base', '--is-ancestor', branch, main.branch])) left.push('merge');
+  if (wt?.branch && main.branch && !ok(dir, ['merge-base', '--is-ancestor', wt.branch, main.branch])) left.push('merge');
   if (wt) left.push('worktree');
   if (!left.length) return null;
   const file = declinedFile(dir);
-  // inWorktree: the main checkout may still list it as active, though it's archived.
-  return { change, folder: at.folder, left, inWorktree: !!at.wt, declined: !!file && readDeclined(file).includes(at.folder) };
+  const declined = !!file && readDeclined(file).includes(at.n);
+  const clear = archivedIn(at.dir, change).length === 1 && archivedIn(dir, change).every(n => n === at.n) && !activeAgain;
+  // After a no, other changes stay visible as before instead of hiding behind this one's line.
+  const elsewhere = declined ? (at.wt ? [change] : []) : [...new Set(outside.map(x => DATED.exec(x.n)[2]))];
+  return { change, folder: at.n, ref: clear ? change : at.n, left, elsewhere, declined };
 }
 
 /** Remembers that the user said no to closing an archived change (D7): next then shows a line and asks nothing. */
 export function notNow({ dir, change }) {
-  dir = path.resolve(dir);
+  dir = real(dir);
   if (!change) throw new Error('not-now needs --change <name>');
   const file = declinedFile(dir);
   if (!file) throw new Error('this folder isn\'t in a git repository');
   const u = unclosed(dir);
-  const sub = path.relative(path.resolve(git(dir, ['rev-parse', '--show-toplevel']) ?? dir), dir);
-  const folder = u?.change === change ? u.folder : [dir, ...worktrees(dir).map(w => path.join(w.path, sub))].flatMap(r => archivedIn(r, change)).sort().at(-1);
+  const folder = [u?.change, u?.folder].includes(change) ? u.folder : [...archivedIn(dir, change), ...archivedInOwnWorktree(dir).map(x => x.n).filter(n => n === change || DATED.exec(n)[2] === change)].sort().at(-1);
   if (!folder) throw new Error(`no archived change named "${change}"`);
   if (!readDeclined(file).includes(folder)) fs.appendFileSync(file, `${folder}\n`);
   return `won't ask about closing ${change} again. /kit:next keeps one line about it until it's closed`;

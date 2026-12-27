@@ -7,7 +7,7 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 
 - **Asked right after the archive.** Once a change is archived, Claude tells you so and asks "Close it now?". On a yes it runs `/kit:close` itself. The kit looks at what really moved, so the question never comes after an archive that failed. When you archive by hand in your own terminal, `/kit:next` asks instead.
 - **Tidy first, then the roadmap.** When the last archived change still has files to commit, a branch to merge back or a worktree to remove, `/kit:next` offers to close it first and says what comes after. While you work on another change, it's only a one-line reminder. Work that only waits to be pushed doesn't count. A worktree whose branch waits on a pull request does.
-- **A no is a no.** Say no once and nobody asks about that change again. `/kit:next` keeps one small line about it until it's closed.
+- **A no is a no.** Say no once and nobody asks about that change again, also when you say no inside close. `/kit:next` keeps one small line about it until it's closed.
 - **`/kit:status` shows what you forgot.** One line when the last archived change isn't closed yet, and nothing otherwise.
 - **Re-sync to get all of it.** The question, next and status come with the update. Run `/kit:start` in each project to also refresh the rule in its `CLAUDE.md`.
 

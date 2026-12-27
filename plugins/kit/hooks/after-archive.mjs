@@ -12,18 +12,20 @@ import { knowledgeRel } from '../scripts/knowledge.mjs';
 import { isKitProject, projectDir as hookDir } from './kit-project.mjs';
 
 const CLOSE = fileURLToPath(new URL('../scripts/close.mjs', import.meta.url)).replace(/\\/g, '/');
-const DATED = /^\d{4}-\d{2}-\d{2}-(.+)$/;
+// Change names are kebab-case. Any other name is skipped: it would end up in a command the agent runs (verify S1).
+const DATED = /^\d{4}-\d{2}-\d{2}-([a-z0-9][a-z0-9-]*)$/;
 const dirs = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
 
 // Git commands that bring an archive made elsewhere into this checkout (a merge back) archive nothing themselves. They are
-// skipped only when the command has nothing that archives: a real archive next to a git command still counts.
+// skipped only when the command has nothing that archives: a real archive next to a git command still counts, and words
+// in quotes, such as a merge message, don't.
 const GIT_MOVES = /\bgit(\.exe)?\b[^;&|\n]*\s(merge|pull|checkout|switch|rebase|reset|restore|stash|cherry-pick|revert)\b/i;
 const ARCHIVES = /\bopenspec\b[^;&|\n]*\sarchive\b|(^|[\s;&|(])(mv|move|move-item|mi)\s/i;
 
 /** Whether a command is worth a look: Bash or PowerShell, and it mentions an archive. */
 export function mayArchive(event) {
   const command = String(event?.tool_input?.command ?? '');
-  return ['Bash', 'PowerShell'].includes(event?.tool_name) && /archive/i.test(command) && (ARCHIVES.test(command) || !GIT_MOVES.test(command));
+  return ['Bash', 'PowerShell'].includes(event?.tool_name) && /archive/i.test(command) && (!GIT_MOVES.test(command) || ARCHIVES.test(command.replace(/"[^"]*"|'[^']*'/g, '""')));
 }
 
 /** The active and archived change folders of the session's project, the project Claude Code was started in and its worktrees. */
@@ -40,7 +42,8 @@ export function snapshot(projectDir, env = process.env) {
   return out;
 }
 
-/** Changes that went from active to archived between two snapshots: [{ name, dir }]. */
+/** Changes that went from active to archived between two snapshots: [{ name, ref, dir }]. ref is the name for commands:
+ *  the dated folder when an older archive has the same name (verify C6). */
 export function justArchived(before, after) {
   const out = [];
   for (const [dir, b] of Object.entries(before ?? {})) {
@@ -48,7 +51,7 @@ export function justArchived(before, after) {
     if (!a) continue;
     for (const folder of a.archived) {
       const name = DATED.exec(folder)?.[1];
-      if (name && !b.archived.includes(folder) && b.active.includes(name) && !a.active.includes(name)) out.push({ name, dir });
+      if (name && !b.archived.includes(folder) && b.active.includes(name) && !a.active.includes(name)) out.push({ name, ref: a.archived.filter(n => DATED.exec(n)?.[1] === name).length > 1 ? folder : name, dir });
     }
   }
   return out;
@@ -56,12 +59,12 @@ export function justArchived(before, after) {
 
 /** What the agent is told once changes are archived, or null. */
 export function closeMessage(archived) {
-  const parts = archived.map(({ name, dir }) => {
+  const parts = archived.filter(a => !/["$`\r\n]/.test(a.dir)).map(({ name, ref, dir }) => {
     const docs = fs.existsSync(path.join(dir, knowledgeRel(dir), 'docs')) ? 'rebuilds the docs page, ' : '';
     return [
       `Kit: "${name}" is archived now. End your reply by telling the user so, and ask once whether to close it now.`,
-      `On a yes, run /kit:close ${name} yourself (Skill tool, kit:close): it updates the roadmap, ${docs}offers a report, commits, then asks once before merging back, pushing and removing the worktree.`,
-      `On a no, run \`node "${CLOSE}" not-now --dir "${dir.replace(/\\/g, '/')}" --change ${name}\` and don't ask about it again.`,
+      `On a yes, run /kit:close ${ref} yourself (Skill tool, kit:close): it updates the roadmap, ${docs}offers a report, commits, then asks once before merging back, pushing and removing the worktree.`,
+      `On a no, run \`node "${CLOSE}" not-now --dir "${dir.replace(/\\/g, '/')}" --change ${ref}\` and don't ask about it again.`,
       ...(hasCloseAction(dir) ? ["If OpenSpec's archive workflow offers the kit's close action, that is the same question, so ask only once."] : []),
       'If the user already asked to close it, run it without asking.',
     ].join(' ');

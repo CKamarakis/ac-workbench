@@ -179,17 +179,19 @@ export function oldSkillsLine(layout) {
 export function suggest({ unclosed = null, ...input }) {
   if (!unclosed || otherTracks(unclosed, input) || !lane(input.map, 'finish').owner) return suggestStep(input);
   const { openspec, track = null, change = null, explore = null } = input;
-  const named = change === unclosed.change && (unclosed.inWorktree || !(openspec?.changes ?? []).some(c => c.name === change));
-  // Archived in its worktree, a change is still active in the main checkout: it's this one, not work under way.
-  const changes = (openspec?.changes ?? []).filter(c => !unclosed.inWorktree || c.name !== unclosed.change);
-  const s = suggestStep({ ...input, change: named ? null : change, openspec: openspec?.changes ? { ...openspec, changes } : openspec });
+  // Archived in its own worktree, a change is still active in the main checkout: it's archived, not work under way.
+  const gone = unclosed.elsewhere ?? [];
+  const changes = (openspec?.changes ?? []).filter(c => !gone.includes(c.name));
+  const named = change === unclosed.folder || (change === unclosed.change && !changes.some(c => c.name === change));
+  const knowledge = input.knowledge?.changes ? { ...input.knowledge, changes: input.knowledge.changes.map(c => (gone.includes(c.name) ? { ...c, archived: true } : c)) } : input.knowledge;
+  const s = suggestStep({ ...input, knowledge, change: named ? null : change, openspec: openspec?.changes ? { ...openspec, changes } : openspec });
   if (['setup', 'rebuild'].includes(s.phase)) return s;
   const active = changes.filter(c => c.status !== 'archived' && (track?.kind !== 'milestone' || change || (track.changes ?? []).includes(c.name)));
   if (!named && (unclosed.declined || active.length || explore || s.use === 'pick a track')) return { ...s, unclosed: unclosedLine(unclosed) };
   // The step it would have been comes after; only the reminder lines ride along.
   const keep = Object.fromEntries(['track', 'questions', 'waiting', 'archived', 'docs', 'worktree', 'health', 'oldSkills', 'warnings'].filter(k => s[k] !== undefined).map(k => [k, s[k]]));
   const close = step(input.map, 'finish', `${unclosed.change} was archived but isn't closed yet. Left: ${leftText(unclosed)}.`, { change: unclosed.change });
-  return { ...close, use: `${close.use} ${unclosed.change}`, ...keep, after: s.reason };
+  return { ...close, use: `${close.use} ${unclosed.ref ?? unclosed.change}`, ...keep, after: s.reason };
 }
 
 /** On a milestone track, an unclosed change linked only to other milestones belongs to another session (D5). */

@@ -14,3 +14,7 @@
 ## Timing
 
 `/kit:next` on this repo, 2026-12-27, old and new in turn: old 12.2 and 13.0 s, new 13.2 and 12.6 s. The close check alone takes about 0.3 s. An earlier series before the change (7 runs) gave 12.0 to 17.7 s, so single runs vary a lot.
+
+## Verify
+
+- Round 1 (2026-12-27): tests pass, 17 findings (1 security, 3 spec, 8 code, 5 edge cases), all fixed with a failing test first. X5 was mostly right already and got its own test. Next, status and close now share one lookup, and next offers only what close can finish. The user accepted the narrower pull request rule.

@@ -326,7 +326,9 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
   const headsTrack = track?.id ?? null;
   if (track?.source === 'only active') track = null;
   const mine = r => track && ((r.kind === 'milestone' && r.id === track.id) || (r.kind === 'explore' && r.explore === track.id));
-  const nowAll = [...nowRows(ctx), ...exploreRows(explores, knowledge.dir)].map(r => (mine(r) ? { ...r, thisSession: true } : r))
+  // offer-close-after-archive D6: the change archived last, while it isn't closed. One archived in its own worktree isn't under way.
+  const open = isRepo ? unclosed(dir) : null;
+  const nowAll = [...nowRows({ ...ctx, changes: changes.filter(c => !(open?.elsewhere ?? []).includes(c.name)) }), ...exploreRows(explores, knowledge.dir)].map(r => (mine(r) ? { ...r, thisSession: true } : r))
     .sort((a, b) => Number(Boolean(b.thisSession)) - Number(Boolean(a.thisSession)));
   const sections = {
     now: cap(nowAll),
@@ -359,8 +361,7 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
     // several-people D5: git only, never fetched.
     headsUp: isRepo ? headsUp(dir, { git, track: headsTrack, now }) : { lines: [], fetch: null, main: null },
     sections,
-    // offer-close-after-archive D6: the change archived last, while it isn't closed.
-    unclosed: isRepo ? unclosed(dir) : null,
+    unclosed: open,
     mismatches: mismatches({ roadmap, report, changes, knowledge, archived, branches, findings, roadmapRel, loose }),
     notes: [...(findings?.notes ?? []), ...explores.filter(r => r.state === 'unreadable').map(r => r.error)],
     missing,

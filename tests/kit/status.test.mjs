@@ -497,3 +497,18 @@ test('project-status: Forgotten close, Everything closed - one line while the la
   assert.equal(closed.unclosed, null);
   assert.doesNotMatch(format(closed), /[Nn]ot closed/);
 });
+
+test('project-status: Archived in its worktree - the change is not listed as work under way too (verify C8)', () => {
+  const d = project({ 'README.md': '# Acme\n', '.gitignore': '.claude/worktrees/\n', 'openspec/changes/add-x/proposal.md': '# P\n', 'openspec/changes/add-x/tasks.md': '- [x] 1.1 a\n' });
+  const git = (cwd, ...a) => { const r = spawnSync(GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
+  git(d, 'init', '-q', '-b', 'main'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'a');
+  git(d, 'worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
+  const wt = path.join(d, '.claude/worktrees/add-x');
+  fs.mkdirSync(path.join(wt, 'openspec/changes/archive'), { recursive: true });
+  fs.renameSync(path.join(wt, 'openspec/changes/add-x'), path.join(wt, 'openspec/changes/archive/2026-12-27-add-x'));
+  git(wt, 'add', '-A'); git(wt, 'commit', '-q', '-m', 'archive');
+  const s = run(d, { git: GIT });
+  assert.equal(s.unclosed.change, 'add-x');
+  assert.deepEqual(s.handoff.underWay, []);
+  assert.doesNotMatch(format(s), /verify, then archive|Working on/);
+});

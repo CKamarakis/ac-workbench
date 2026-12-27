@@ -306,6 +306,26 @@ test('after-archive: another session\'s archive in its own worktree isn\'t repor
   assert.match(around(`cd ${q.wt.replace(/\\/g, '/')} && mv "$ROOT" "$DIR/archive/2026-12-27-add-x"`, q.main, moveIt(q.wt)), /\/kit:close add-x/);
 });
 
+test('quality-gates: Name with shell characters - no command is built from it (verify S1)', () => {
+  const d = kitProject();
+  w(d, 'openspec/changes/x$(id)/proposal.md', '# P\n');
+  const move = () => { fs.mkdirSync(path.join(d, 'openspec/changes/archive'), { recursive: true }); fs.renameSync(path.join(d, 'openspec/changes/x$(id)'), path.join(d, 'openspec/changes/archive/2026-12-27-x$(id)')); };
+  assert.equal(around('mv "$ROOT" "$DIR/archive/2026-12-27-$N"', d, move), null);
+});
+
+test('after-archive: a merge whose message mentions an archive sends nothing (verify X2)', () => {
+  const d = kitProject();
+  assert.equal(around('git merge wt/add-x -m "Merge openspec archive of add-x"', d, moveIt(d)), null);
+});
+
+test('after-archive: a change name used before gets its dated folder in both commands (verify C6)', () => {
+  const d = kitProject();
+  w(d, 'openspec/changes/archive/2026-01-01-add-x/proposal.md', '# P\n');
+  const m = around('openspec archive add-x', d, moveIt(d));
+  assert.match(m, /\/kit:close 2026-12-27-add-x yourself/);
+  assert.match(m, /--change 2026-12-27-add-x`/);
+});
+
 test('after-archive: silent outside kit projects, without a tool call ID and for other tools', () => {
   const d = kitProject(false);
   assert.equal(around('openspec archive add-x', d, moveIt(d)), null);

@@ -99,7 +99,7 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.7.0 is released: several people can work on one repo (M29).
+Kit 2.8.0 is ready on main, not released yet: Claude asks to close right after an archive, and next is faster.
 Next: M31 Your own style (explore).
 
 ## Waiting on you

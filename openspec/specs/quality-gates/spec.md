@@ -198,22 +198,22 @@ The verify step SHALL run a browser check only when the user asks for one, and a
 - **AND** it records the outcome in the report: one result (`pass` or `issues`), each issue found as an ADVISORY item, the screenshot paths, and the date
 
 ### Requirement: Docs page rebuild at archive
-In a kit project, when the archive gate lets an archive go ahead, it SHALL also tell the agent to suggest `/kit:close` after the spec sync, which rebuilds the docs page when the project has a `knowledge/docs/` folder. When the project's `openspec/config.yaml` holds the kit's close action, the message SHALL say to suggest it only if OpenSpec's archive workflow didn't already offer it (a plain `openspec archive` runs no actions). It SHALL NOT block for this.
+In a kit project, once a change has been archived, the kit SHALL tell the agent to end its reply by asking the user whether to close it now, and to run `/kit:close` itself on a yes. The message SHALL say that close rebuilds the docs page when the project has a `knowledge/docs/` folder. When OpenSpec's archive workflow offers the kit's close action, that SHALL count as the one question. It SHALL NOT block for this.
 
 #### Scenario: Project with a docs page
 - **GIVEN** `verify.md` has result `pass`, the project has `knowledge/docs/index.html`, and its OpenSpec config has no kit close action
 - **WHEN** the agent runs `openspec archive add-x`
-- **THEN** the archive runs, and the agent is told to suggest `/kit:close add-x`, which rebuilds the docs page
+- **THEN** the archive runs, and then the agent is told to ask whether to close `add-x` now, and that close rebuilds the docs page
 
 #### Scenario: Project without docs
 - **GIVEN** the project has no `knowledge/docs/` folder and no kit close action
 - **WHEN** the archive goes ahead
-- **THEN** the agent is told to suggest `/kit:close`, with no docs page step
+- **THEN** the agent is told to ask whether to close the change now, with no docs page step
 
 #### Scenario: Close action configured
 - **GIVEN** the project's `openspec/config.yaml` has the kit's `change.archive.completed` action
 - **WHEN** the archive goes ahead
-- **THEN** the agent is told to suggest `/kit:close` only if OpenSpec's archive workflow didn't already offer it, so the user isn't asked twice
+- **THEN** the agent is told that the archive workflow's own offer is the same question, so the user isn't asked twice
 
 ### Requirement: Fixed findings are resolved
 After a review finding is fixed, the agent SHALL be able to mark it resolved with a short note (for example the commit that fixed it). A resolved finding SHALL move from the advisory list to a "Resolved" list in the report, with its note and date, and SHALL NOT count as open. Only advisory findings SHALL be resolvable this way; a HARD item still needs a passing re-run or an override. Resolving SHALL NOT be done for a finding the user decided to keep.
@@ -779,3 +779,36 @@ A project SHALL be able to list paths in `.claude/kit.json` under `verify.not_co
 - **GIVEN** `verify.not_code` lists `../outside`, `-x` or `:(top)`
 - **WHEN** verify runs
 - **THEN** the entry is ignored, the run names it, and every other file still counts as code
+
+### Requirement: Close question only after a finished archive
+The close message SHALL be sent only when the command moved the change from active to archived, however the command is written, and also when a later part of the same command failed.
+
+#### Scenario: First step of the archive skill
+- **WHEN** the agent runs `openspec instructions archive --change add-x` and `add-x` is still active
+- **THEN** no close message is sent
+
+#### Scenario: Archive failed
+- **WHEN** `openspec archive add-x` fails and `add-x` stays active
+- **THEN** no close message is sent
+
+#### Scenario: Move written with variables
+- **WHEN** the agent runs `mv "$ROOT" "$DIR/archive/2026-12-27-add-x"` and `add-x` is now archived
+- **THEN** the agent is told to ask whether to close `add-x` now
+
+#### Scenario: Archive worked, a later part of the command failed
+- **WHEN** the agent runs `openspec archive add-x --yes && npm test`, `add-x` is archived and the tests fail
+- **THEN** the agent is told to ask whether to close `add-x` now
+
+#### Scenario: Merge back brings the archive in
+- **GIVEN** `add-x` was archived in its worktree
+- **WHEN** the agent merges that branch into the main checkout
+- **THEN** no close message is sent
+
+#### Scenario: Name with shell characters
+- **GIVEN** a cloned project has a change folder whose name isn't plain lowercase letters, digits and hyphens
+- **WHEN** it is archived
+- **THEN** no close message is sent, so the name never reaches a command
+
+#### Scenario: Reading the archive
+- **WHEN** the agent lists or reads `openspec/changes/archive/2026-12-27-add-x`
+- **THEN** no close message is sent

@@ -99,7 +99,7 @@ Every decision is checked against these.
 ## Now
 
 <!-- Up to 5 lines: what's being worked on and where it stopped. -->
-Kit 2.8.0 is released: Claude asks to close right after an archive, and next is faster.
+Kit 2.8.1 is ready, not released yet: a spec review after each task group only at high risk.
 Next: M31 Your own style (explore).
 
 ## Waiting on you

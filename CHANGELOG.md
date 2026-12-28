@@ -2,6 +2,11 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.8.1 (2026-12-28)
+**In short:** long but safe changes cost fewer tokens to build.
+
+- **Fewer spec reviews during a build.** `/kit:ready` suggests a spec review after each task group only when a change is rated high for reach, undo or safety. Before, any change with 5 or more task groups got it too. You can still ask for it on any change, and `/kit:verify` still reviews medium and high risk changes against their spec.
+
 ## 2.8.0 (2026-12-27)
 **In short:** when a change is archived, Claude asks whether to close it, so you no longer have to remember it.
 

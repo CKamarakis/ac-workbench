@@ -22,3 +22,4 @@ Several people share one roadmap: an owner per track, Waiting on you per person,
 Now: Shipped in kit 2.7.0: several-people-on-one-repo archived and closed. Trial repo deleted.
 - 2026-12-25 Trials done (evals/trials/m29-several-people.md): no merge conflicts with three people or with two pull requests, heads-up right, duplicate IDs named. Fixed from the trial: the one already on main keeps its number when people merge main in before pushing
 - 2026-12-27 Off track: planned the change offer-close-after-archive (ask to close right after an archive, and check for it in next and status)
+- 2026-12-28 Off track: group-review-high-risk-only (loose end L57), a spec review after each task group only at high risk

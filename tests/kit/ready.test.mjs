@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scan, vagueHits, requirements, recommend, writeSafeguards, readSafeguards, importers, taskGroups, renderSafeguards } from '../../plugins/kit/scripts/ready.mjs';
+import { scan, vagueHits, requirements, recommend, writeSafeguards, readSafeguards, importers, renderSafeguards } from '../../plugins/kit/scripts/ready.mjs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpDir } from '../../tools/test-root.mjs';
@@ -119,19 +119,28 @@ test('any high adds probes, weighted security, the user\'s OK and the group revi
   assert.ok(!recommend({ reach: 'high', undo: 'high', safety: 'high' }).includes('subagents'));
 });
 
-// faster-verify 5.1 (spec: build-readiness "Safeguards recommended from the ratings")
-test('faster-verify 5.1: 5 or more task groups recommend the group review with the count as the reason; fewer do not', () => {
-  assert.deepEqual(recommend({ reach: 'low', undo: 'low', safety: 'low' }, { groups: 6 }), ['scenario-check', 'group-review']);
-  assert.deepEqual(recommend({ reach: 'medium', undo: 'low', safety: 'low' }, { groups: 4 }), ['scenario-check', 'worktree', 'spec-review']);
-  assert.equal(taskGroups('# Tasks\n\n## 1. A\n- [ ] 1.1 x\n## 2. B\n\n## Workflow follow-up\n- y\n'), 2);
+// spec: build-readiness "Safeguards recommended from the ratings"
+test('build-readiness: Many task groups - six groups at medium risk do not recommend the group review', () => {
   const d = project();
   fs.writeFileSync(path.join(d, 'openspec/changes/add-x/tasks.md'), [1, 2, 3, 4, 5, 6].map(n => `## ${n}. Group ${n}\n\n- [ ] ${n}.1 t\n`).join('\n'));
   const r = writeSafeguards({ dir: d, change: 'add-x', ratings: rate('medium', 'low', 'low') });
-  assert.ok(r.recommended.includes('group-review') && r.chosen.includes('group-review'));
-  assert.equal(r.groupWhy, '6 task groups');
+  assert.deepEqual(r.recommended, ['scenario-check', 'worktree', 'spec-review']);
+  assert.equal(r.groupWhy, undefined);
+});
+
+test('build-readiness: High rating - the group review is recommended, with the rating as the reason', () => {
+  const d = project();
+  const r = writeSafeguards({ dir: d, change: 'add-x', ratings: rate('low', 'low', 'high') });
+  assert.ok(r.recommended.includes('group-review'));
+  assert.match(fs.readFileSync(path.join(d, 'openspec/changes/add-x/design.md'), 'utf8'), /\*\*Group review because:\*\* safety rated high/);
+});
+
+test('build-readiness: Group review chosen by hand - it is listed as chosen, not as recommended', () => {
+  const d = project();
+  writeSafeguards({ dir: d, change: 'add-x', ratings: rate('low', 'low', 'low'), chosen: ['scenario-check', 'group-review'] });
   const text = fs.readFileSync(path.join(d, 'openspec/changes/add-x/design.md'), 'utf8');
-  assert.match(text, /\*\*Group review because:\*\* 6 task groups/);
-  assert.match(text, /spec review after each task group/);
+  assert.match(text, /\*\*Recommended:\*\* scenario-to-test check\n/);
+  assert.match(text, /\*\*Chosen:\*\* scenario-to-test check, spec review after each task group/);
 });
 
 test('faster-verify 5.1: subagents are refused with the 2.5.0 message; an old design that chose them still reads', () => {
@@ -281,7 +290,3 @@ test('a dropped ui-review: its reason is neither checked nor written', () => {
   assert.doesNotMatch(fs.readFileSync(path.join(d, 'openspec/changes/add-x/design.md'), 'utf8'), /UI review because/);
 });
 
-test('faster-verify 5.1 review fix: only "## N." headings outside code fences count as task groups; CRLF works', () => {
-  assert.equal(taskGroups('## 2026 notes\n## 1. A\n```\n## 3. in a fence\n```\n## 2. B\n'), 2);
-  assert.equal(taskGroups('## 1. A\r\n## 2. B\r\n## 3. C\r\n## 4. D\r\n## 5. E\r\n## 6. F\r\n'), 6);
-});

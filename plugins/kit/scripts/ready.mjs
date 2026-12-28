@@ -122,30 +122,20 @@ export const SAFEGUARDS = {
 // Names of safeguards an older design.md may still list. They render, but are never chosen again (faster-verify D7).
 const RETIRED = { subagents: 'build with subagents (no longer used)' };
 export const RETIRED_MESSAGE = 'subagent builds were removed in kit 2.5.0: choose group-review (a spec review after each task group) instead';
-// A first cut-off for "big" (faster-verify D7): calibrate on real changes.
-export const GROUP_REVIEW_GROUPS = 5;
 
-/** Task groups in a tasks.md: its numbered "## N." headings (the "Workflow follow-up" section isn't one). */
-export function taskGroups(text) {
-  let fence = false;
-  return String(text ?? '').split(/\r?\n/).filter(l => { if (/^\s*(```|~~~)/.test(l)) fence = !fence; return !fence && /^##\s+\d+\.\s/.test(l); }).length;
-}
+/** Why the spec review after each task group is worth it, or '': only a high rating. How many groups there are says
+ *  nothing about risk, and each review costs tokens (group-review-high-risk-only). */
+export const groupWhy = ratings => DIMENSIONS.filter(d => ratings[d] === 'high').map(d => `${d} rated high`).join('; ');
 
-/** Why the spec review after each task group is worth it, or '' (faster-verify D7). */
-export function groupWhy(ratings, groups = 0) {
-  const high = DIMENSIONS.filter(d => ratings[d] === 'high');
-  return [...high.map(d => `${d} rated high`), ...(groups >= GROUP_REVIEW_GROUPS ? [`${groups} task groups`] : [])].join('; ');
-}
-
-/** The recommended safeguards for the ratings ({ reach: 'low', ... }). The group review at any high rating or with
- *  GROUP_REVIEW_GROUPS task groups or more; the UI review only with the UI files the plan names, in a web-ui project
+/** The recommended safeguards for the ratings ({ reach: 'low', ... }). The group review at any high rating;
+ *  the UI review only with the UI files the plan names, in a web-ui project
  *  (ui-flow-with-impeccable D2). Subagent builds are never recommended (faster-verify D7). */
-export function recommend(ratings, { groups = 0, uiWhy = '' } = {}) {
+export function recommend(ratings, { uiWhy = '' } = {}) {
   const levels = DIMENSIONS.map(d => ratings[d]);
   const out = ['scenario-check'];
   if (levels.some(l => l === 'medium' || l === 'high')) out.push('worktree', 'spec-review');
   if (levels.includes('high')) out.push('probes', 'security-weighted', 'user-ok');
-  if (groupWhy(ratings, groups)) out.push('group-review');
+  if (groupWhy(ratings)) out.push('group-review');
   if (String(uiWhy).trim()) out.push('ui-review');
   return out;
 }
@@ -191,9 +181,8 @@ export function writeSafeguards({ dir, change, ratings, chosen = null, subagents
     if (!String(r.why ?? '').trim()) throw new Error(`--${d}-why is required: every rating needs its reason`);
   }
   const levels = Object.fromEntries(DIMENSIONS.map(d => [d, ratings[d].level]));
-  const groups = taskGroups(read(path.join(cdir, 'tasks.md')));
-  const recommended = recommend(levels, { groups, uiWhy });
-  const why = groupWhy(levels, groups);
+  const recommended = recommend(levels, { uiWhy });
+  const why = groupWhy(levels);
   const picked = chosen ?? recommended;
   const unknown = picked.filter(id => !SAFEGUARDS[id]);
   if (unknown.length) throw new Error(`unknown safeguard: ${unknown.join(', ')} (one of ${Object.keys(SAFEGUARDS).join(', ')})`);

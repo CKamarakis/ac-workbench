@@ -213,8 +213,8 @@ cases:
         stdout_match: 'recommended: scenario-to-test check, worktree for the build, review against the spec'
       - { kind: content-match, path: 'openspec/changes/add-x/design.md', pattern: '^## Safeguards' }
 
-  - id: safeguards-group-review-for-many-groups
-    description: Six task groups recommend the spec review after each task group with the count as the reason; subagents are refused (faster-verify)
+  - id: safeguards-no-group-review-for-many-groups
+    description: Six task groups at low risk do not recommend the spec review after each task group, a high rating does; subagents are refused
     setup:
       files:
         openspec/changes/add-x/proposal.md: "# P\n"
@@ -223,7 +223,10 @@ cases:
     checks:
       - kind: command-exit
         command: node "{{r}}" safeguards --dir . --change add-x --reach low --reach-why "one spec" --undo low --undo-why "git revert" --safety low --safety-why "nothing sensitive"
-        stdout_match: 'recommended: scenario-to-test check, spec review after each task group[\s\S]*group review because: 6 task groups'
+        stdout_match: 'recommended: scenario-to-test check\r?\n'
+      - kind: command-exit
+        command: node "{{r}}" safeguards --dir . --change add-x --reach low --reach-why "one spec" --undo high --undo-why "writes outside the repo" --safety low --safety-why "nothing sensitive"
+        stdout_match: 'group review because: undo rated high'
       - kind: command-exit
         command: node "{{r}}" safeguards --dir . --change add-x --reach low --reach-why "one spec" --undo low --undo-why "git revert" --safety low --safety-why "nothing sensitive" --choice subagents
         expect: 2

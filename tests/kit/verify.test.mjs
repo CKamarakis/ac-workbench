@@ -756,7 +756,7 @@ test('faster-verify 1.2: review, scenario link, resolve and browser check record
   assert.equal(s.browser.result, 'pass');
 });
 
-test('faster-verify 1.3: same code after a pass reuses the results; changed code, an earlier failure or --fresh runs them', () => {
+test('faster-verify 1.3: same code after a pass reuses the results; changed code or --fresh runs them all, an earlier failure only itself', () => {
   const d = project({ scripts: { test: 'x', 'test:integration': 'y' } });
   let calls = 0;
   const counting = results => cmd => { calls++; return runner(results)(cmd); };
@@ -772,16 +772,8 @@ test('faster-verify 1.3: same code after a pass reuses the results; changed code
   runVerify({ dir: d, change: 'add-x', registry, run: counting({ test: 1 }) });
   assert.equal(calls, 6);
   runVerify({ dir: d, change: 'add-x', registry, run: counting({}) });
-  assert.equal(calls, 8);
+  assert.equal(calls, 7, 'only the failed script runs again');
   assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'pass');
-});
-
-test('faster-verify 1.3: a reused optional failure keeps its advisory item', () => {
-  const d = project({ scripts: { test: 'x', 'test:integration': 'y' } });
-  runVerify({ dir: d, change: 'add-x', registry, run: runner({ 'test:integration': 2 }) });
-  const s = runVerify({ dir: d, change: 'add-x', registry, run: () => { throw new Error('should not run'); } });
-  assert.ok(s.items.some(i => i.id === 'T:test:integration' && i.level === 'ADVISORY'));
-  assert.equal(verifyResult(s), 'pass');
 });
 
 test('faster-verify 1.4: docs-sync refreshes open decisions without a run; a code finding defaults to medium', () => {
@@ -1284,4 +1276,74 @@ test('review fix C5, C6, S2: a big new file is named, no base compares with HEAD
   fs.mkdirSync(path.join(d, 'apps'), { recursive: true });
   fs.renameSync(path.join(d, 'apps-package.json'), path.join(d, 'apps/package.json'));
   assert.deepEqual(newPackages(d, 'add-x', ['apps/package.json']), ["couldn't read apps/package.json"]);
+});
+
+// ---------- verify-repeat-failed-only (issue #5) ----------
+const fourScripts = () => project({ scripts: { test: 'x', typecheck: 'y', 'test:browser': 'z', lint: 'l' } });
+const reportOf = d => fs.readFileSync(path.join(d, 'openspec/changes/add-x/verify.md'), 'utf8');
+
+test('quality-gates: Earlier run failed (only the script that failed, or ran out of time, runs again)', () => {
+  for (const [bad, what] of [[{ status: 1, out: 'flaky' }, 'failed'], [{ status: 1, timedOut: true, out: '' }, 'ran out of time']]) {
+    const d = fourScripts();
+    runVerify({ dir: d, change: 'add-x', registry: registry2, run: cmd => (cmd.endsWith('test:browser') ? bad : { status: 0, out: '' }) });
+    assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'fail');
+    const still = counting({ 'test:browser': 1 });
+    runVerify({ dir: d, change: 'add-x', registry: registry2, run: still });
+    assert.deepEqual(still.calls, ['npm run test:browser'], what);
+    assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'fail', 'a second failure still blocks');
+    const good = counting();
+    runVerify({ dir: d, change: 'add-x', registry: registry2, run: good });
+    assert.deepEqual(good.calls, ['npm run test:browser'], what);
+    assert.equal(verifyStatus({ dir: d, change: 'add-x' }).status, 'pass');
+  }
+});
+
+test('quality-gates: Code changed (after a failure, changed code and --fresh repeat every script)', () => {
+  const all = ['npm run test', 'npm run typecheck', 'npm run test:browser', 'npm run lint'];
+  const d = fourScripts();
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner({ 'test:browser': 1 }) });
+  const fresh = counting({ 'test:browser': 1 });
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: fresh, fresh: true });
+  assert.deepEqual(fresh.calls, all);
+  w(d, 'src/a.ts', 'export const a = 1;\n');
+  const changed = counting();
+  const s = runVerify({ dir: d, change: 'add-x', registry: registry2, run: changed });
+  assert.deepEqual(changed.calls, all);
+  assert.ok(s.tests.every(t => !t.failedFirst), 'a pass after a fix is not a flaky test');
+});
+
+test('quality-gates: Passed on a repeat (the report says so until the code changes, also after --fresh)', () => {
+  const d = fourScripts();
+  const go = (results, o = {}) => runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner(results), ...o });
+  const note = /\| test:browser \| yes \| pass \(failed first, passed on a repeat: same code\)/;
+  go({ 'test:browser': 1 });
+  assert.doesNotMatch(reportOf(d), /failed first/);
+  const s = go({});
+  assert.equal(s.tests.find(t => t.script === 'test:browser').result, 'pass', 'the result other readers use stays pass');
+  assert.match(reportOf(d), note);
+  assert.equal(reportOf(d).match(/failed first/g).length, 1, 'only the script that failed');
+  go({});
+  assert.match(reportOf(d), note, 'still there when reused');
+  go({}, { fresh: true });
+  assert.match(reportOf(d), note, 'still there after --fresh');
+  w(d, 'src/a.ts', 'export const a = 1;\n');
+  go({});
+  assert.doesNotMatch(reportOf(d), /failed first/);
+});
+
+test('quality-gates: a script that ran out of time first and passed on a repeat says that', () => {
+  const d = fourScripts();
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: cmd => (cmd.endsWith('test:browser') ? { status: 1, timedOut: true, out: '' } : { status: 0, out: '' }) });
+  runVerify({ dir: d, change: 'add-x', registry: registry2, run: runner({}) });
+  assert.match(reportOf(d), /\| test:browser \| yes \| pass \(ran out of time first, passed on a repeat: same code\)/);
+});
+
+test('quality-gates: a failed optional script runs again on the same code, and stays advisory', () => {
+  const d = project({ scripts: { test: 'x', 'test:integration': 'y' } });
+  runVerify({ dir: d, change: 'add-x', registry, run: runner({ 'test:integration': 2 }) });
+  const again = counting({ 'test:integration': 2 });
+  const s = runVerify({ dir: d, change: 'add-x', registry, run: again });
+  assert.deepEqual(again.calls, ['npm run test:integration']);
+  assert.ok(s.items.some(i => i.id === 'T:test:integration' && i.level === 'ADVISORY'));
+  assert.equal(verifyResult(s), 'pass');
 });

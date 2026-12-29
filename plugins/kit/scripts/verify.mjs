@@ -3,7 +3,7 @@
 // finding); everything else is ADVISORY. The report is <change>/verify.md: readable Markdown plus a data
 // comment the archive gate and /kit:next read. Zero dependencies.
 // Usage: node verify.mjs <command> --dir <project> --change <name> [--json]
-//   run [--fresh] [--with build | --skip build] run the policy's tests (reused on the same code after a pass) + changed-files check
+//   run [--fresh] [--with build | --skip build] run the policy's tests (on the same code, the ones that passed are reused) + changed-files check
 //   finding --source security|code|spec|probe|ui [--severity high|medium|low] --text "..."   (severity required for security|code)
 //   reviewed --source security|code|spec|ui --how ran|substitute|skipped [--note "why"]
 //   scenarios                                read-only: the change's scenarios and which have a test
@@ -633,6 +633,9 @@ function docsSection(d) {
   ];
 }
 
+/** What a test row says after its result: a first failure on the same code (so a flaky test stays visible), and reuse. */
+const rowNote = t => `${t.result === 'pass' && t.failedFirst ? ` (${t.failedFirst} first, passed on a repeat: same code)` : ''}${t.reused ? ` (reused from ${t.reused}: same code)` : ''}`;
+
 export function render(state) {
   state.result = result(state);
   const hard = state.items.filter(i => i.level === 'HARD');
@@ -643,7 +646,7 @@ export function render(state) {
     `# Verify: ${state.change}`, '',
     `result: ${state.result}`, `date: ${state.date}`, `commit: ${state.commit}`, `type: ${state.type}`, '',
     '## Tests', '', '| Script | Required | Result |', '|---|---|---|',
-    ...(state.offers ?? []).map(o => `| ${o.script} | - | not run: worth running for this change (${esc(o.why)}). Run verify with --with ${o.script} on a yes |`), ...(state.running ? [`| - | - | running since ${state.running.started ?? '?'} (if the run was stopped, run verify again) |`] : []), ...(state.tests.length ? state.tests.map(t => `| ${t.script} | ${t.required ? 'yes' : 'no'} | ${t.result}${t.reused ? ` (reused from ${t.reused}: same code)` : ''} |`) : ['| - | - | no test commands in the policy |']), '',
+    ...(state.offers ?? []).map(o => `| ${o.script} | - | not run: worth running for this change (${esc(o.why)}). Run verify with --with ${o.script} on a yes |`), ...(state.running ? [`| - | - | running since ${state.running.started ?? '?'} (if the run was stopped, run verify again) |`] : []), ...(state.tests.length ? state.tests.map(t => `| ${t.script} | ${t.required ? 'yes' : 'no'} | ${t.result}${rowNote(t)} |`) : ['| - | - | no test commands in the policy |']), '',
     '## Reviews', '', '| Review | How | Note |', '|---|---|---|', rv('security'), rv('code'), ...(chose(state.safeguards, 'spec-review') ? [rv('spec')] : []), ...(chose(state.safeguards, 'ui-review') ? [rv('ui')] : []), '',
     ...safeguardsSection(state),
     ...scenariosSection(state.scenarioCheck),
@@ -728,11 +731,16 @@ function writeLocal(dir, change, data) {
   } catch { /* no record: the next run runs the tests again */ }
 }
 
-/** Can this run reuse the last run's test results? This machine ran them on the same code, and no required test
- *  failed (D2). Only the local record counts, never the committed report alone (verify S1). */
-function reusable(local, code) {
-  return !!(local && code && local.code === code && Array.isArray(local.tests) && local.tests.length
-    && !(local.items ?? []).some(i => i.source === 'tests' && i.level === 'HARD'));
+/** The last run's test rows when this machine ran them on the same code, else []. Only the local record counts, never
+ *  the committed report alone (verify S1). The caller reuses the passes and runs the rest (verify-repeat-failed-only). */
+function rowsOnSameCode(local, code) {
+  return local && code && local.code === code && Array.isArray(local.tests) ? local.tests : [];
+}
+
+/** How a script first went wrong on this code: 'failed', 'ran out of time', or undefined when it never did. */
+function firstFailure(row) {
+  if (!row || row.failedFirst) return row?.failedFirst;
+  return row.result.startsWith('fail') ? 'failed' : row.result.startsWith('ran out') ? 'ran out of time' : undefined;
 }
 
 /** Is another verify run going? Its process is alive and it started less than a day ago (a stopped run's id may be reused). */
@@ -755,7 +763,7 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   const policy = policyFor(registry, type);
   const scripts = scriptsOf(dir);
   const code = codeTree(dir) ?? undefined; // the code the tests run on: taken before they start
-  const reuse = !fresh && reusable(local, code);
+  const earlier = rowsOnSameCode(local, code);
   // The security need is known before the tests start: an old "not needed" must not stand while they run (spec
   // review of group 3), and a copy-only change shows "not needed" at once, so no review is run mid-run (verify V1).
   const startFiles = changedFiles(dir, change);
@@ -782,11 +790,12 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
       if (t.required) items.push({ id, level: policy.missing_required === 'hard' ? 'HARD' : 'ADVISORY', what: `required test script "${t.script}" is missing from package.json`, source: 'tests' });
       continue;
     }
-    // Only a row run under the same rule: a script that became required runs again (spec review of group 1).
-    const before = reuse && local.tests.find(x => x.script === t.script && x.result !== 'missing' && x.required === t.required);
-    if (before) {
-      tests.push({ script: t.script, required: t.required, result: before.result, reused: before.reused ?? local.date, ...(typeof before.seconds === 'number' ? { seconds: before.seconds } : {}) });
-      items.push(...(local.items ?? []).filter(i => i.id === id));
+    const before = earlier.find(x => x.script === t.script);
+    const failedFirst = firstFailure(before);
+    const first = failedFirst ? { failedFirst } : {};
+    // Only a pass, and only under the same rule: a script that became required runs again (spec review of group 1).
+    if (!fresh && before?.result === 'pass' && before.required === t.required) {
+      tests.push({ script: t.script, required: t.required, result: 'pass', reused: before.reused ?? local.date, ...(typeof before.seconds === 'number' ? { seconds: before.seconds } : {}), ...first });
       continue;
     }
     const started = Date.now();
@@ -795,12 +804,12 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
     const level = t.required ? 'HARD' : 'ADVISORY';
     if (r.timedOut) {
       const ran = `ran out after ${TEST_TIMEOUT_MINUTES} min`, tail = failureDetail(r.out);
-      tests.push({ script: t.script, required: t.required, result: ran });
+      tests.push({ script: t.script, required: t.required, result: ran, ...first });
       items.push({ id, level, what: `npm run ${t.script} ${ran} (not a test failure)`, detail: `To raise the limit, edit TEST_TIMEOUT_MINUTES in ${SELF} (a kit update resets it).${tail ? ` Last output: ${tail}` : ''}`, source: 'tests' });
       continue;
     }
     const ok = r.status === 0;
-    tests.push({ script: t.script, required: t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds });
+    tests.push({ script: t.script, required: t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds, ...first });
     if (!ok) items.push({ id, level, what: `npm run ${t.script} failed (exit ${r.status})`, detail: failureDetail(r.out), source: 'tests' });
   }
   try {
@@ -1131,7 +1140,7 @@ function summary(s) {
   const hard = s.items.filter(i => i.level === 'HARD');
   const L = [`verify ${s.change}: ${r.toUpperCase()}  (report: openspec/changes/${s.change}/verify.md)`];
   for (const o of s.offers ?? []) L.push(`  offer    ${o.script}: ${o.why} (ask the user once; yes: run again with --with ${o.script}, no: --skip ${o.script})`);
-  for (const t of s.tests) L.push(`  test     ${t.script.padEnd(18)} ${t.result}${t.reused ? ` (reused from ${t.reused}: same code)` : ''}`);
+  for (const t of s.tests) L.push(`  test     ${t.script.padEnd(18)} ${t.result}${rowNote(t)}`);
   for (const i of hard) L.push(`  HARD     ${i.id}: ${i.what}${s.overrides.some(o => o.item === i.id) ? ' (overridden)' : ''}`);
   for (const i of [...reviewItems(s), ...s.items.filter(x => x.level === 'ADVISORY')]) L.push(`  advisory ${i.id}: ${i.what}${i.detail && i.source !== 'tests' ? ` - ${i.detail}` : ''}`);
   for (const r of s.resolved ?? []) L.push(`  resolved ${r.item}: ${r.note}`);

@@ -2,6 +2,13 @@
 
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
+## 2.8.2 (2026-12-30)
+**In short:** when one test script fails, the next `/kit:verify` repeats only that one.
+
+- **Only the failed script runs again.** On the same code, scripts that passed keep their result. The ones that failed, ran out of time or never ran are run again, optional ones included. Before, one failure repeated everything. Changed code still runs everything, and so does `--fresh`.
+- **Flaky tests stay visible.** A script that failed first and passed on a repeat says so in the report until the code changes.
+- **Fixed something outside the code?** The kit can't see a new `.env` value or a reinstall, so add `--fresh` then.
+
 ## 2.8.1 (2026-12-28)
 **In short:** long but safe changes cost fewer tokens to build.
 

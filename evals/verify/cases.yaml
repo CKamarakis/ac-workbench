@@ -258,6 +258,29 @@ cases:
         stdout_match: 'test\s+pass \(reused from \d{4}-\d\d-\d\d: same code\)'
       - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: "Never re-run only to record a review" }
 
+  - id: only-the-failed-script-repeats
+    description: After one failed script, the next run on the same code repeats only that script and the report says it failed first (verify-repeat-failed-only)
+    setup:
+      git_init: true
+      files:
+        .claude/kit.json: '{ "project_type": "web-ui" }'
+        package.json: '{ "scripts": { "test": "node -p 1", "typecheck": "node flaky.cjs" } }'
+        .gitignore: "ran-once\n"
+        flaky.cjs: "const fs = require('fs');\nif (!fs.existsSync('ran-once')) { fs.writeFileSync('ran-once', ''); process.exit(1); }\n"
+        openspec/changes/add-x/proposal.md: "# P\n"
+    input:
+      run: node -v
+    checks:
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x
+        expect: 1
+        stdout_match: 'typecheck\s+fail \(exit 1\)'
+      - kind: command-exit
+        command: node "{{v}}" run --dir . --change add-x
+        expect: 0
+        stdout_match: 'test\s+pass \(reused from [\s\S]*typecheck\s+pass \(failed first, passed on a repeat: same code\)'
+      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'runs only the ones that failed, ran out of time or never ran' }
+
   - id: build-offered-on-new-dependency
     description: A change that adds a dependency gets the build offered once, not run; --skip stops the offer (faster-verify)
     setup:

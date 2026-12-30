@@ -63,7 +63,11 @@ If it prints `error:`, show it and stop.
    node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" finding --dir . --change <name> --source probe --text "<what to try | what the spec expects>"
    node "${CLAUDE_PLUGIN_ROOT}/scripts/verify.mjs" reviewed --dir . --change <name> --source spec --how ran
    ```
-   If the agent can't run, review the specs against the diff yourself and mark it `--how substitute --note "..."`. When the Safeguards choose the user's OK before merge, show the user the report and ask for it; on a yes, `verify.mjs ok --dir . --change <name> [--note "..."]`. It never blocks the archive.
+   If the agent can't run, review the specs against the diff yourself and mark it `--how substitute --note "..."`. When the Safeguards choose the user's OK before merge, ask for it once every review is recorded and the findings are handled. It never blocks the archive:
+   - Show the user the report. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" facts --dir . --change <name> --json` and ask `okQuestion.text` with **AskUserQuestion**, exactly as worded, so one yes covers what follows: "Yes", "Yes, but leave out the PRD" or "the milestone" (for the ones it names), "Only the OK, ask me again at close" and "No".
+   - **Yes:** `node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" ok --dir . --change <name> --id <okQuestion.id>`, with `--leave-out prd,milestone` for what they left out and `--note "..."` when they gave one. It records the OK in the report too. Then go on with `/openspec-archive-change` and `/kit:close` without asking again. If it says the question changed, ask the new one.
+   - **Only the OK:** `verify.mjs ok --dir . --change <name> [--note "..."]`. Close then asks its own question.
+   - A code change after the OK makes close ask again.
 6b. **UI review** (only when the report's Safeguards section lists `ui-review`; spec: quality-gates "UI review at verify").
    - **Design context first:** if the report lists `PRODUCT.md` or `DESIGN.md` as missing, offer `/impeccable init` (PRODUCT.md) or `/impeccable document` (DESIGN.md) before the review, on a yes.
    - **Impeccable not installed** (no `.claude/skills/impeccable`): offer the project-scope install from the registry (`npx -y impeccable install --providers=claude --scope=project`) on a yes; on a no, `reviewed --source ui --how skipped --note "Impeccable not installed"`.

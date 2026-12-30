@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasCloseAction } from './archive-gate.mjs';
 import { knowledgeRel } from '../scripts/knowledge.mjs';
+import { readAgreement } from '../scripts/agreement.mjs';
 import { isKitProject, projectDir as hookDir } from './kit-project.mjs';
 
 const CLOSE = fileURLToPath(new URL('../scripts/close.mjs', import.meta.url)).replace(/\\/g, '/');
@@ -63,6 +64,7 @@ export function closeMessage(archived) {
   const parts = archived.filter(a => !/["$`\r\n]/.test(a.dir)).map(({ name, ref, dir }) => {
     const docs = fs.existsSync(path.join(dir, knowledgeRel(dir), 'docs')) ? 'rebuilds the docs page, ' : '';
     return [
+      ...(readAgreement(dir, name) ? [`Kit: the user's OK before merge for "${name}" named the steps after the archive. First run \`node "${CLOSE}" facts --dir "${dir.replace(/\\/g, '/')}" --change ${ref}\`. When it prints an "agreed" line, run /kit:close ${ref} without asking whether to close. Otherwise:`] : []),
       `Kit: "${name}" is archived now. End your reply by telling the user so, and ask once whether to close it now.`,
       `On a yes, run /kit:close ${ref} yourself (Skill tool, kit:close): it updates the roadmap, ${docs}offers a report, commits, then asks once before merging back, pushing and removing the worktree.`,
       `On a no, run \`node "${CLOSE}" not-now --dir "${dir.replace(/\\/g, '/')}" --change ${ref}\` and don't ask about it again.`,

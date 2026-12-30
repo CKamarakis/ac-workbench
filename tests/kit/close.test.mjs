@@ -805,3 +805,142 @@ test('verify C23: a project in a subfolder finds its change in a worktree of ano
   archive(sub, 'add-x', '2026-12-20'); commit(sub, 'archive add-x');
   assert.equal(facts({ dir: d }).change, 'add-x');
 });
+
+// ---------- close-one-question (issue #6) ----------
+import * as closeScript from '../../plugins/kit/scripts/close.mjs';
+import { readState as reportState } from '../../plugins/kit/scripts/verify.mjs';
+
+const { steps, okQuestion, recordOk, mark } = closeScript;
+const REPORT = '# Verify\n\n<!-- kit-verify-data {"change":"add-x","items":[],"tests":[],"overrides":[]} -->\n';
+const prdText = (change = 'add-x', status = 'Building') => `---\ntitle: Add x\nstatus: ${status}\nsources: []\nchange: ${change}\n---\n\n# Add x\n`;
+const milestone = (tasks, changes = ['add-x']) => `---\nid: M5\ntitle: Better x\nstatus: active\nchanges:\n${changes.map(c => `  - ${c}`).join('\n')}\n---\n\nA goal.\n\n## Tasks\n\n${tasks.join('\n')}\n`;
+const ROADMAP = '# Roadmap\n\n## North star\n\nShip.\n\n## Order\n\n- M5\n\n## Now\n\nBuilding.\n\n## Waiting on you\n\n';
+/** add-x verified and still active in its worktree; with a PRD and a milestone unless told otherwise. */
+function built({ prd = prdText(), tasks = ['- [x] T1 a'], links, origin = true } = {}) {
+  const d = repo({ verified: null });
+  w(d, 'openspec/changes/add-x/verify.md', REPORT);
+  w(d, 'src/x.js', '1\n');
+  if (prd) w(d, 'knowledge/prds/add-x.md', prd);
+  if (tasks) { w(d, 'knowledge/roadmaps/roadmap.md', ROADMAP); w(d, 'knowledge/roadmaps/milestones/m5-better-x.md', milestone(tasks, links)); }
+  git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'plan');
+  if (origin) remote(d);
+  git(d, 'worktree', 'add', '-q', '.claude/worktrees/add-x', '-b', 'wt/add-x');
+  return { d, wt: path.join(d, '.claude/worktrees/add-x') };
+}
+const archived = wt => { archive(wt, 'add-x'); git(wt, 'add', '-A'); git(wt, 'commit', '-q', '-m', 'archive add-x'); };
+const OUT = 'Merge wt/add-x into main, push main to origin/main, remove the worktree';
+const MARKS = 'mark the PRD "Add x" as Shipped and milestone M5 (Better x) as done';
+const okFor = (wt, o = {}) => recordOk({ dir: wt, change: 'add-x', id: okQuestion(facts({ dir: wt, change: 'add-x' })).id, ...o });
+const statusOf = (d, rel) => /^status: (.+)$/m.exec(fs.readFileSync(path.join(d, rel), 'utf8').replace(/\r/g, ''))?.[1];
+
+test('change-close: PRD and milestone finished - one question names all five, and mark writes both', () => {
+  const { wt } = built();
+  archived(wt);
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), `${OUT}, ${MARKS}?`);
+  assert.equal(statusOf(wt, 'knowledge/prds/add-x.md'), 'Building', 'facts change nothing');
+  const m = mark({ dir: wt, change: 'add-x' });
+  assert.equal(statusOf(wt, 'knowledge/prds/add-x.md'), 'Shipped');
+  assert.equal(statusOf(wt, 'knowledge/roadmaps/done/m5-better-x.md'), 'done');
+  git(wt, 'add', '--', ...m.files);
+  assert.equal(git(wt, 'status', '--porcelain').split('\n').filter(l => /^( |\?)/.test(l)).length, 0, 'the listed files are all that changed');
+  git(wt, 'commit', '-q', '-m', 'mark');
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), `${OUT}?`);
+});
+
+test('change-close: One left out - the other is still marked, and the summary names the one left', () => {
+  const { wt } = built();
+  archived(wt);
+  mark({ dir: wt, change: 'add-x', leaveOut: ['prd'] });
+  assert.equal(statusOf(wt, 'knowledge/prds/add-x.md'), 'Building');
+  assert.equal(statusOf(wt, 'knowledge/roadmaps/done/m5-better-x.md'), 'done');
+  assert.ok(summary({ dir: wt, change: 'add-x' }).some(l => /PRD "Add x" is still Building \(\/kit:prd\)/.test(l)));
+  assert.throws(() => mark({ dir: wt, change: 'add-x', leaveOut: ['push'] }), /prd|milestone/);
+});
+
+test('change-close: Not finished yet - an open task, another active change or another status keeps them out', () => {
+  const { wt } = built({ tasks: ['- [x] T1 a', '- [ ] T2 b'] });
+  addChange(wt, 'add-y', null);
+  w(wt, 'openspec/changes/add-y/proposal.md', '# P\n\nPRD: knowledge/prds/add-x.md @ uncommitted\n');
+  archived(wt);
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), `${OUT}?`);
+  w(wt, 'knowledge/prds/add-x.md', prdText('add-y'));
+  fs.rmSync(path.join(wt, 'openspec/changes/add-y'), { recursive: true });
+  w(wt, 'knowledge/roadmaps/milestones/m5-better-x.md', milestone(['- [ ] ~~T1 a~~'].slice(1)));
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), `${OUT}?`, 'a PRD that moved on to add-y, a milestone with no tasks');
+});
+
+test('change-close: No PRD and no roadmap - the question reads as before; not archived or not mergeable marks nothing', () => {
+  const plain = built({ prd: null, tasks: null });
+  archived(plain.wt);
+  assert.equal(question(facts({ dir: plain.wt, change: 'add-x' })), `${OUT}?`);
+  const { d, wt } = built();
+  assert.ok(!steps(facts({ dir: wt, change: 'add-x' })).some(s => ['prd', 'milestone'].includes(s.kind)), 'not archived');
+  archived(wt);
+  w(d, 'other.md', 'x\n'); git(d, 'add', '-A'); git(d, 'commit', '-q', '-m', 'main moves on');
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), null, 'main moved on: nothing yet');
+});
+
+test('quality-gates: OK names what follows - the archive and every step close would ask about', () => {
+  const { wt } = built();
+  assert.equal(okQuestion(facts({ dir: wt, change: 'add-x' })).text, `Archive add-x, ${OUT[0].toLowerCase()}${OUT.slice(1)}, ${MARKS}?`);
+});
+
+test('change-close: OK covers everything - close asks nothing, and the report has the OK', () => {
+  const { wt } = built();
+  okFor(wt, { note: 'looks good' });
+  assert.equal(reportState(path.join(wt, 'openspec/changes/add-x/verify.md')).ok.note, 'looks good');
+  assert.equal(git(wt, 'status', '--porcelain'), 'M openspec/changes/add-x/verify.md', 'only the report changed in the project');
+  archived(wt);
+  const f = facts({ dir: wt, change: 'add-x' });
+  assert.equal(question(f), null);
+  assert.deepEqual(f.agreed.map(s => s.kind), ['merge', 'push', 'worktree', 'prd', 'milestone']);
+  mark({ dir: wt, change: 'add-x' });
+  assert.equal(statusOf(wt, 'knowledge/prds/add-x.md'), 'Shipped');
+});
+
+test('change-close: OK with the PRD left out - close neither marks it nor asks about it again', () => {
+  const { wt } = built();
+  okFor(wt, { leaveOut: ['prd'] });
+  archived(wt);
+  const f = facts({ dir: wt, change: 'add-x' });
+  assert.equal(question(f), null);
+  assert.ok(!f.agreed.some(s => s.kind === 'prd'));
+  mark({ dir: wt, change: 'add-x' });
+  assert.equal(statusOf(wt, 'knowledge/prds/add-x.md'), 'Building');
+});
+
+test('change-close: Code changed since the OK, or verify no longer passes - the full question is asked', () => {
+  const { wt } = built({ prd: null, tasks: null });
+  okFor(wt);
+  archived(wt);
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), null);
+  const rep = path.join(wt, 'openspec/changes/archive/2026-12-06-add-x/verify.md'), was = fs.readFileSync(rep, 'utf8');
+  fs.rmSync(rep);
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), `${OUT}?`, 'no passing report');
+  fs.writeFileSync(rep, was);
+  w(wt, 'src/x.js', '2\n'); git(wt, 'add', '-A'); git(wt, 'commit', '-q', '-m', 'one more fix');
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), `${OUT}?`);
+});
+
+test('change-close: Push the OK did not name - only the push is asked; a merge it did not name asks everything', () => {
+  const { d, wt } = built({ prd: null, tasks: null, origin: false });
+  okFor(wt);
+  archived(wt);
+  remote(d);
+  const f = facts({ dir: wt, change: 'add-x' });
+  assert.equal(question(f), 'Push main to origin/main?');
+  assert.deepEqual(f.agreed.map(s => s.kind), ['merge', 'worktree']);
+  git(wt, 'branch', '-m', 'wt/add-x', 'feature/add-x');
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), 'Merge feature/add-x into main, push main to origin/main, remove the worktree?');
+});
+
+test('quality-gates: Question changed since it was shown - nothing is recorded; a no to closing drops the OK', () => {
+  const { wt } = built({ prd: null, tasks: null });
+  const shown = okQuestion(facts({ dir: wt, change: 'add-x' })).id;
+  assert.throws(() => recordOk({ dir: wt, change: 'add-x', id: shown, pushTo: 'live' }), /changed since it was shown[\s\S]*push main to origin\/live/);
+  assert.equal(reportState(path.join(wt, 'openspec/changes/add-x/verify.md')).ok, undefined);
+  okFor(wt);
+  archived(wt);
+  notNow({ dir: wt, change: 'add-x' });
+  assert.equal(question(facts({ dir: wt, change: 'add-x' })), `${OUT}?`);
+});

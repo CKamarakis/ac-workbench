@@ -242,6 +242,19 @@ test('quality-gates: Project without docs - the close question has no docs page 
   assert.doesNotMatch(m, /docs page|same question/);
 });
 
+test('change-close: OK covers everything - after the archive the agent checks the saved OK before it asks', async () => {
+  const d = kitProject();
+  assert.doesNotMatch(around('openspec archive add-x', d, moveIt(d)), /OK before merge/);
+  const e = kitProject();
+  spawnSync('git', ['init', '-q'], { cwd: e });
+  const { writeAgreement } = await import('../../plugins/kit/scripts/agreement.mjs');
+  writeAgreement(e, 'add-x', { code: 'x', keys: [], leftOut: [] });
+  const m = around('openspec archive add-x', e, moveIt(e));
+  assert.match(m, /OK before merge/);
+  assert.match(m, /close\.mjs" facts --dir ".*" --change add-x/);
+  assert.match(m, /"agreed" line[^.]*run \/kit:close add-x without asking/);
+});
+
 test('quality-gates: Close action configured - the archive workflow\'s own offer is the same question', () => {
   const d = kitProject();
   w(d, 'openspec/config.yaml', CONFIG);

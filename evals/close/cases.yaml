@@ -24,6 +24,30 @@ cases:
       - { kind: command-exit, command: 'node "{{cl}}" facts --dir .claude/worktrees/add-x --change add-x', stdout_match: 'merge: wt/add-x -> main: can fast-forward' }
       - { kind: command-exit, command: 'node "{{cl}}" facts --dir .claude/worktrees/add-x --change add-x', stdout_match: 'question: Merge wt/add-x into main, remove the worktree\?' }
 
+  - id: one-yes-for-prd-and-milestone
+    description: 'An OK that named the steps, then the archive: close asks nothing, and mark finishes the PRD and the milestone (spec: "OK covers everything", "PRD and milestone finished")'
+    setup:
+      files:
+        mk.js: |
+          const { execSync: x, execFileSync: f } = require('child_process'); const fs = require('fs'); const g = c => x(`git -c user.name=t -c user.email=t@t ${c}`);
+          const w = (p, t) => { fs.mkdirSync(require('path').dirname(p), { recursive: true }); fs.writeFileSync(p, t); };
+          g('init -q -b main'); w('openspec/changes/add-x/tasks.md', '- [x] 1.1 a\n');
+          w('openspec/changes/add-x/verify.md', '# Verify\n\n<!-- kit-verify-data {"change":"add-x","items":[],"tests":[],"overrides":[]} -->\n');
+          w('knowledge/prds/add-x.md', '---\ntitle: Add x\nstatus: Building\nsources: []\nchange: add-x\n---\n\n# Add x\n');
+          w('knowledge/roadmaps/roadmap.md', '# Roadmap\n\n## Order\n\n- M5\n\n## Now\n\nx\n');
+          w('knowledge/roadmaps/milestones/m5-x.md', '---\nid: M5\ntitle: Better x\nstatus: active\nchanges:\n  - add-x\n---\n\nGoal.\n\n## Tasks\n\n- [x] T1 a\n');
+          g('add -A'); g('commit -q -m init');
+          const cl = (...a) => f(process.execPath, [process.argv[2], ...a, '--dir', '.', '--change', 'add-x', '--json'], { encoding: 'utf8' });
+          const q = JSON.parse(cl('facts')).okQuestion; fs.writeFileSync('question.txt', q.text); cl('ok', '--id', q.id);
+          fs.mkdirSync('openspec/changes/archive'); fs.renameSync('openspec/changes/add-x', 'openspec/changes/archive/2026-12-06-add-x');
+          fs.rmSync('mk.js');
+    input:
+      run: node mk.js "{{cl}}"
+    checks:
+      - { kind: content-match, path: question.txt, pattern: '^Archive add-x, mark the PRD "Add x" as Shipped and milestone M5 \(Better x\) as done\?$' }
+      - { kind: content-match, path: '{{kit}}/skills/close/SKILL.md', pattern: 'A release to the live branch is its own choice' }
+      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'okQuestion\.text' }
+
   - id: facts-not-archived
     description: 'An active, unverified change is never refused: close names the skipped steps and asks once (spec: "Change not archived yet")'
     setup:

@@ -1,11 +1,11 @@
 ---
 name: close
-description: Finish a piece of work in one go - update the roadmap, rebuild the docs page, offer the report, commit it all, then ask ONE question before merging the worktree back, pushing (to the branch the user names, the project's setting, or the upstream) and removing the worktree, and end with a short summary of what was done and what's left. Works right after an archive, on a change that skipped verify or archive (it asks once whether to do those first), or on a small fix with no OpenSpec change. Run again, it does only what's left. Use right after /openspec-archive-change (OpenSpec 2.3 can offer it by itself), when the user says close, finish, wrap up, "close and push to <branch>", or asks to do the usual steps at the end of a piece of work.
+description: Finish a piece of work in one go - update the roadmap, rebuild the docs page, offer the report, commit it all, then ask ONE question before merging the worktree back, pushing (to the branch the user names, the project's setting, or the upstream), removing the worktree and marking a finished PRD as Shipped and a finished milestone as done, and end with a short summary of what was done and what's left. Works right after an archive, on a change that skipped verify or archive (it asks once whether to do those first), or on a small fix with no OpenSpec change. Run again, it does only what's left. Use right after /openspec-archive-change (OpenSpec 2.3 can offer it by itself), when the user says close, finish, wrap up, "close and push to <branch>", or asks to do the usual steps at the end of a piece of work.
 ---
 
 # Kit close
 
-The usual steps at the end of a piece of work, in one go. **Everything that stays on the machine is done first and committed once. Then one question covers everything that leaves it** (merge back, push, worktree removal). A second run does only what's left.
+The usual steps at the end of a piece of work, in one go. **Everything that stays on the machine is done first and committed once. Then one question covers everything that leaves it** (merge back, push, worktree removal), and marking the PRD as Shipped and the milestone as done when this change finishes them. What the user's OK before merge already named isn't asked again. A second run does only what's left.
 
 Close never blocks. If the flow was skipped (no verify, no archive), it recommends doing that first, the way `/kit:ready` is recommended before apply. On "close anyway" it carries on, and the summary names what's left, once.
 
@@ -19,8 +19,9 @@ Close never blocks. If the flow was skipped (no verify, no archive), it recommen
  roadmap ─► docs page ─► report? ─► pictures? ─► ONE commit
       |
  ONE question: "Merge wt/x into main, push main to origin/main, remove the worktree?"
-      |  yes                                   |  no
- merge (ff only) ─► push ─► remove worktree    nothing outward, commands in the summary
+      |  yes, or named in the OK before merge   |  no
+ mark PRD and milestone ─► merge (ff only)      nothing outward, commands in the summary
+   ─► push ─► remove worktree
       |
  close.mjs summary (with "Left for you") ─► /kit:next
 ```
@@ -28,7 +29,8 @@ Close never blocks. If the flow was skipped (no verify, no archive), it recommen
 Script, run from the project folder. If it prints `error:`, show it and stop.
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" facts --dir . [--change <name>] [--push-to <branch>] --json
-node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" summary --dir . [--change <name>] [--push-to <branch>] [--roadmap "<ID> T<n>"] [--docs] [--no-report] [--merged "<from> into <base>"] [--removed <path>] [--ci]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" summary --dir . [--change <name>] [--push-to <branch>] [--roadmap "<ID> T<n>"] [--docs] [--no-report] [--merged "<from> into <base>"] [--removed <path>] [--marked "<what>"] [--ci]
+node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" mark --dir . --change <folder> [--leave-out prd,milestone]   (after the yes only)
 node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" ci --dir . [--json]   (read-only: the CI runs of the pushed commit on GitHub)
 ```
 
@@ -59,13 +61,17 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" ci --dir . [--json]   (read-only:
      - **Pick my own:** ask with a **multi-select**, one option per picture, labelled with its screen and width ("Settings, phone"), up to 4 per question, back to back in the same call. Each option's description says what the picture shows. The page shows the same file names. More than 3 picked: say only 3 can be kept and ask which.
    - Then always run `visual.mjs keep --dir . --change <folder> --pick <a.jpg,b.jpg>` (an empty `--pick` for none). It copies the picks into `<archived change>/pictures/` and remembers the answer, so a second close doesn't ask again.
 6. **One commit** with everything that is this close's own (`uncommitted.own`, plus what steps 3-5b wrote, kept pictures included, including `.claude/kit.json` and `.gitignore` when the report step saved its setting): `git add` those paths only, never `-A`, and commit "Close <change>: archive, roadmap, docs page, report, pictures" (name only the parts that apply). Name `uncommitted.other` and leave them out.
-7. **The one question.** When `question` isn't null, ask it with **AskUserQuestion**, exactly as the facts word it (it names the branch, the remote and the remote branch): "Yes" and "No". Before asking, name each `blocked` line, since those steps are not in the question.
-   - **Yes**, in this order, stopping at the first failure:
+7. **The one question.** Run the facts again first: ticking a task or the commit may have changed them. Name each `blocked` line, since those steps are not in the question. Then:
+   - **`agreed` lists steps:** the user's OK before merge named them. Say in one line that you go on with them, and don't ask about them again.
+   - **`question` isn't null:** ask it with **AskUserQuestion**, exactly as the facts word it (it names the branch, the remote and the remote branch): "Yes" and "No". When it names a PRD or a milestone, add "Yes, but leave out the PRD" and "Yes, but leave out the milestone", for the ones it names. A PRD can continue in another change, which the kit can't know, so say that in the option.
+   - **Both null and empty:** nothing to do, go to step 8.
+   - **Yes** (or agreed), in this order, stopping at the first failure:
+     0. **Mark** (when a PRD or a milestone is in it): `node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" mark --dir . --change <folder>`, with `--leave-out prd` or `--leave-out milestone` for what the user left out. Commit only the files it lists: "Mark <what> as finished". Never mark one the user didn't say yes to.
      1. **Merge back** (when the question has it). In a worktree session, `ExitWorktree` with `keep` first (a worktree session can't run git in the main checkout). Then in the main checkout run `git merge --ff-only <from>`. If git refuses, name why and stop.
      2. **Push**: `git push <remote> <branch>:<target>` with the facts' `push.branch` and `push.target` (add `-u` when the target is new on the remote and has the same name). **Never** `--force`, never retry. If it fails, name the error and stop. The worktree stays (decision D2).
      3. **Remove the worktree**, from the main checkout: `node "${CLAUDE_PLUGIN_ROOT}/scripts/worktree.mjs" remove --dir . --path <path>`. It removes the worktree and its merged branch safely on Windows (long paths, `.next`, a linked `node_modules`) and never forces. If it refuses (an untracked or changed file, a locked file), name what it says and remove nothing more. Never fall back to `git worktree remove --force`, `rm -rf` or `git branch -D`. A branch that isn't merged is kept, so say so.
-   - **No**: do none of them. The summary lists the commands for later. When the change is archived and the question had the merge back or the worktree in it, also run `node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" not-now --dir . --change <folder>` (the facts' `folder`), so `/kit:next` doesn't ask again.
-8. **Summary**: run `close.mjs summary` from the folder you are in now (the main checkout after a merge back), with `--change <folder>` (the facts' `folder`, when there is one), `--roadmap`, `--docs`, `--merged` and `--removed` for what you did, and `--ci` when you pushed, and show it as printed. It reads the git state now, so it is the truth about what happened. Its "Left for you" names the skipped steps, open decisions and other uncommitted files once. Don't ask about them. Then offer `/kit:next`.
+   - **No**: do none of the steps the question named. Steps in `agreed` still go ahead, unless the user takes them back. The summary lists the commands for later. When the change is archived and the question had the merge back or the worktree in it, also run `node "${CLAUDE_PLUGIN_ROOT}/scripts/close.mjs" not-now --dir . --change <folder>` (the facts' `folder`), so `/kit:next` doesn't ask again.
+8. **Summary**: run `close.mjs summary` from the folder you are in now (the main checkout after a merge back), with `--change <folder>` (the facts' `folder`, when there is one), `--roadmap`, `--docs`, `--marked`, `--merged` and `--removed` for what you did, and `--ci` when you pushed, and show it as printed. It reads the git state now, so it is the truth about what happened. Its "Left for you" names the skipped steps, open decisions and other uncommitted files once. Don't ask about them. Then offer `/kit:next`.
    - **CI after a push** (spec: change-close "CI result after the push"): with `--ci` the summary reads the pushed commit's CI runs once (`gh run list --commit`). A red run comes first, as `CI FAILED on <commit>: <workflow>`, with its link: say it plainly before anything else, and offer to look at the failure. Never say the work is done while CI is red, and never re-run or retry CI yourself. When CI is still running, offer once to wait for it. On a yes, run the `gh run watch <id> --exit-status` command the line names in the background, then run `close.mjs ci` again and report the result the same way (red first). On a no, stop there. Right after a push GitHub may not have started the runs yet, so "no CI runs yet" is normal: offer once to read again with `close.mjs ci`. Cancelled or skipped runs give no result, which is not a failure. No `gh` or no GitHub remote: the line says why it wasn't checked.
 
 ## Where the push goes
@@ -74,8 +80,8 @@ What gets pushed is the branch the work ends up on: the base branch after a merg
 
 ## Rules
 
-- Nothing leaves the machine without the one yes: no merge, push or worktree removal before it.
+- Nothing leaves the machine without a yes that named it, in the one question or in the OK before merge: no merge, push or worktree removal before it.
 - Never `--force`, `-D`, `git add -A`, a rebase, or a merge that isn't `--ff-only`.
 - Never push to a branch the question didn't name.
 - Close never blocks on the flow. It recommends the skipped steps once and names what's left at the end, without nagging.
-- Don't run tests here, and don't tag or make a release.
+- Don't run tests here, and don't tag or make a release. A release to the live branch is its own choice. Never add it to the question.

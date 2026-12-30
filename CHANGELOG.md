@@ -12,7 +12,6 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 - **Say what a change waits for.** Add `Waits for: <change>` to a proposal, or let Claude offer it. `/kit:next` and `/kit:status` say whether that change is merged yet, and `/kit:close` names the changes that were waiting for yours, and what they still wait for.
 - **Two test runs at once.** `/kit:verify` tells you when another verify run is going in the project, and offers to wait for it. A run that crashed never holds you up. Tests you start by hand aren't seen.
 - **Re-sync for the offer.** Run `/kit:start` in each project, so Claude knows to offer the `Waits for` line while planning. The rest comes with the update.
-
 - **Only the failed script runs again.** On the same code, scripts that passed keep their result. The ones that failed, ran out of time or never ran are run again, optional ones included. Before, one failure repeated everything. Changed code still runs everything, and so does `--fresh`.
 - **Flaky tests stay visible.** A script that failed first and passed on a repeat says so in the report until the code changes.
 - **Fixed something outside the code?** The kit can't see a new `.env` value or a reinstall, so add `--fresh` then.

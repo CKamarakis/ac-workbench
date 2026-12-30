@@ -278,12 +278,22 @@ When the change's Safeguards include the review against the spec, verify SHALL r
 - **THEN** the same reviewer also proposes them (inputs the scenarios don't name, such as empty, limits and bad input), listed as ADVISORY
 
 ### Requirement: User's OK before merge on high-risk changes
-When the change's Safeguards choose it (recommended when a dimension is rated high), the report SHALL include an item "your OK before merge", which stays open until the user gives it and verify records it with the date. It SHALL NOT block the archive; it SHALL be shown at archive like an open decision.
+When the change's Safeguards choose it (recommended when a dimension is rated high), the report SHALL include an item "your OK before merge", which stays open until the user gives it and verify records it with the date. It SHALL NOT block the archive; it SHALL be shown at archive like an open decision. The question SHALL name what follows: the archive and each step close would ask about.
 
 #### Scenario: OK recorded
 - **GIVEN** a change whose Safeguards choose my OK before merge, and whose tests pass
 - **WHEN** I give my OK and verify records it
 - **THEN** the report shows the OK with its date
+
+#### Scenario: OK names what follows
+- **GIVEN** the change is built in a worktree and the project has a remote
+- **WHEN** verify asks for my OK
+- **THEN** the question names the archive, the merge, the push and the worktree removal
+
+#### Scenario: Question changed since it was shown
+- **GIVEN** the push target or the code changed after the question was shown
+- **WHEN** the OK is recorded for the old question
+- **THEN** nothing is recorded, and the new question is shown
 
 ### Requirement: UI review at verify
 When the change's Safeguards include `ui-review`, verify SHALL run `/impeccable critique` and `/impeccable audit` on the UI the change touches, and record each finding in `verify.md` as ADVISORY.
@@ -594,7 +604,7 @@ When a run ends, it SHALL read the report again and keep everything recorded sin
 - **THEN** the reviews and the resolved finding are still in the report
 
 ### Requirement: Tests reused on the same code
-When the last run's required tests all passed and the project's code is the same as at that run (the code fingerprint matches), a new run SHALL NOT run the test commands again. It SHALL keep their results, say in the report that they were reused and from which date, and refresh everything else. `--fresh` SHALL always run the tests.
+When the project's code is the same as at the last run (the code fingerprint matches), a new run SHALL keep the result of each script that passed, and SHALL run only the scripts that failed, ran out of time or never ran. The report SHALL say which results were reused and from which date. Everything else SHALL be refreshed. `--fresh` SHALL always run all the tests.
 
 #### Scenario: Re-run only to refresh the report
 - **GIVEN** the tests passed and only the docs sync was recorded since
@@ -602,14 +612,14 @@ When the last run's required tests all passed and the project's code is the same
 - **THEN** no test command runs, and the report says the test results were reused
 
 #### Scenario: Code changed
-- **GIVEN** a fix changed a source file after the passing run
+- **GIVEN** a fix changed a source file after the last run
 - **WHEN** verify runs again
-- **THEN** the test commands run
+- **THEN** all the test commands run
 
 #### Scenario: Earlier run failed
-- **GIVEN** the last run had a failing required test and the code is the same
+- **GIVEN** one script failed or ran out of time on the last run, the others passed, and the code is the same
 - **WHEN** verify runs again
-- **THEN** the test commands run
+- **THEN** only that script runs, and the others keep their results
 
 #### Scenario: Report from another machine
 - **GIVEN** a passing `verify.md` is committed on the branch, and the change was never verified on this machine
@@ -812,3 +822,34 @@ The close message SHALL be sent only when the command moved the change from acti
 #### Scenario: Reading the archive
 - **WHEN** the agent lists or reads `openspec/changes/archive/2026-12-27-add-x`
 - **THEN** no close message is sent
+
+### Requirement: First failure stays visible
+When a script failed or ran out of time first and then passed on the same code, the report SHALL say so on every run until the code changes, so a flaky test isn't hidden by a repeat.
+
+#### Scenario: Passed on a repeat
+- **GIVEN** a script failed on the last run and the code is the same
+- **WHEN** verify runs again and the script passes
+- **THEN** the report shows it as passed, and says it failed first and passed on a repeat on the same code
+
+#### Scenario: Kept until the code changes
+- **GIVEN** a script passed on a repeat
+- **WHEN** verify runs again on the same code, with or without `--fresh`, and the script passes or is reused
+- **THEN** the report still says it failed first
+
+### Requirement: Another test run is named
+Before it runs tests, verify SHALL say when another verify run is going in this project on this computer, and the user SHALL be offered to wait for it. Waiting SHALL end when the other run ends or stops, and after an hour at most. The report SHALL be there while it waits, so reviews can be recorded. Two runs that both wait SHALL start one after the other. A run that ended, was stopped or crashed SHALL NOT count.
+
+#### Scenario: Second verify
+- **GIVEN** verify is running the tests of `add-a`
+- **WHEN** verify starts for `add-b` in another worktree
+- **THEN** it names the run of `add-a` and offers to wait
+
+#### Scenario: Waiting
+- **GIVEN** the user chose to wait
+- **WHEN** the run of `add-a` ends
+- **THEN** the tests of `add-b` start
+
+#### Scenario: Crashed run
+- **GIVEN** the run of `add-a` crashed
+- **WHEN** verify starts for `add-b`
+- **THEN** it names no other run and doesn't wait

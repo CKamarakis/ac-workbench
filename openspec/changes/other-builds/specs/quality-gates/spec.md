@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Another test run is named
-Before it runs tests, verify SHALL say when another verify run is going in this project on this computer, and the user SHALL be offered to wait for it. Waiting SHALL end when the other run ends or stops, and after an hour at most. A run that ended, was stopped or crashed SHALL NOT count.
+Before it runs tests, verify SHALL say when another verify run is going in this project on this computer, and the user SHALL be offered to wait for it. Waiting SHALL end when the other run ends or stops, and after an hour at most. The report SHALL be there while it waits, so reviews can be recorded. Two runs that both wait SHALL start one after the other. A run that ended, was stopped or crashed SHALL NOT count.
 
 #### Scenario: Second verify
 - **GIVEN** verify is running the tests of `add-a`

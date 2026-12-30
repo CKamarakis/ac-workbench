@@ -8,11 +8,11 @@ import { locate } from './locate.mjs';
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
-function fileOf(dir, change) {
-  if (!NAME.test(String(change ?? ''))) return null;
+function inGit(dir, name) {
   const r = spawnSync(locate('git')?.path ?? 'git', ['rev-parse', '--git-common-dir'], { cwd: dir, encoding: 'utf8' });
-  return r.status === 0 ? path.join(path.resolve(dir, r.stdout.trim()), `kit-close-ok-${change}.json`) : null;
+  return r.status === 0 ? path.join(path.resolve(dir, r.stdout.trim()), name) : null;
 }
+const fileOf = (dir, change) => (NAME.test(String(change ?? '')) ? inGit(dir, `kit-close-ok-${change}.json`) : null);
 
 /** { code, keys, leftOut, date } or null. */
 export function readAgreement(dir, change) {
@@ -28,7 +28,21 @@ export function writeAgreement(dir, change, data) {
   fs.writeFileSync(f, JSON.stringify(data, null, 2) + '\n');
 }
 
+/** true when there was one, false when there wasn't, null when the name or the folder can't have one. */
 export function dropAgreement(dir, change) {
   const f = fileOf(dir, change);
-  if (f) fs.rmSync(f, { force: true });
+  if (!f) return null;
+  const had = fs.existsSync(f);
+  fs.rmSync(f, { force: true });
+  return had;
+}
+
+// The PRDs and milestones the user left out when a change was closed, one "<archived folder> <key>" per line, so a later
+// close doesn't ask about them again. The dated folder tells two changes with one name apart.
+export function readLeftOut(dir, folder) {
+  try { return fs.readFileSync(inGit(dir, 'kit-close-left-out'), 'utf8').split(/\r?\n/).filter(l => l.startsWith(`${folder} `)).map(l => l.slice(folder.length + 1)); } catch { return []; }
+}
+export function rememberLeftOut(dir, folder, keys) {
+  const f = inGit(dir, 'kit-close-left-out'), had = readLeftOut(dir, folder), add = keys.filter(k => !had.includes(k) && !/[\r\n]/.test(k));
+  if (f && add.length) fs.appendFileSync(f, add.map(k => `${folder} ${k}\n`).join(''));
 }

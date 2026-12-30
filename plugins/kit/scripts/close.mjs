@@ -10,6 +10,7 @@
 //   not-now --change <name>                        remembers a no to closing an archived change, so nobody asks again
 //   ok --change <name> --id <id> [--leave-out prd,milestone] [--push-to <branch>] [--note <t>]
 //                                                  records the OK before merge for the okQuestion the facts printed
+//   take-back --change <name>                      the user took back that OK: close asks its own question again
 //   mark --change <name> [--leave-out prd,milestone]   after the yes: the PRD to Shipped, the milestone to done
 //   ci [--commit <sha>] [--remote <name>]          read-only: the CI runs of a pushed commit on GitHub (faster-verify D8)
 import fs from 'node:fs';
@@ -19,14 +20,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { findChange, localIgnore } from './report.mjs';
 import { localIgnore as healthIgnore } from './health.mjs';
-import { readState, result, codeTree, setOk } from './verify.mjs';
+import { readState, result, codeTree, setOk, clearOk } from './verify.mjs';
 import { readDecisions } from './decisions.mjs';
 import { knowledgeDir, knowledgeRel, listKnowledge, prdLink, setField, today } from './knowledge.mjs';
 import { parseRoadmap, setStatus } from './roadmap.mjs';
-import { readAgreement, writeAgreement, dropAgreement } from './agreement.mjs';
+import { readAgreement, writeAgreement, dropAgreement, readLeftOut, rememberLeftOut } from './agreement.mjs';
 import { closeFacts as pictureFacts } from './visual.mjs';
 import { locate } from './locate.mjs';
-import { waiters, isMerged } from './sessions.mjs';
+import { waiters, isMerged, otherChanges } from './sessions.mjs';
 let gitPath; // git through locate: on Windows it may not be on the agent's PATH
 const gitBin = () => (gitPath ??= locate('git')?.path ?? 'git');
 
@@ -134,7 +135,7 @@ function kitOnlyIgnore(top, file, project = top) {
 }
 
 /** Uncommitted paths (repo-relative), split into the close's own (the change, specs, roadmap, docs, reports, kit settings) and others. */
-function uncommitted(top, project, c) {
+function uncommitted(top, project, c, shipped = []) {
   const out = git(top, ['status', '--porcelain', '-uall']) ?? '';
   const pre = posix(path.relative(top, project));
   const at = p => (pre ? `${pre}/${p}` : p);
@@ -142,6 +143,7 @@ function uncommitted(top, project, c) {
   // The roadmap, docs page and reports page are all under the stamp's knowledge folder (docs.mjs docsPage).
   const mine = [`${k}/roadmaps/`, `${k}/docs/`, `${k}/reports/`, at('.claude/kit.json')];
   if (c) mine.push(...[`openspec/changes/${c.change}/`, `openspec/changes/archive/${c.folder}/`, 'openspec/specs/'].map(at));
+  mine.push(...shipped.map(p => `${k}/${p}`)); // marked by an earlier close that stopped before its commit
   const own = [], other = [];
   for (const line of out.split(/\r?\n/).filter(Boolean)) {
     let p = line.slice(3).replace(/^"|"$/g, '');
@@ -171,24 +173,31 @@ function pickChange(dir, change) {
   return { c: null, pick: active.length ? active : null };
 }
 
+// Titles and paths end up in commands the agent writes, and anyone who can commit to the branch can choose them: a title
+// keeps only letters, digits and plain punctuation, and a path with anything else is never offered (reviews of 2.9.0).
+const PLAIN = /^[\p{L}\p{N}._/-]+$/u;
+const plain = t => String(t ?? '').replace(/[^\p{L}\p{M}\p{N} .,_/:-]/gu, '').replace(/ +/g, ' ').trim().slice(0, 100);
+
 /**
  * The PRD and milestone this change finishes (close-one-question): a PRD that is Building, belongs to this change and has
- * no other active change planned from it; a milestone that links this change, with every task done and no other active
- * change. A parent PRD is built through its parts, so it's never offered.
+ * no other active change planned from it, in any checkout; a milestone that links this change, with every task done and no
+ * other active change. A parent PRD is built through its parts, so it's never offered. shipped: this change's PRDs that are
+ * Shipped already.
  */
 function finishes(dir, c, kdir, rm) {
-  const others = activeChanges(dir).filter(n => n !== c.change);
-  const linkOf = p => { try { return prdLink(fs.readFileSync(path.join(p, 'proposal.md'), 'utf8'))?.path ?? null; } catch { return null; } };
-  const own = linkOf(c.path), planned = others.map(n => linkOf(path.join(dir, 'openspec', 'changes', n)));
+  const own = (() => { try { return prdLink(fs.readFileSync(path.join(c.path, 'proposal.md'), 'utf8'))?.path ?? null; } catch { return null; } })();
   const full = p => `${knowledgeRel(dir)}/${p.path}`;
-  const prds = !fs.existsSync(path.join(kdir, 'prds')) ? [] : listKnowledge(kdir, { updatedOf: () => '' }).prds
-    .filter(p => p.valid && p.status === 'Building' && !p.parts?.length && (p.change ? p.change === c.change : own === full(p)) && !planned.includes(full(p)))
-    .map(p => ({ file: p.path, title: p.label ?? p.title }));
+  const all = fs.existsSync(path.join(kdir, 'prds')) ? listKnowledge(kdir, { updatedOf: () => '' }).prds.filter(p => p.valid && !p.parts?.length && PLAIN.test(p.path) && (p.change ? p.change === c.change : own === full(p))) : [];
+  if (!all.length && !rm.exists) return { prds: [], milestones: [], shipped: [] };
+  const more = otherChanges(dir, c.change), others = more.map(o => o.name), planned = more.flatMap(o => o.proposals.map(t => prdLink(t)?.path));
+  const prds = all.filter(p => p.status === 'Building' && !planned.includes(full(p))).map(p => ({ file: p.path, title: plain(p.label ?? p.title) }));
   const milestones = !rm.exists ? [] : rm.milestones.filter(m => {
     const links = m.links.changes ?? [], kept = m.tasks.filter(t => !t.dropped);
-    return !['done', 'dropped'].includes(m.status) && links.some(l => l === c.change || l === c.folder) && kept.length > 0 && kept.every(t => t.done) && !links.some(l => others.includes(l));
-  }).map(m => ({ id: m.id, title: m.title }));
-  return { prds, milestones };
+    return !['done', 'dropped'].includes(m.status) && links.some(l => l === c.change || l === c.folder) && kept.length > 0 && kept.every(t => t.done) && !links.some(l => others.includes(l))
+      // Two milestones with one ID after a merge: which file the ID means isn't clear, so /kit:roadmap sorts that out first.
+      && rm.milestones.filter(x => x.id === m.id).length === 1 && /^[A-Za-z0-9-]+$/.test(m.id) && PLAIN.test(m.file);
+  }).map(m => ({ id: m.id, title: plain(m.title) }));
+  return { prds, milestones, shipped: all.filter(p => p.status === 'Shipped').map(p => p.path) };
 }
 
 /** Everything close needs to know before it writes anything (spec: change-close). */
@@ -246,7 +255,8 @@ export function facts({ dir, change, pushTo }) {
     linked: c ? rm.milestones.filter(m => (m.links.changes ?? []).some(l => l === c.change || l === c.folder))
       .map(m => ({ id: m.id, file: m.file, open: m.tasks.filter(t => !t.done && !t.dropped).map(t => ({ n: t.n, text: t.text })) })) : [],
   } : { exists: false, linked: [] };
-  const files = uncommitted(here, dir, c);
+  const done = c ? finishes(dir, c, kdir, rm) : { prds: [], milestones: [], shipped: [] };
+  const files = uncommitted(here, dir, c, done.shipped);
 
   const reportKept = c ? fs.existsSync(path.join(c.path, 'report.md')) : false;
   // Pictures from a visual check (visual-check D6): ask to keep them once, before the commit.
@@ -264,7 +274,7 @@ export function facts({ dir, change, pushTo }) {
 
   const f = {
     project: posix(dir),
-    finishes: c ? finishes(dir, c, kdir, rm) : { prds: [], milestones: [] },
+    finishes: done,
     change: c?.change ?? null,
     folder: c?.folder ?? null,
     rel: c?.rel ?? null,
@@ -292,8 +302,8 @@ export function facts({ dir, change, pushTo }) {
     blocked,
   };
   const { agreed, leftOut } = agreement(f);
-  f.agreed = agreed;
-  f.leftOut = leftOut;
+  f.leftOut = [...new Set([...leftOut, ...(f.archived ? readLeftOut(dir, f.folder) : [])])];
+  f.agreed = steps(f).filter(s => agreed.some(a => a.key === s.key)); // without what was left out at close
   if (steps(f).some(s => MARKS.includes(s.kind))) left.push('marks');
   return f;
 }
@@ -309,17 +319,35 @@ const MARKS = ['prd', 'milestone'];
  */
 export function steps(f, { planned = false } = {}) {
   const out = [], canMerge = !!(f.worktree && f.merge?.ff);
-  const add = (kind, key, text) => { if (!(f.leftOut ?? []).includes(key)) out.push({ kind, key, text }); };
-  const marks = (planned || f.archived) && !f.blocked.length ? f.finishes : { prds: [], milestones: [] };
+  const add = (kind, key, text) => out.push({ kind, key, text });
+  const marks = markSteps(f, { planned }).filter(m => !(f.leftOut ?? []).includes(m.key));
   const canPush = !!(f.push.target && f.push.remote && !f.push.reason);
   if (planned && f.change && !f.archived) add('archive', `archive:${f.change}`, `archive ${f.change}`);
   if (planned ? canMerge : f.left.includes('merge')) add('merge', `merge:${f.merge.from}>${f.merge.into}`, `merge ${f.merge.from} into ${f.merge.into}`);
   // Marking makes a commit, so a branch that was fully pushed has something to push again.
-  if (f.left.includes('push') || (canPush && (planned || marks.prds.length || marks.milestones.length))) add('push', `push:${f.push.branch}>${f.push.remote}/${f.push.target}`, `push ${f.push.branch} to ${f.push.remote}/${f.push.target}`);
+  if (f.left.includes('push') || (canPush && (planned || marks.length))) add('push', `push:${f.push.branch}>${f.push.remote}/${f.push.target}`, `push ${f.push.branch} to ${f.push.remote}/${f.push.target}`);
   if (planned ? canMerge : f.left.includes('worktree') && f.merge) add('worktree', `worktree:${f.worktree.path}`, 'remove the worktree');
-  for (const p of marks.prds) add('prd', `prd:${p.file}`, `the PRD "${p.title}" as Shipped`);
-  for (const m of marks.milestones) add('milestone', `milestone:${m.id}`, `milestone ${m.id} (${m.title}) as done`);
-  return out;
+  return [...out, ...marks];
+}
+
+/** The PRD and milestone steps that apply, also the ones the user left out. */
+function markSteps(f, { planned = false } = {}) {
+  if (!(planned || f.archived) || f.blocked.length) return [];
+  return [...f.finishes.prds.map(p => ({ kind: 'prd', key: `prd:${p.file}`, text: `the PRD "${p.title}" as Shipped` })),
+    ...f.finishes.milestones.map(m => ({ kind: 'milestone', key: `milestone:${m.id}`, text: `milestone ${m.id} (${m.title}) as done` }))];
+}
+
+/**
+ * The fingerprint an OK is tied to: the whole repository but the files close itself writes (the plan, the knowledge folder
+ * and the kit's own settings). With `rev`, what is committed there, which is what a merge or push sends.
+ */
+function okCode(dir, rev = null) {
+  const top = git(dir, ['rev-parse', '--show-toplevel']);
+  if (top == null) return null;
+  const pre = posix(path.relative(real(top), real(dir))), at = p => (pre ? `${pre}/${p}` : p);
+  // Packages that /kit:worktree linked are no code. On Mac and Linux an ignore rule for a folder doesn't match a link.
+  const linked = rev ? [] : [...new Set(['node_modules', at('node_modules')])].filter(p => { try { return fs.lstatSync(path.join(top, p)).isSymbolicLink() && !git(top, ['ls-files', '--', p]); } catch { return false; } });
+  return codeTree(top, { rev, skip: [...linked, at('openspec'), at(knowledgeRel(dir)), at('.claude/kit.json'), at('.gitignore')] });
 }
 
 function sentence(list) {
@@ -329,22 +357,25 @@ function sentence(list) {
 }
 
 /** The steps the user's OK before merge covers, and the ones they left out. It counts only for an archived change that
- *  passed verify, on the same code; when the merge applies and wasn't named, nothing is covered. */
+ *  passed verify, and only while the branch that would be merged or pushed holds exactly the approved code, committed. When the merge applies and wasn't named, nothing is covered. */
 function agreement(f) {
   const none = { agreed: [], leftOut: [] };
   if (!f.archived || !PASSED.includes(f.verify)) return none;
   const a = readAgreement(f.project, f.change);
-  if (!a || a.code !== codeTree(f.project)) return none;
+  if (!a) return none;
+  const from = f.merge ? (f.merge.merged ? f.merge.into : f.merge.from) : f.branch ?? 'HEAD';
+  if (a.code !== okCode(f.project, `${from}^{tree}`)) return none;
   const now = steps({ ...f, leftOut: a.leftOut }), agreed = now.filter(s => a.keys.includes(s.key));
   if (now.some(s => s.kind === 'merge') && !agreed.some(s => s.kind === 'merge')) return none;
   return { agreed, leftOut: a.leftOut };
 }
 
-/** The OK before merge, asked while the change is active: { id, text, steps }. The id changes with the steps. */
+/** The OK before merge, asked while the change is active: { id, text, steps }. The id changes with the steps and
+ *  with the code, so a yes never covers code that came after the question. */
 export function okQuestion(f) {
   if (f.stop || !f.change || f.archived) return null;
-  const list = steps(f, { planned: true });
-  return { id: crypto.createHash('sha256').update(list.map(s => s.key).join('\n')).digest('hex').slice(0, 8), text: `${sentence(list)}?`, steps: list };
+  const list = steps(f, { planned: true }), code = okCode(f.project);
+  return { code, id: crypto.createHash('sha256').update([code, ...list.map(s => s.key)].join('\n')).digest('hex').slice(0, 8), text: `${sentence(list)}?`, steps: list };
 }
 
 const leaveOutKinds = list => { for (const k of list) if (!MARKS.includes(k)) throw new Error(`--leave-out takes prd or milestone, not "${k}"`); return list; };
@@ -355,12 +386,14 @@ export function recordOk({ dir, change, id, leaveOut = [], pushTo, note }) {
   const f = facts({ dir, change, pushTo }), q = okQuestion(f);
   if (!q) throw new Error(f.stop ?? `${change ?? 'the change'} is already archived: run /kit:close, which asks its own question`);
   if (q.id !== id) throw new Error(`the question changed since it was shown, so nothing is recorded. Ask again (id ${q.id}): ${q.text}`);
-  const code = codeTree(f.project);
-  if (!code) throw new Error('git can\'t read the project\'s code, so nothing is recorded');
+  if (!q.code) throw new Error('git can\'t read the project\'s code, so nothing is recorded');
   setOk({ dir: f.project, change: f.change, note });
   const out = q.steps.filter(s => leaveOut.includes(s.kind)), yes = q.steps.filter(s => !out.includes(s));
-  writeAgreement(f.project, f.change, { code, keys: yes.map(s => s.key), leftOut: out.map(s => s.key), date: today() });
-  return { change: f.change, agreed: yes, text: sentence(yes) };
+  writeAgreement(f.project, f.change, { code: q.code, keys: yes.map(s => s.key), leftOut: out.map(s => s.key), date: today() });
+  // Close compares with what is committed: name what would make it ask again.
+  const same = q.code === okCode(f.project, 'HEAD^{tree}'), plan = ['openspec', knowledgeRel(f.project)];
+  const uncommitted = same ? [] : f.uncommitted.other.filter(p => !plan.some(x => p.startsWith(`${x}/`)));
+  return { change: f.change, agreed: yes, text: sentence(yes), committed: same, uncommitted };
 }
 
 /** After the yes: the PRD to Shipped and the milestone to done. Returns the files to commit, relative to the project. */
@@ -368,6 +401,7 @@ export function mark({ dir, change, leaveOut = [] }) {
   leaveOutKinds(leaveOut);
   const f = facts({ dir, change });
   if (f.stop) throw new Error(f.stop);
+  rememberLeftOut(f.project, f.folder, markSteps(f).filter(s => leaveOut.includes(s.kind)).map(s => s.key));
   const kdir = knowledgeDir(f.project), rel = p => `${knowledgeRel(f.project)}/${p}`, files = [], marked = [];
   for (const s of steps(f).filter(x => MARKS.includes(x.kind) && !leaveOut.includes(x.kind))) {
     const what = s.key.slice(s.key.indexOf(':') + 1);
@@ -381,7 +415,7 @@ export function mark({ dir, change, leaveOut = [] }) {
     marked.push(s.text);
   }
   // The milestone's file moves to done/. Its old path is named only when git knows it, else git add would fail on it.
-  return { marked, files: files.filter(p => fs.existsSync(path.join(f.project, p)) || git(f.project, ['ls-files', '--', p])), project: f.project };
+  return { marked, message: marked.length ? `Mark ${marked.join(' and ').replace(/"/g, '')}` : null, files: files.filter(p => fs.existsSync(path.join(f.project, p)) || git(f.project, ['ls-files', '--', p])), project: f.project };
 }
 
 // ---------- archived but not closed (offer-close-after-archive D4, D7-D9; spec: change-close "Archived but not closed") ----------
@@ -579,7 +613,9 @@ function factsText(f) {
 export function summary({ dir, change, pushTo, roadmap, docs, report, merged, removed, marked, ci: ciOpt = null, ciGh, commit }) {
   const f = facts({ dir, change, pushTo });
   if (f.stop) return [`stop: ${f.stop}`];
-  if (f.archived && !steps(f).length) dropAgreement(f.project, f.change); // used up: a later change with this name asks again
+  // What was left out stays left out for this change. An OK with no steps left is used up: a later change with this name asks again.
+  if (f.archived) rememberLeftOut(f.project, f.folder, f.leftOut);
+  if (f.archived && !steps(f).length) dropAgreement(f.project, f.change);
   // CI is read on the remote close pushed to (facts' push remote), not always origin.
   const ciResult = ciOpt && ciOpt !== true ? ciOpt : ciOpt === true || ciGh ? ci({ dir, commit, remote: f.push.remote ?? undefined, ...(ciGh ? { gh: ciGh } : {}) }) : null;
   const head = git(dir, ['log', '-1', '--format=%h %s', f.merge?.merged ? f.merge.into : 'HEAD']);
@@ -599,13 +635,13 @@ export function summary({ dir, change, pushTo, roadmap, docs, report, merged, re
   else L.push(`- Worktree: ${removed ? `removed (${removed})` : 'none'}`);
   // other-builds: who can go on now. Only once this change is archived in the main checkout.
   const next = f.change && f.archived && isMerged(f.project, f.change) ? waiters(f.project, f.change) : [];
-  if (next.length) L.push(`- Was waiting for this: ${next.map(x => `${x.change} (${x.folder})`).join(', ')}. ${next.length > 1 ? 'They' : 'It'} can go on now`);
+  for (const x of next) L.push(`- Was waiting for this: ${x.change} (${x.folder}). ${x.still.length ? `It still waits for ${x.still.join(' and ')}` : 'It can go on now'}`);
   if (f.uncommitted.own.length) L.push(`- Still uncommitted from this close: ${f.uncommitted.own.join(', ')}`);
   // Left for you: named once, no question (design D10).
   const left = [
     ...f.skipped.map(s => `${s.why} (${s.run})`),
     ...f.decisions.map(d => `decision ${d.id}${d.status === 'later' ? ' (Later)' : ''}: ${d.text}`),
-    ...steps(f).filter(s => MARKS.includes(s.kind)).map(s => (s.kind === 'prd' ? `${s.text.replace(/ as Shipped$/, '')} is still Building (/kit:prd)` : `${s.text.replace(/ as done$/, '')} isn't marked done (/kit:roadmap)`)),
+    ...markSteps(f).map(s => (s.kind === 'prd' ? `${s.text.replace(/ as Shipped$/, '')} is still Building (/kit:prd)` : `${s.text.replace(/ as done$/, '')} isn't marked done (/kit:roadmap)`)),
     ...(f.visualNotIgnored ? ['working pictures (visual/) are not git-ignored: re-sync with /kit:start, or they may get committed by hand'] : []),
     ...(f.uncommitted.other.filter(p => !WORKING_PICTURES.test(p)).length ? [`uncommitted, not part of this close: ${f.uncommitted.other.filter(p => !WORKING_PICTURES.test(p)).join(', ')}`] : []),
   ];
@@ -630,13 +666,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.log(notNow({ dir, change: opt('--change') }));
     } else if (args[0] === 'ok') {
       const r = recordOk({ dir, change: opt('--change'), id: opt('--id'), leaveOut: list('--leave-out'), pushTo: opt('--push-to'), note: opt('--note') });
-      console.log(json ? JSON.stringify(r, null, 2) : `OK recorded for ${r.change}: ${r.text}`);
+      console.log(json ? JSON.stringify(r, null, 2) : [`OK recorded for ${r.change}: ${r.text}`, ...(r.committed ? [] : [`close asks again unless the branch holds exactly this code. Commit or remove first: ${r.uncommitted.join(', ') || 'see git status'}`])].join('\n'));
+    } else if (args[0] === 'take-back') {
+      if (!opt('--change')) throw new Error('take-back needs --change <name>');
+      const name = opt('--change').replace(/^\d{4}-\d{2}-\d{2}-/, ''), had = dropAgreement(dir, name);
+      if (had == null) throw new Error(`"${name}" isn't a change name, or this folder isn't in a git repository`);
+      const inReport = clearOk({ dir, change: name });
+      console.log(`${had || inReport ? `the OK for ${name} is taken back` : `no OK was saved for ${name}`}: close asks its own question`);
     } else if (args[0] === 'mark') {
       const r = mark({ dir, change: opt('--change'), leaveOut: list('--leave-out') });
-      console.log(json ? JSON.stringify(r, null, 2) : r.marked.length ? [`marked ${r.marked.join(' and ')}`, `commit in ${r.project}:`, ...r.files.map(p => `  ${p}`)].join('\n') : 'nothing to mark');
+      console.log(json ? JSON.stringify(r, null, 2) : r.marked.length ? [`marked ${r.marked.join(' and ')}`, `commit message: ${r.message}`, `commit in ${r.project}:`, ...r.files.map(p => `  ${p}`)].join('\n') : 'nothing to mark');
     } else if (args[0] === 'ci') {
       const c = ci({ dir, commit: opt('--commit'), remote: opt('--remote') });
       console.log(json ? JSON.stringify(c, null, 2) : [`ci: ${c.state}`, ...ciLines(c)].join('\n'));
-    } else throw new Error('usage: close.mjs <facts|summary|not-now|ok|mark|ci> --dir <project> [--change <name>] [--push-to <branch>] [--json]');
+    } else throw new Error('usage: close.mjs <facts|summary|not-now|ok|take-back|mark|ci> --dir <project> [--change <name>] [--push-to <branch>] [--json]');
   } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
 }

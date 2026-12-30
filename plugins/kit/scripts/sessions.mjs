@@ -99,11 +99,22 @@ export function buildLine(b) {
   return [b.change, b.folder, b.state === 'archived' ? 'archived there, not merged yet' : `${b.done} of ${b.total} tasks done`, ...b.waits.map(w => `waits for ${waitText(w)}`)].join(' | ');
 }
 
-/** Open changes that wait for `change`: [{ change, folder }], one each, with the folder where it is built. */
+/** Open changes that wait for `change`: [{ change, folder, still }], one each, with the folder where it is built and the
+ *  other changes it still waits for. */
 export function waiters(dir, change) {
   const all = checkouts(dir), builds = buildsIn(all);
-  return [...new Set(all.flatMap(c => c.active))].filter(n => n !== change && !all[0].archived.includes(n) && waitsOf(all, n).some(w => w.name === change))
-    .map(n => ({ change: n, folder: builds.find(b => b.change === n)?.folder ?? all.find(c => c.active.includes(n)).folder }));
+  return [...new Set(all.flatMap(c => c.active))].filter(n => n !== change && !(all[0].archived.includes(n) && !all[0].active.includes(n)))
+    .map(n => ({ n, waits: waitsOf(all, n) })).filter(x => x.waits.some(w => w.name === change))
+    .map(({ n, waits }) => ({ change: n, folder: builds.find(b => b.change === n)?.folder ?? all.find(c => c.active.includes(n)).folder, still: waits.filter(w => w.name !== change && w.state !== 'merged').map(w => w.name) }));
+}
+
+/** Every other change that isn't finished, in any checkout: [{ name, proposals }]. One that is archived here or in main is
+ *  finished, though an older worktree may still have it active. For close: does a PRD or a milestone have more work? */
+export function otherChanges(dir, change) {
+  const all = checkouts(dir), main = all[0], at = all.find(c => c.here) ?? main;
+  const names = new Set([...at.active, ...main.active.filter(n => !at.archived.includes(n)), ...all.flatMap(c => c.active).filter(n => !at.archived.includes(n) && !main.archived.includes(n))]);
+  names.delete(change);
+  return [...names].map(name => ({ name, proposals: all.filter(c => c.active.includes(name)).map(c => proposalOf(c, name)) }));
 }
 
 /** Is this change in the main checkout's archive? */
@@ -115,6 +126,7 @@ function runsDir(dir) {
   const common = git(dir, ['rev-parse', '--git-common-dir']);
   return common == null ? null : path.join(path.resolve(dir, common), 'kit-tests');
 }
+const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 /** The notes that still count: a live process, less than a day old. A stopped or crashed run drops out by itself. */
 function notes(folder) {
@@ -122,17 +134,22 @@ function notes(folder) {
   try { names = fs.readdirSync(folder).filter(n => /^\d+\.json$/.test(n)); } catch { /* none */ }
   return names.map(n => {
     let r = null;
-    try { r = JSON.parse(fs.readFileSync(path.join(folder, n), 'utf8')); } catch { /* broken: doesn't count */ }
+    // Read again when it's broken: on Windows a live run's note can be read half written.
+    for (let i = 0; i < 3 && !r; i++) { if (i) pause(30); try { r = JSON.parse(fs.readFileSync(path.join(folder, n), 'utf8')); } catch { /* broken: doesn't count */ } }
     const live = r && Number.isInteger(r.pid) && r.pid > 0 && NAME.test(r.change ?? '') && Math.abs(Date.now() - Date.parse(r.since)) < DAY && alive(r.pid);
     return { file: path.join(folder, n), run: live ? r : null };
   });
 }
-const write = (folder, change, dir, state) => {
+/** Writes this process's note in one step, so another session never reads half of it. */
+function write(folder, change, dir, state, since = Date.now()) {
   fs.mkdirSync(folder, { recursive: true });
-  const file = path.join(folder, `${process.pid}.json`);
-  fs.writeFileSync(file, JSON.stringify({ pid: process.pid, change, dir: posix(path.resolve(dir)), state, since: new Date().toISOString() }));
+  const file = path.join(folder, `${process.pid}.json`), tmp = `${file}.tmp`;
+  const text = JSON.stringify({ pid: process.pid, change, dir: posix(path.resolve(dir)), state, since: new Date(since).toISOString() });
+  fs.writeFileSync(tmp, text);
+  // Windows refuses the rename while another session has the file open for reading: write it directly then.
+  try { fs.renameSync(tmp, file); } catch { fs.writeFileSync(file, text); fs.rmSync(tmp, { force: true }); }
   return () => { try { fs.rmSync(file, { force: true }); } catch { /* its process ends, so it stops counting */ } };
-};
+}
 
 /** Verify runs whose tests run now: [{ pid, change, dir, state, since }]. This process only with `self`. */
 export function testRuns(dir, { self = false } = {}) {
@@ -145,31 +162,43 @@ export function runText(r) {
   return `${r.change} in ${String(r.dir).replace(/[\r\n]/g, ' ')}, since ${two(t.getHours())}:${two(t.getMinutes())}`;
 }
 
-/** Notes that this process runs tests now. Returns the function that removes the note. Never fails the run. */
-export function startTestRun(dir, change) {
+/**
+ * Notes that this process runs tests now, for the other worktrees. With `wait` it first waits until no other run is going
+ * and no one who asked earlier is still waiting, at most `limitMs`. The waiting note becomes the running note in one step,
+ * so two sessions that wait never start together. Returns { done, waited, timedOut }: done removes the note.
+ * A problem with the notes never fails the run.
+ */
+export function startTestRun(dir, change, { wait = false, limitMs = 36e5, pollMs = 5000, onWait = () => {} } = {}) {
+  const out = { done: () => {}, waited: false, timedOut: false };
   try {
     const folder = runsDir(dir);
-    if (!folder) return () => {};
-    for (const n of notes(folder)) if (!n.run) fs.rmSync(n.file, { force: true });
-    return write(folder, change, dir, 'running');
-  } catch { return () => {}; }
-}
-
-/** Waits until no other run is going and no one who asked earlier is still waiting. At most `limitMs`. */
-export function waitForOthers(dir, { change = 'verify', limitMs = 36e5, pollMs = 5000, onWait = () => {} } = {}) {
-  const folder = runsDir(dir), from = Date.now();
-  if (!folder) return { waited: false, timedOut: false };
-  const ahead = () => notes(folder).map(n => n.run).filter(r => r && r.pid !== process.pid && (r.state === 'running' || (r.state === 'waiting' && Date.parse(r.since) < from)));
-  let list = ahead();
-  if (!list.length) return { waited: false, timedOut: false };
-  onWait(list);
-  const done = write(folder, change, dir, 'waiting');
-  try {
-    while (list.length) {
-      if (Date.now() - from >= limitMs) return { waited: true, timedOut: true };
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pollMs);
-      list = ahead();
+    if (!folder) return out;
+    // Only files whose process is gone, or older than a day (its number is in use again). A live run's note is never removed.
+    let old = [];
+    const aged = n => { try { return Date.now() - Date.parse(JSON.parse(fs.readFileSync(path.join(folder, n), 'utf8')).since) >= DAY; } catch { return false; } };
+    try { old = fs.readdirSync(folder).filter(n => /^\d+\.json(\.tmp)?$/.test(n) && (!alive(parseInt(n, 10)) || aged(n))); } catch { /* no folder yet */ }
+    for (const n of old) fs.rmSync(path.join(folder, n), { force: true });
+    if (wait) {
+      const from = Date.now();
+      out.done = write(folder, change, dir, 'waiting', from);
+      const first = r => Date.parse(r.since) < from || (Date.parse(r.since) === from && r.pid < process.pid);
+      const ahead = () => notes(folder).map(n => n.run).filter(r => r && r.pid !== process.pid && (r.state === 'running' || (r.state === 'waiting' && first(r))));
+      for (;;) {
+        let list = ahead();
+        if (!list.length) {
+          // Look once more after saying it runs. Two that started at the same moment both step back, and then the earlier one goes first.
+          write(folder, change, dir, 'running');
+          list = testRuns(dir);
+          if (!list.length) return out;
+          write(folder, change, dir, 'waiting', from);
+        }
+        if (!out.waited) onWait(list);
+        out.waited = true;
+        if (Date.now() - from >= limitMs) { out.timedOut = true; break; }
+        pause(pollMs);
+      }
     }
-    return { waited: true, timedOut: false };
-  } finally { done(); }
+    out.done = write(folder, change, dir, 'running');
+  } catch { /* no note: the run goes on */ }
+  return out;
 }

@@ -5,11 +5,11 @@ What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. T
 ## 2.9.0 (2026-12-30)
 **In short:** when one test script fails, only that one runs again. One yes finishes a change. And sessions that build side by side can see each other.
 
-- **One question at the end.** `/kit:close` now also asks about the PRD and the milestone this change finishes, in the same question as the merge, the push and the worktree. You can leave either out. Without a PRD or roadmap, nothing changes.
-- **Your OK before merge counts.** On high-risk changes that question now names the archive, merge, push and cleanup too. Say yes there and close goes on without asking again. It asks again if the code changed, and about any step the OK didn't name.
+- **One question at the end.** `/kit:close` now also asks about the PRD and the milestone this change finishes, in the same question as the merge, the push and the worktree. You can leave either out, and close won't ask about it again for that change. Without a PRD or roadmap, nothing changes.
+- **Your OK before merge counts.** On high-risk changes that question now names the archive, merge, push and cleanup too. Say yes there and close goes on without asking again. It asks again if the code changed or isn't committed yet, and about any step the OK didn't name. You can take the OK back at any time before close.
 - **A release is never included.** Going live stays a choice you make on its own.
 - **See the other builds.** `/kit:status` lists what is being built in the project's other worktrees on this computer: the change, its folder, the tasks done and who is running tests. With one session, nothing changes.
-- **Say what a change waits for.** Add `Waits for: <change>` to a proposal, or let Claude offer it. `/kit:next` and `/kit:status` say whether that change is merged yet, and `/kit:close` names the changes that were waiting for yours.
+- **Say what a change waits for.** Add `Waits for: <change>` to a proposal, or let Claude offer it. `/kit:next` and `/kit:status` say whether that change is merged yet, and `/kit:close` names the changes that were waiting for yours, and what they still wait for.
 - **Two test runs at once.** `/kit:verify` tells you when another verify run is going in the project, and offers to wait for it. A run that crashed never holds you up. Tests you start by hand aren't seen.
 - **Re-sync for the offer.** Run `/kit:start` in each project, so Claude knows to offer the `Waits for` line while planning. The rest comes with the update.
 

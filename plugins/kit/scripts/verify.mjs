@@ -30,7 +30,8 @@ import { parseSafeguards, chose } from './safeguards-data.mjs';
 import { webUi } from './project.mjs';
 import { knowledgeDir } from './knowledge.mjs';
 import { localDate } from './local-date.mjs';
-import { testRuns, runText, startTestRun, waitForOthers } from './sessions.mjs';
+import { testRuns, runText, startTestRun } from './sessions.mjs';
+import { dropAgreement } from './agreement.mjs';
 
 // Time limit per test command (spec: quality-gates "Test command time limit"). To allow longer runs, raise this
 // number; a kit update resets it.
@@ -751,7 +752,7 @@ function otherRun(running) {
   try { process.kill(running.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 }
 
-export function runVerify({ dir, change, registry = loadRegistry(), run = defaultRun, fresh = false, withScripts = [], skipScripts = [], beforeStart = null, beforeFinish = null }) {
+export function runVerify({ dir, change, registry = loadRegistry(), run = defaultRun, fresh = false, withScripts = [], skipScripts = [], wait = false, onWait, beforeStart = null, beforeFinish = null }) {
   const file = reportPath(dir, change);
   const kept = keepForeignReport(file);
   const prev = readState(file);
@@ -763,9 +764,6 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   }
   const type = projectType(dir);
   const policy = policyFor(registry, type);
-  const scripts = scriptsOf(dir);
-  const code = codeTree(dir) ?? undefined; // the code the tests run on: taken before they start
-  const earlier = rowsOnSameCode(local, code);
   // The security need is known before the tests start: an old "not needed" must not stand while they run (spec
   // review of group 3), and a copy-only change shows "not needed" at once, so no review is run mid-run (verify V1).
   const startFiles = changedFiles(dir, change);
@@ -779,13 +777,20 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   if (!security.needed && !['ran', 'substitute'].includes(reviews.security?.how)) reviews.security = { how: 'not needed', note: security.why, date: today() };
   // Written before the first command, so reviews and findings can be recorded while the tests run (D1).
   save(file, { ...(latest ?? {}), change, date: today(), commit: latest?.commit ?? 'none', type, tests: latest?.tests ?? [], items: [...(latest?.items ?? []).filter(i => i.id !== RUNNING_ITEM.id && i.id !== 'T:error'), RUNNING_ITEM], overrides: latest?.overrides ?? [], reviews, securityNeed: security, running: { started: new Date().toISOString(), pid: process.pid } });
+  // Seen by the other worktrees while the tests run. The report above is written before a wait, so recording works meanwhile.
+  const slot = startTestRun(dir, change, { wait, onWait });
+  if (slot.timedOut) console.error('waited an hour, starting now');
   const items = [], tests = [];
-  // A yes to an offered command sticks for the change on this machine, so a failed build isn't dropped by the next
-  // run (D3). Read from the local record only: a committed report can't start the build (verify S2).
-  const wanted = [...new Set([...(local?.wanted ?? []), ...withScripts])].filter(s => !skipScripts.includes(s));
-  const planned = plannedCommands(policy, scripts, wanted);
-  const testsDone = startTestRun(dir, change); // seen by the other worktrees while the tests run (other-builds)
+  let code, planned, wanted;
   try {
+    // Taken after the wait and before the tests: the code they run on.
+    const scripts = scriptsOf(dir);
+    code = codeTree(dir) ?? undefined;
+    const earlier = rowsOnSameCode(local, code);
+    // A yes to an offered command sticks for the change on this machine, so a failed build isn't dropped by the next
+    // run (D3). Read from the local record only: a committed report can't start the build (verify S2).
+    wanted = [...new Set([...(local?.wanted ?? []), ...withScripts])].filter(s => !skipScripts.includes(s));
+    planned = plannedCommands(policy, scripts, wanted);
     for (const t of planned) {
       const id = `T:${t.script}`;
       if (t.skip) continue;
@@ -816,7 +821,7 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
       tests.push({ script: t.script, required: t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds, ...first });
       if (!ok) items.push({ id, level, what: `npm run ${t.script} failed (exit ${r.status})`, detail: failureDetail(r.out), source: 'tests' });
     }
-  } finally { testsDone(); }
+  } finally { slot.done(); }
   try {
     beforeFinish?.();
     const s = finishRun({ dir, change, file, kept, policy, type, tests, items, code, planned, withScripts: wanted, skipScripts });
@@ -879,7 +884,7 @@ function finishRun({ dir, change, file, kept, policy, type, tests, items, code, 
   const checked = prev?.browser && (!prev.browser.commit || prev.browser.commit === head);
   if (hint && !checked) items.push(hint);
   const ok = prev?.ok;
-  if (wantsOk(safeguards) && !ok) items.push({ id: 'K:ok', level: 'ADVISORY', what: 'your OK before merge (high-risk change): not given yet', source: 'ok' });
+  if (wantsOk(safeguards) && !ok) items.push({ ...OK_ITEM });
   // Findings stay; a medium security finding is HARD when the change is high-risk (it may have become high since).
   // A kept medium security finding can't stay kept once the change is high-risk: it blocks again (spec review of group 4).
   const unkept = weighted(safeguards) ? (prev?.kept ?? []).filter(k => k.item.startsWith('S') && k.severity === 'medium') : [];
@@ -1013,13 +1018,26 @@ export function setScenario({ dir, change, name, test: testFile, byHand = false,
 }
 
 /** Records the user's OK before merge on a high-risk change. Never a gate (quality-gates "User's OK before merge"). */
+const OK_ITEM = { id: 'K:ok', level: 'ADVISORY', what: 'your OK before merge (high-risk change): not given yet', source: 'ok' };
 export function setOk({ dir, change, note }) {
   const file = reportPath(dir, change);
   const state = readState(file);
   if (!state) throw new Error('no report yet: run "verify.mjs run" first');
+  dropAgreement(dir, change); // an OK alone: close asks its own question, also when an earlier OK named the steps
   state.ok = { date: today(), ...(note ? { note: String(note).trim() } : {}) };
   state.items = state.items.filter(i => i.id !== 'K:ok');
   return save(file, state);
+}
+
+/** The user took the OK back: the report asks for it again. Returns whether it had one. */
+export function clearOk({ dir, change }) {
+  if (!fs.existsSync(path.join(dir, 'openspec', 'changes', change, 'verify.md'))) return false; // archived: its report is history
+  const file = reportPath(dir, change), state = readState(file);
+  if (!state?.ok) return false;
+  delete state.ok;
+  if (wantsOk(safeguardsOf(dir, change)) && !state.items.some(i => i.id === 'K:ok')) state.items.push({ ...OK_ITEM });
+  save(file, state);
+  return true;
 }
 
 /**
@@ -1054,22 +1072,25 @@ function notCode(dir) {
   return [...new Set([...NOT_CODE, ...(k && !k.startsWith('..') ? [k] : [])])];
 }
 
-export function codeTree(dir) {
+//
+// `rev`: the code as committed there, not the files on disk. `skip`: paths to leave out in place of the ones above.
+export function codeTree(dir, { rev = null, skip: only = null } = {}) {
   const g = locate('git')?.path ?? 'git';
   const real = gitq(dir, ['rev-parse', '--git-path', 'index']);
   const where = gitq(dir, ['rev-parse', '--git-path', `kit-code-index-${process.pid}-${Date.now()}`]); // one per run: runs at once never share it
   const prefix = gitq(dir, ['rev-parse', '--show-prefix']);
   if (!real || !where || prefix == null) return null;
   const file = path.resolve(dir, where);
-  const skip = notCode(dir);
+  const skip = only ?? notCode(dir);
   const run = args => { const r = spawnSync(g, ['-c', 'core.quotePath=false', ...args], { cwd: dir, encoding: 'utf8', timeout: 60000, env: { ...process.env, GIT_INDEX_FILE: file } }); return r.status === 0 ? r.stdout.trim() : null; };
   try {
     // A copy of the real index: its file times let git skip files that haven't changed. Without one, every file is hashed.
-    try { fs.copyFileSync(path.resolve(dir, real), file); } catch { /* no commits or no index yet */ }
+    if (rev) { if (/^-/.test(rev) || run(['read-tree', rev]) == null) return null; }
+    else try { fs.copyFileSync(path.resolve(dir, real), file); } catch { /* no commits or no index yet */ }
     // Each entry as a literal path (a real name like app/[slug]) and as a glob, which matches a folder but not what is in it.
-    const own = notCodeSetting(dir).paths.flatMap(p => [`literal)${p}`, `glob)${p}`, `glob)${p}/**`]);
-    if (run(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...skip, ...own.map(p => `:(${p}`)]) == null) return null;
-    if (run(['add', '-A', '--', '.', ...skip.map(p => `:(exclude)${p}`), ...own.map(p => `:(exclude,${p}`)]) == null) return null;
+    const own = (only ? [] : notCodeSetting(dir).paths).flatMap(p => [`literal)${p}`, `glob)${p}`, `glob)${p}/**`]);
+    if (run(['rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', ...skip, ...own.map(p => `:(${p}`)]) == null) return null;
+    if (!rev && run(['add', '-A', '--', '.', ...skip.map(p => `:(exclude)${p}`), ...own.map(p => `:(exclude,${p}`)]) == null) return null;
     return run(['write-tree', ...(prefix ? [`--prefix=${prefix}`] : [])]);
   } finally { fs.rmSync(file, { force: true }); fs.rmSync(`${file}.lock`, { force: true }); }
 }
@@ -1161,7 +1182,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const o = parseArgs(process.argv.slice(2));
     let out, code = 0;
     if (o.cmd === 'others') { const l = testRuns(o.dir); out = o.json ? l : l.length ? l.map(r => `another verify run is going: ${runText(r)}`).join('\n') : 'no other verify run is going'; }
-    else if (o.cmd === 'run') { if (o.wait) { const w = waitForOthers(o.dir, { change: o.change, onWait: l => console.error(`waiting for ${l.map(runText).join(' and ')}`) }); if (w.timedOut) console.error('waited an hour, starting now'); } else for (const r of testRuns(o.dir)) console.error(`another verify run is going: ${runText(r)}. Both may be slower, and tests sensitive to timing can fail`); const s = runVerify(o); const bad = notCodeSetting(o.dir).ignored; out = o.json ? { ...s, ignoredNotCode: bad } : [...bad.map(b => `verify.not_code: ignored "${b.entry}" (${b.why})`), summary(s)].join('\n'); code = result(s) === 'fail' ? 1 : 0; }
+    else if (o.cmd === 'run') { o.onWait = l => console.error(`waiting for ${l.map(runText).join(' and ')}`); if (!o.wait) for (const r of testRuns(o.dir)) console.error(`another verify run is going: ${runText(r)}. Both may be slower, and tests sensitive to timing can fail`); const s = runVerify(o); const bad = notCodeSetting(o.dir).ignored; out = o.json ? { ...s, ignoredNotCode: bad } : [...bad.map(b => `verify.not_code: ignored "${b.entry}" (${b.why})`), summary(s)].join('\n'); code = result(s) === 'fail' ? 1 : 0; }
     else if (o.cmd === 'finding') { const s = addFinding(o); const defaulted = o.source === 'code' && o.severity == null; out = o.json ? { ...s, ...(defaulted ? { severityDefaulted: 'medium' } : {}) } : `${o.source === 'code' && o.severity == null ? 'severity not given: recorded as medium\n' : ''}${summary(s)}`; }
     else if (o.cmd === 'browser') { const s = setBrowser({ ...o, result: o.result, shots: o.shots ?? [] }); out = o.json ? s : summary(s); }
     else if (o.cmd === 'reviewed') { const s = setReview(o); out = o.json ? s : summary(s); }

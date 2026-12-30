@@ -14,6 +14,6 @@ When the change's Safeguards choose it (recommended when a dimension is rated hi
 - **THEN** the question names the archive, the merge, the push and the worktree removal
 
 #### Scenario: Question changed since it was shown
-- **GIVEN** the push target changed after the question was shown
+- **GIVEN** the push target or the code changed after the question was shown
 - **WHEN** the OK is recorded for the old question
 - **THEN** nothing is recorded, and the new question is shown

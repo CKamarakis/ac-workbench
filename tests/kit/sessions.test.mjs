@@ -6,11 +6,11 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpDir } from '../../tools/test-root.mjs';
-import { waitsFor, others, waitLines, waiters, testRuns, startTestRun, waitForOthers } from '../../plugins/kit/scripts/sessions.mjs';
+import { waitsFor, others, waitLines, waiters, testRuns, startTestRun } from '../../plugins/kit/scripts/sessions.mjs';
 import { projectStatus, format as statusFormat } from '../../plugins/kit/scripts/status.mjs';
 import { format as nextFormat } from '../../plugins/kit/scripts/next.mjs';
 import { summary } from '../../plugins/kit/scripts/close.mjs';
-import { runVerify } from '../../plugins/kit/scripts/verify.mjs';
+import { runVerify, addFinding, verifyStatus } from '../../plugins/kit/scripts/verify.mjs';
 
 const script = n => fileURLToPath(new URL(`../../plugins/kit/scripts/${n}`, import.meta.url));
 const w = (d, rel, t) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), t); };
@@ -134,27 +134,85 @@ test('quality-gates: Crashed run, project-status: Stopped test run - a dead proc
   const p = sleeper(60000);
   try {
     note(d, p.pid, { since: new Date(Date.now() - 2 * 864e5).toISOString() });
-    w(d, '.git/kit-tests/7.json', '{oops');
+    w(d, '.git/kit-tests/999999999.json', '{oops');
     assert.deepEqual(testRuns(b), []);
-    assert.equal(waitForOthers(b, { pollMs: 10 }).waited, false);
     assert.match(node(script('verify.mjs'), 'others', '--dir', b).stdout, /^no other verify run is going/);
-    startTestRun(b, 'add-b')();
+    const r = startTestRun(b, 'add-b', { wait: true, pollMs: 10 });
+    assert.equal(r.waited, false);
+    r.done();
     assert.deepEqual(fs.readdirSync(path.join(d, '.git/kit-tests')), [], 'a new run clears the old notes');
   } finally { p.kill(); }
 });
 
 test('quality-gates: Waiting - starts when the other run ends, after an earlier waiter, and at the time limit', () => {
   const { d, b } = two();
-  const short = sleeper(700);
-  note(d, short.pid);
-  const r = waitForOthers(b, { change: 'add-b', pollMs: 50, limitMs: 20000 });
+  const go = o => startTestRun(b, 'add-b', { wait: true, pollMs: 30, limitMs: 20000, ...o });
+  note(d, sleeper(700).pid);
+  let seen = null;
+  const r = go({ onWait: () => { seen = fs.readFileSync(path.join(d, `.git/kit-tests/${process.pid}.json`), 'utf8'); } });
   assert.deepEqual([r.waited, r.timedOut], [true, false]);
+  assert.match(seen, /"state":"waiting"/);
+  assert.deepEqual(testRuns(d, { self: true }).map(x => x.change), ['add-b'], 'the waiting note became the running one: no gap for a second waiter');
+  r.done();
   const p = sleeper(60000);
   try {
     note(d, p.pid, { state: 'waiting', since: new Date(Date.now() - 1000).toISOString() });
-    assert.equal(waitForOthers(b, { change: 'add-b', pollMs: 20, limitMs: 150 }).timedOut, true, 'an earlier waiter goes first');
+    assert.deepEqual(testRuns(b, { self: true }), [], 'a waiter is not a test run');
+    const late = go({ limitMs: 150 });
+    assert.equal(late.timedOut, true, 'an earlier waiter goes first');
+    late.done();
     note(d, p.pid, { state: 'waiting', since: new Date(Date.now() + 60000).toISOString() });
-    assert.equal(waitForOthers(b, { change: 'add-b', pollMs: 20, limitMs: 5000 }).waited, false, 'a later waiter does not hold it up');
-    assert.deepEqual(testRuns(b, { self: true }).map(x => x.pid), [], 'a waiter is not a test run');
+    const free = go({ limitMs: 5000 });
+    assert.equal(free.waited, false, 'a later waiter does not hold it up');
+    free.done();
+  } finally { p.kill(); }
+});
+
+test('quality-gates: Waiting - the report is there at once, so reviews can be recorded meanwhile (review of 2.9.0)', () => {
+  const { d, b } = two();
+  const reg = { project_types: { none: { tests: [{ script: 'test', required: true }], missing_required: 'advisory', advisory: [] } } };
+  note(d, sleeper(4000).pid);
+  let status = null;
+  const s = runVerify({ dir: b, change: 'add-b', registry: reg, run: () => ({ status: 0, out: '' }), wait: true, onWait: () => {
+    status = verifyStatus({ dir: b, change: 'add-b' }).status;
+    addFinding({ dir: b, change: 'add-b', source: 'code', severity: 'low', text: 'found while waiting' });
+  } });
+  assert.equal(status, 'running');
+  assert.ok(s.items.some(x => x.detail === 'found while waiting'));
+});
+
+test('change-close: Waits for two - the summary says what the waiting change still waits for (review of 2.9.0)', () => {
+  const { d, a, b } = two();
+  change(d, 'add-c'); commit(d);
+  g(a, 'merge', '-q', 'main', '-m', 'main');
+  change(b, 'add-b', { waits: 'add-a, add-c' });
+  archive(a, 'add-a'); commit(a);
+  g(d, 'merge', '-q', '--ff-only', 'wt/add-a');
+  assert.ok(summary({ dir: d, change: 'add-a' }).includes('- Was waiting for this: add-b (.claude/worktrees/add-b). It still waits for add-c'));
+});
+
+test('quality-gates: Waiting - steps back when another run starts at the same moment (second review of 2.9.0)', () => {
+  const { d, b } = two();
+  const p = sleeper(1500), rename = fs.renameSync;
+  let raced = false;
+  fs.renameSync = (from, to) => { if (!raced && fs.readFileSync(from, 'utf8').includes('"running"')) { raced = true; note(d, p.pid); } return rename(from, to); };
+  try {
+    const r = startTestRun(b, 'add-b', { wait: true, pollMs: 30, limitMs: 20000 });
+    assert.deepEqual([raced, r.waited, r.timedOut], [true, true, false]);
+    assert.deepEqual(testRuns(d, { self: true }).map(x => x.change), ['add-b']);
+    r.done();
+  } finally { fs.renameSync = rename; p.kill(); }
+});
+
+test('quality-gates: Crashed run - its files go, and a note half written by a live run stays (second review of 2.9.0)', () => {
+  const { d, b } = two();
+  const p = sleeper(60000), at = n => path.join(d, '.git/kit-tests', n);
+  try {
+    note(d, p.pid);
+    fs.writeFileSync(at(`${p.pid}.json`), '{"pid":');
+    fs.writeFileSync(at('999999999.json.tmp'), 'x');
+    startTestRun(b, 'add-b').done();
+    assert.ok(fs.existsSync(at(`${p.pid}.json`)));
+    assert.ok(!fs.existsSync(at('999999999.json.tmp')));
   } finally { p.kill(); }
 });

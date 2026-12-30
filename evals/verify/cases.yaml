@@ -258,6 +258,23 @@ cases:
         stdout_match: 'test\s+pass \(reused from \d{4}-\d\d-\d\d: same code\)'
       - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: "Never re-run only to record a review" }
 
+  - id: another-run-is-named
+    description: A verify run is named to the next one while its tests run, and no longer after it ends (other-builds)
+    setup:
+      git_init: true
+      files:
+        .claude/kit.json: '{ "project_type": "web-ui" }'
+        package.json: '{ "scripts": { "test": "node t.mjs" } }'
+        t.mjs: "import fs from 'node:fs'; import { spawnSync } from 'node:child_process';\nconst r = spawnSync(process.execPath, [fs.readFileSync('.kitv', 'utf8').trim(), 'others', '--dir', '.'], { encoding: 'utf8' });\nfs.writeFileSync('seen.txt', r.stdout);\n"
+        openspec/changes/add-x/proposal.md: "# P\n"
+    input:
+      run: node -e "require('fs').writeFileSync('.kitv', process.argv[1])" "{{v}}"
+    checks:
+      - { kind: command-exit, command: 'node "{{v}}" run --dir . --change add-x', expect: 0 }
+      - { kind: content-match, path: seen.txt, pattern: 'another verify run is going: add-x in .+, since \d\d:\d\d' }
+      - { kind: command-exit, command: 'node "{{v}}" others --dir .', stdout_match: 'no other verify run is going' }
+      - { kind: content-match, path: '{{kit}}/skills/verify/SKILL.md', pattern: 'Wait for it \(Recommended\)' }
+
   - id: only-the-failed-script-repeats
     description: After one failed script, the next run on the same code repeats only that script and the report says it failed first (verify-repeat-failed-only)
     setup:

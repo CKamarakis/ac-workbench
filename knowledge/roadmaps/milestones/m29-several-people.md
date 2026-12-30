@@ -25,3 +25,4 @@ Now: Shipped in kit 2.7.0: several-people-on-one-repo archived and closed. Trial
 - 2026-12-28 Off track: group-review-high-risk-only (loose end L57), a spec review after each task group only at high risk
 - 2026-12-30 Off track: verify-repeat-failed-only (issue #5), after one failed script verify repeats only that script on the same code
 - 2026-12-30 Off track: close-one-question (issue #6), one question at the end of a change, also for the PRD and the milestone. Issues #5, #6 and #7 ship together in 2.9.0
+- 2026-12-30 Off track: other-builds (issue #7), see what other worktrees build, wait for and test

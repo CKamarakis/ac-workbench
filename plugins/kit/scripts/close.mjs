@@ -26,6 +26,7 @@ import { parseRoadmap, setStatus } from './roadmap.mjs';
 import { readAgreement, writeAgreement, dropAgreement } from './agreement.mjs';
 import { closeFacts as pictureFacts } from './visual.mjs';
 import { locate } from './locate.mjs';
+import { waiters, isMerged } from './sessions.mjs';
 let gitPath; // git through locate: on Windows it may not be on the agent's PATH
 const gitBin = () => (gitPath ??= locate('git')?.path ?? 'git');
 
@@ -596,6 +597,9 @@ export function summary({ dir, change, pushTo, roadmap, docs, report, merged, re
   if (ciResult && !red.length) L.push(...ciLines(ciResult));
   if (f.worktree) L.push(`- Worktree: still there (${f.worktree.path}). Remove it with /kit:worktree from the main checkout, which also deletes ${f.worktree.branch ? `branch ${f.worktree.branch}` : 'its branch'} once it's merged, and never forces`);
   else L.push(`- Worktree: ${removed ? `removed (${removed})` : 'none'}`);
+  // other-builds: who can go on now. Only once this change is archived in the main checkout.
+  const next = f.change && f.archived && isMerged(f.project, f.change) ? waiters(f.project, f.change) : [];
+  if (next.length) L.push(`- Was waiting for this: ${next.map(x => `${x.change} (${x.folder})`).join(', ')}. ${next.length > 1 ? 'They' : 'It'} can go on now`);
   if (f.uncommitted.own.length) L.push(`- Still uncommitted from this close: ${f.uncommitted.own.join(', ')}`);
   // Left for you: named once, no question (design D10).
   const left = [

@@ -10,6 +10,7 @@ import { knowledgeDir, listKnowledge, prdLink } from './knowledge.mjs';
 import { parseRoadmap, checkRoadmap, reportRoadmap, gitFindings, resolveTrack, FINISHED } from './roadmap.mjs';
 import { readKnowledge, isNewProject } from './next.mjs';
 import { headsUp } from './heads-up.mjs';
+import { others, buildLine, runText } from './sessions.mjs';
 import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { readDecisions } from './decisions.mjs';
 import { locate } from './locate.mjs';
@@ -362,6 +363,8 @@ export function projectStatus(dir, { git = locate('git')?.path ?? null, openspec
     // several-people D5: git only, never fetched.
     headsUp: isRepo ? headsUp(dir, { git, track: headsTrack, now }) : { lines: [], fetch: null, main: null },
     sections,
+    // other-builds: what other checkouts build, wait for and test. Read from git's worktrees, nothing kept by hand.
+    others: isRepo ? others(dir) : { builds: [], testing: [], waits: [] },
     unclosed: open,
     mismatches: mismatches({ roadmap, report, changes, knowledge, archived, branches, findings: findings && { ...findings, unplanned: findings.unplanned.filter(u => underWayStill(u.change)) }, roadmapRel, loose }),
     notes: [...(findings?.notes ?? []), ...explores.filter(r => r.state === 'unreadable').map(r => r.error)],
@@ -395,6 +398,8 @@ export function format(s) {
     if (sec.noteCount) out.push(`  + ${sec.noteCount} note${sec.noteCount === 1 ? '' : 's'}`);
     if (sec.counts?.length) out.push(`  + ${sec.counts.map(c => `${c.n} ${c.kind}`).join(', ')} (/kit:loose-ends)`);
   }
+  const ob = s.others;
+  if (ob && (ob.builds.length || ob.testing.length || ob.waits.length)) out.push('', 'Other builds', ...ob.builds.map(b => `  ${buildLine(b)}`), ...ob.testing.map(r => `  testing now: ${runText(r)}`), ...ob.waits.map(l => `  ${l}`));
   if (s.mismatches.length) {
     out.push('', `Doesn't match (${s.mismatches.length})`);
     for (const m of s.mismatches) out.push(`  ${m.what} [${m.sources.join(' vs ')}] fix: ${m.fix}`);

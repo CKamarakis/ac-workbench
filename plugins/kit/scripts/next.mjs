@@ -18,6 +18,7 @@ import { listRecords, OPEN as OPEN_EXPLORE } from './explore.mjs';
 import { parseRoadmap, reportRoadmap, archivedNames, resolveTrack } from './roadmap.mjs';
 import { jsonFromOutput } from './json-output.mjs';
 import { headsUp } from './heads-up.mjs';
+import { waitLines } from './sessions.mjs';
 import { unclosedAll, unclosedLine, leftText } from './close.mjs';
 
 const lane = (map, phase) => map.lanes.find(l => l.phase === phase) ?? { phase, owner: null, alternatives: [] };
@@ -403,6 +404,7 @@ export function format(s) {
   if (s.open) lines.push(`  open:  ${s.open}`);
   if (s.questions) lines.push(`  later: ${s.questions}`);
   if (s.waiting) lines.push(`  waiting: ${s.waiting}`);
+  for (const l of s.waits ?? []) lines.push(`  waits: ${l}`);
   if (s.archived) lines.push(`  archived: ${s.archived}`);
   if (s.docs) lines.push(`  docs:  ${s.docs}`);
   if (s.worktree) lines.push(`  worktree: ${s.worktree}`);
@@ -586,6 +588,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     return st ? { ...st, files } : { isPlanningComplete: files.complete, files }; // status failed: the files decide
   }, map, knowledge: readKnowledge(dir), changedSince: gitChangedSince(dir), verifyOf: name => { try { return verifyStatus({ dir, change: name }).status; } catch { return null; } }, decisionsOf: name => decisionStatus({ dir, change: name }), docs, archived: archivedOpen(dir), change, ...looseFor(dir), explores: (() => { try { return listRecords(dir); } catch { return []; } })(), explore, roadmap: (() => { try { const p = parseRoadmap(knowledgeDir(dir)); return p.exists ? reportRoadmap(p, undefined, { archived: archivedNames(dir) }) : null; } catch { return null; } })() });
   try { const h = headsUp(dir, { track: headsTrack }); if (h.lines.length) s.headsUp = h.lines; if (h.fetch) s.fetchHint = h.fetch; } catch { /* no heads-up */ }
+  // other-builds: whether the changes this one waits for are merged. A line, never a stop.
+  try { const l = (s.change ?? change) ? waitLines(dir, s.change ?? change) : []; if (l.length) s.waits = l; } catch { /* no waiting lines */ }
   console.log(args.includes('--json') ? JSON.stringify(s, null, 2) : format(s));
   if (wt && s.worktree) wts.remember(wt.names);
 }

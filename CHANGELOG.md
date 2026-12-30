@@ -3,11 +3,15 @@
 What changed in the `kit` plugin, newest first. Versions follow `plugin.json`. The public history restarts at 0.21.0: earlier commits are kept privately, so the entries below are the record.
 
 ## 2.9.0 (2026-12-30)
-**In short:** when one test script fails, only that one runs again, and one yes finishes a change.
+**In short:** when one test script fails, only that one runs again. One yes finishes a change. And sessions that build side by side can see each other.
 
 - **One question at the end.** `/kit:close` now also asks about the PRD and the milestone this change finishes, in the same question as the merge, the push and the worktree. You can leave either out. Without a PRD or roadmap, nothing changes.
 - **Your OK before merge counts.** On high-risk changes that question now names the archive, merge, push and cleanup too. Say yes there and close goes on without asking again. It asks again if the code changed, and about any step the OK didn't name.
 - **A release is never included.** Going live stays a choice you make on its own.
+- **See the other builds.** `/kit:status` lists what is being built in the project's other worktrees on this computer: the change, its folder, the tasks done and who is running tests. With one session, nothing changes.
+- **Say what a change waits for.** Add `Waits for: <change>` to a proposal, or let Claude offer it. `/kit:next` and `/kit:status` say whether that change is merged yet, and `/kit:close` names the changes that were waiting for yours.
+- **Two test runs at once.** `/kit:verify` tells you when another verify run is going in the project, and offers to wait for it. A run that crashed never holds you up. Tests you start by hand aren't seen.
+- **Re-sync for the offer.** Run `/kit:start` in each project, so Claude knows to offer the `Waits for` line while planning. The rest comes with the update.
 
 - **Only the failed script runs again.** On the same code, scripts that passed keep their result. The ones that failed, ran out of time or never ran are run again, optional ones included. Before, one failure repeated everything. Changed code still runs everything, and so does `--fresh`.
 - **Flaky tests stay visible.** A script that failed first and passed on a repeat says so in the report until the code changes.

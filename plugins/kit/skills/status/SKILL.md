@@ -33,6 +33,7 @@ The strategic view: **which item** to work on. `/kit:next` is the tactical one: 
      - Next with `noteCount`: one plain line "N notes", with no suggestion to read them (spec: project-status, flexible-handoffs). Never list notes as rows.
      - When rows have an `age` and there's no roadmap, show it as a hint ("waited 16 days"). Never sort or pick by it.
    - **Main:** only when `headsUp.lines` or `headsUp.fetch` is set. Show each line as printed: what changed in the roadmap on the main branch since this branch started, and the hint when main may be out of date. Never run `git fetch` yourself.
+   - **Other builds:** only when `others` has `builds`, `testing` or `waits`. One line each: the change, its folder, tasks done ("archived there, not merged yet" when `state` is `archived`), what it waits for and whether that is merged. Then who is running tests now, and what this checkout's own changes wait for. These are worktrees, so never say that a session is open or that someone is working there.
    - **Doesn't match:** only when `mismatches` isn't empty. One line each: what, the sources involved, the fix. Never say which source is right.
    - **Not closed:** only when `unclosed` isn't empty. One line each: the change is archived but not closed, what's left (`left`: commit its files, merge its branch back, remove its worktree), and `/kit:close <ref>` with its `ref`. Ask nothing about it.
    - **Missing:** one line per `missing` entry, with its fix. When `roadmap` is false, mention once that `/kit:roadmap` can set the order (optional).

@@ -3,7 +3,8 @@
 // finding); everything else is ADVISORY. The report is <change>/verify.md: readable Markdown plus a data
 // comment the archive gate and /kit:next read. Zero dependencies.
 // Usage: node verify.mjs <command> --dir <project> --change <name> [--json]
-//   run [--fresh] [--with build | --skip build] run the policy's tests (on the same code, the ones that passed are reused) + changed-files check
+//   run [--fresh] [--wait] [--with build | --skip build] run the policy's tests (on the same code, the ones that passed are reused) + changed-files check
+//   others                                   read-only: other verify runs going now in this project (--wait waits for them, an hour at most)
 //   finding --source security|code|spec|probe|ui [--severity high|medium|low] --text "..."   (severity required for security|code)
 //   reviewed --source security|code|spec|ui --how ran|substitute|skipped [--note "why"]
 //   scenarios                                read-only: the change's scenarios and which have a test
@@ -29,6 +30,7 @@ import { parseSafeguards, chose } from './safeguards-data.mjs';
 import { webUi } from './project.mjs';
 import { knowledgeDir } from './knowledge.mjs';
 import { localDate } from './local-date.mjs';
+import { testRuns, runText, startTestRun, waitForOthers } from './sessions.mjs';
 
 // Time limit per test command (spec: quality-gates "Test command time limit"). To allow longer runs, raise this
 // number; a kit update resets it.
@@ -782,36 +784,39 @@ export function runVerify({ dir, change, registry = loadRegistry(), run = defaul
   // run (D3). Read from the local record only: a committed report can't start the build (verify S2).
   const wanted = [...new Set([...(local?.wanted ?? []), ...withScripts])].filter(s => !skipScripts.includes(s));
   const planned = plannedCommands(policy, scripts, wanted);
-  for (const t of planned) {
-    const id = `T:${t.script}`;
-    if (t.skip) continue;
-    if (t.missing) {
-      tests.push({ script: t.script, required: t.required, result: 'missing' });
-      if (t.required) items.push({ id, level: policy.missing_required === 'hard' ? 'HARD' : 'ADVISORY', what: `required test script "${t.script}" is missing from package.json`, source: 'tests' });
-      continue;
+  const testsDone = startTestRun(dir, change); // seen by the other worktrees while the tests run (other-builds)
+  try {
+    for (const t of planned) {
+      const id = `T:${t.script}`;
+      if (t.skip) continue;
+      if (t.missing) {
+        tests.push({ script: t.script, required: t.required, result: 'missing' });
+        if (t.required) items.push({ id, level: policy.missing_required === 'hard' ? 'HARD' : 'ADVISORY', what: `required test script "${t.script}" is missing from package.json`, source: 'tests' });
+        continue;
+      }
+      const before = earlier.find(x => x.script === t.script);
+      const failedFirst = firstFailure(before);
+      const first = failedFirst ? { failedFirst } : {};
+      // Only a pass, and only under the same rule: a script that became required runs again (spec review of group 1).
+      if (!fresh && before?.result === 'pass' && before.required === t.required) {
+        tests.push({ script: t.script, required: t.required, result: 'pass', reused: before.reused ?? local.date, ...(typeof before.seconds === 'number' ? { seconds: before.seconds } : {}), ...first });
+        continue;
+      }
+      const started = Date.now();
+      const r = run(`npm run ${t.script}`, dir);
+      const seconds = Math.round((Date.now() - started) / 1000); // read by /kit:health for the test time budget
+      const level = t.required ? 'HARD' : 'ADVISORY';
+      if (r.timedOut) {
+        const ran = `ran out after ${TEST_TIMEOUT_MINUTES} min`, tail = failureDetail(r.out);
+        tests.push({ script: t.script, required: t.required, result: ran, ...first });
+        items.push({ id, level, what: `npm run ${t.script} ${ran} (not a test failure)`, detail: `To raise the limit, edit TEST_TIMEOUT_MINUTES in ${SELF} (a kit update resets it).${tail ? ` Last output: ${tail}` : ''}`, source: 'tests' });
+        continue;
+      }
+      const ok = r.status === 0;
+      tests.push({ script: t.script, required: t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds, ...first });
+      if (!ok) items.push({ id, level, what: `npm run ${t.script} failed (exit ${r.status})`, detail: failureDetail(r.out), source: 'tests' });
     }
-    const before = earlier.find(x => x.script === t.script);
-    const failedFirst = firstFailure(before);
-    const first = failedFirst ? { failedFirst } : {};
-    // Only a pass, and only under the same rule: a script that became required runs again (spec review of group 1).
-    if (!fresh && before?.result === 'pass' && before.required === t.required) {
-      tests.push({ script: t.script, required: t.required, result: 'pass', reused: before.reused ?? local.date, ...(typeof before.seconds === 'number' ? { seconds: before.seconds } : {}), ...first });
-      continue;
-    }
-    const started = Date.now();
-    const r = run(`npm run ${t.script}`, dir);
-    const seconds = Math.round((Date.now() - started) / 1000); // read by /kit:health for the test time budget
-    const level = t.required ? 'HARD' : 'ADVISORY';
-    if (r.timedOut) {
-      const ran = `ran out after ${TEST_TIMEOUT_MINUTES} min`, tail = failureDetail(r.out);
-      tests.push({ script: t.script, required: t.required, result: ran, ...first });
-      items.push({ id, level, what: `npm run ${t.script} ${ran} (not a test failure)`, detail: `To raise the limit, edit TEST_TIMEOUT_MINUTES in ${SELF} (a kit update resets it).${tail ? ` Last output: ${tail}` : ''}`, source: 'tests' });
-      continue;
-    }
-    const ok = r.status === 0;
-    tests.push({ script: t.script, required: t.required, result: ok ? 'pass' : `fail (exit ${r.status})`, seconds, ...first });
-    if (!ok) items.push({ id, level, what: `npm run ${t.script} failed (exit ${r.status})`, detail: failureDetail(r.out), source: 'tests' });
-  }
+  } finally { testsDone(); }
   try {
     beforeFinish?.();
     const s = finishRun({ dir, change, file, kept, policy, type, tests, items, code, planned, withScripts: wanted, skipScripts });
@@ -1114,7 +1119,7 @@ function parseArgs(argv) {
   const o = { cmd: argv[0], dir: process.cwd(), json: false };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--json' || a === '--install' || a === '--fresh') o[a.slice(2)] = true;
+    if (a === '--json' || a === '--install' || a === '--fresh' || a === '--wait') o[a.slice(2)] = true;
     else if (a === '--skip') (o.skipScripts ??= []).push(...String(argv[++i] ?? '').split(',').map(x => x.trim()).filter(Boolean));
     else if (a === '--with') (o.withScripts ??= []).push(...String(argv[++i] ?? '').split(',').map(x => x.trim()).filter(Boolean));
     else if (a === '--by-hand') o.byHand = true;
@@ -1155,7 +1160,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const o = parseArgs(process.argv.slice(2));
     let out, code = 0;
-    if (o.cmd === 'run') { const s = runVerify(o); const bad = notCodeSetting(o.dir).ignored; out = o.json ? { ...s, ignoredNotCode: bad } : [...bad.map(b => `verify.not_code: ignored "${b.entry}" (${b.why})`), summary(s)].join('\n'); code = result(s) === 'fail' ? 1 : 0; }
+    if (o.cmd === 'others') { const l = testRuns(o.dir); out = o.json ? l : l.length ? l.map(r => `another verify run is going: ${runText(r)}`).join('\n') : 'no other verify run is going'; }
+    else if (o.cmd === 'run') { if (o.wait) { const w = waitForOthers(o.dir, { change: o.change, onWait: l => console.error(`waiting for ${l.map(runText).join(' and ')}`) }); if (w.timedOut) console.error('waited an hour, starting now'); } else for (const r of testRuns(o.dir)) console.error(`another verify run is going: ${runText(r)}. Both may be slower, and tests sensitive to timing can fail`); const s = runVerify(o); const bad = notCodeSetting(o.dir).ignored; out = o.json ? { ...s, ignoredNotCode: bad } : [...bad.map(b => `verify.not_code: ignored "${b.entry}" (${b.why})`), summary(s)].join('\n'); code = result(s) === 'fail' ? 1 : 0; }
     else if (o.cmd === 'finding') { const s = addFinding(o); const defaulted = o.source === 'code' && o.severity == null; out = o.json ? { ...s, ...(defaulted ? { severityDefaulted: 'medium' } : {}) } : `${o.source === 'code' && o.severity == null ? 'severity not given: recorded as medium\n' : ''}${summary(s)}`; }
     else if (o.cmd === 'browser') { const s = setBrowser({ ...o, result: o.result, shots: o.shots ?? [] }); out = o.json ? s : summary(s); }
     else if (o.cmd === 'reviewed') { const s = setReview(o); out = o.json ? s : summary(s); }
@@ -1170,7 +1176,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (o.cmd === 'ok') { const s = setOk(o); out = o.json ? s : summary(s); }
     else if (o.cmd === 'status') { const s = verifyStatus(o); out = o.json ? s : `${s.change}: ${s.status}${s.hard?.length ? `\n  ${s.hard.join('\n  ')}` : ''}`; }
     else if (o.cmd === 'prepush' && o.install) { const r = installPrepush(o); out = o.json ? r : r.installed ? `installed ${r.path} (runs npm run ${r.script})` : `not installed: ${r.reason} (${r.path})`; }
-    else throw new Error('commands: run, finding, reviewed, scenarios, scenario, ok, browser, override, resolve, open, keep, docs-scan, docs-sync, status, prepush --install');
+    else throw new Error('commands: run, others, finding, reviewed, scenarios, scenario, ok, browser, override, resolve, open, keep, docs-scan, docs-sync, status, prepush --install');
     console.log(typeof out === 'string' ? out : JSON.stringify(out, null, 2));
     process.exitCode = code;
   } catch (e) {
